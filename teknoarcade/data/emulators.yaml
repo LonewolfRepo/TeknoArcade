@@ -25,6 +25,9 @@ retroarch:
     auto_remaps_enable: "false"
     input_remapping_directory: "{work_dir}/remaps"
     config_save_on_exit: "false"
+    # RetroArch's keyboard defaults speed the game up on Space / hold L: easy to hit by mistake.
+    input_toggle_fast_forward: "nul"
+    input_hold_fast_forward: "nul"
   verified: true
 
 mame:
