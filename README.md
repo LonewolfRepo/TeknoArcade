@@ -34,6 +34,9 @@ teknoarcade launch street-fighter-ii --dry-run
 pytest
 ```
 
+Emulators you already have elsewhere: list their folders in `<data>/settings.yaml`, e.g.
+`emulator_dirs: {retroarch: C:/path/to/retroarch}`.
+
 Data folder: `~/.local/share/teknoarcade` on Linux, `%APPDATA%\TeknoArcade` on Windows,
 or `$TEKNOARCADE_HOME`.
 

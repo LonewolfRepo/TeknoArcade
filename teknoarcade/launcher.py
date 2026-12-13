@@ -45,6 +45,11 @@ def data_home() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "teknoarcade"
 
 
+def user_settings() -> dict:
+    path = data_home() / "settings.yaml"
+    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
+
+
 def load_data(name: str) -> dict:
     return yaml.safe_load(resources.files("teknoarcade").joinpath("data", name).read_text())
 
@@ -63,8 +68,11 @@ def find_exe(emu_id: str, emu: dict, os_name: str) -> Path:
     if not exe:
         raise LaunchError(f"{emu_id} does not run on {os_name}")
     local = data_home() / "emulators" / emu_id / exe
-    if local.exists():
-        return local
+    # An emulator the user already has elsewhere, named in <data>/settings.yaml under emulator_dirs.
+    own = user_settings().get("emulator_dirs", {}).get(emu_id)
+    for candidate in ([Path(own) / exe] if own else []) + [local]:
+        if candidate.exists():
+            return candidate
     found = shutil.which(exe)
     if found:
         return Path(found)

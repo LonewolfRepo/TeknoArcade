@@ -114,6 +114,17 @@ def test_scan_finds_games_and_never_overwrites_profiles(tmp_path, home):
 
 
 def test_cli_dry_run(home, capsys):
-    install(home, "flycast", "flycast")
+    install(home, "flycast", "flycast.exe" if launcher.host_os() == "windows" else "flycast")
     assert main(["launch", str(EXAMPLES / "crazy-taxi.yaml"), "--dry-run"]) == 0
     assert "window:fullscreen=yes" in capsys.readouterr().out
+
+
+def test_emulator_already_installed_elsewhere_is_used(tmp_path, home):
+    elsewhere = tmp_path / "polycade" / "retroarch"
+    exe = elsewhere / "retroarch"
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    exe.write_text("")
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "settings.yaml").write_text(yaml.safe_dump({"emulator_dirs": {"retroarch": str(elsewhere)}}))
+    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux")
+    assert launch.cmd[0] == str(exe)
