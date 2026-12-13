@@ -36,7 +36,7 @@ def test_retroarch_command_and_append_config(home):
     # our own config: no remaps or binds from another frontend's retroarch.cfg
     assert 'video_fullscreen = "true"' in launch.files[cfg]
     assert 'auto_remaps_enable = "false"' in launch.files[cfg]
-    assert f'cheat_database_path = "{home / "cheats"}"' in launch.files[cfg]
+    assert f'cheat_database_path = "{home}' in launch.files[cfg]  # ours, not the install's
     assert "input_remapping_directory" in launch.files[cfg] and "street-fighter-ii" in launch.files[cfg]
 
 
