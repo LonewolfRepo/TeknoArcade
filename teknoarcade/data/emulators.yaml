@@ -3,7 +3,7 @@
 #   windows_only:  on Linux the command is run through Wine, one prefix per game.
 #   exe:           binary name per OS, looked up in <data>/emulators/<id>/ then on PATH.
 #   args:          command-line template. Placeholders: {rom} {rom_name} {rom_dir} {game_dir}
-#                  {exe_path} {core_path} {config} {work_dir} {emu_dir}. A profile's `args` replaces these,
+#                  {exe_path} {core_path} {config} {work_dir} {emu_dir} {data_home}. A profile's `args` replaces these,
 #                  its `extra_args` are appended.
 #   config:        file the launcher writes before starting. format: retroarch | kv | ini.
 #                  ini/kv files that already exist are merged into, after a one-time .orig backup.
@@ -24,6 +24,11 @@ retroarch:
     input_autodetect_enable: "true"
     auto_remaps_enable: "false"
     input_remapping_directory: "{work_dir}/remaps"
+    # Everything else RetroArch would read or write in the install's folders goes to ours.
+    cheat_database_path: "{data_home}/cheats"
+    savefile_directory: "{data_home}/saves"
+    savestate_directory: "{data_home}/states"
+    system_directory: "{data_home}/bios"
     config_save_on_exit: "false"
     # RetroArch's keyboard defaults speed the game up on Space / hold L: easy to hit by mistake.
     input_toggle_fast_forward: "nul"

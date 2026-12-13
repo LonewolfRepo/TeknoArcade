@@ -146,7 +146,7 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         "rom": rom, "rom_name": Path(rom).stem, "rom_dir": str(Path(rom).parent) if rom else "",
         "game_dir": game_dir,
         "exe_path": str(Path(game_dir) / profile["exe"]) if profile.get("exe") else "",
-        "emu_dir": str(exe.parent), "work_dir": str(work_dir), "config": "",
+        "emu_dir": str(exe.parent), "work_dir": str(work_dir), "data_home": str(data_home()), "config": "",
         "core_path": "",
         **{k: str(v) for k, v in profile.get("vars", {}).items()},
     }
