@@ -30,16 +30,19 @@ def install(home, emu_id, exe):
 def test_retroarch_command_and_append_config(home):
     exe = install(home, "retroarch", "retroarch")
     launch = launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux")
-    cfg = str(home / "run" / "street-fighter-ii" / "retroarch-append.cfg")
-    assert launch.cmd == [str(exe), "-f", "-L", str(exe.parent / "cores" / "fbneo_libretro.so"),
-                          "/games/roms/cps1/sf2.zip", "--appendconfig", cfg]
+    cfg = str(home / "run" / "street-fighter-ii" / "retroarch.cfg")
+    assert launch.cmd == [str(exe), "-f", "-c", cfg, "-L", str(exe.parent / "cores" / "fbneo_libretro.so"),
+                          "/games/roms/cps1/sf2.zip"]
+    # our own config: no remaps or binds from another frontend's retroarch.cfg
     assert 'video_fullscreen = "true"' in launch.files[cfg]
+    assert 'auto_remaps_enable = "false"' in launch.files[cfg]
+    assert f'input_remapping_directory = "{home}/run/street-fighter-ii/remaps"' in launch.files[cfg]
 
 
 def test_windows_core_is_a_dll(home):
     install(home, "retroarch", "retroarch.exe")
     launch = launcher.prepare(launcher.load_profile(EXAMPLES / "super-mario-world.yaml"), "windows")
-    assert launch.cmd[3].endswith("snes9x_libretro.dll")
+    assert launch.cmd[5].endswith("snes9x_libretro.dll")
 
 
 def test_supermodel_ini_gets_pad_mapping_and_keeps_user_keys(home):

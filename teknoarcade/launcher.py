@@ -162,7 +162,7 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         launch.warnings.append(f"{emu_id}: launch arguments are not verified yet; check them if the game fails to start")
 
     conf = emu.get("config")
-    settings = {**emu.get("defaults", {}), **_input_settings(emu, profile), **profile.get("settings", {})}
+    settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()}, **_input_settings(emu, profile), **profile.get("settings", {})}
     if conf:
         path = Path(_render(conf["file"], ctx))
         ctx["config"] = str(path)
