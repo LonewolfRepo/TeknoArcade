@@ -37,6 +37,15 @@ pytest
 Emulators you already have elsewhere: list their folders in `<data>/settings.yaml`, e.g.
 `emulator_dirs: {retroarch: C:/path/to/retroarch}`.
 
+Settings for one emulator across all games (controls included) go under `emulator_settings`
+in the same file, using that emulator's own config keys; a game's profile can override them
+in its `settings`:
+
+```yaml
+emulator_settings:
+  retroarch: {input_player1_a: x, input_player1_b: z}
+```
+
 Data folder: `~/.local/share/teknoarcade` on Linux, `%APPDATA%\TeknoArcade` on Windows,
 or `$TEKNOARCADE_HOME`.
 

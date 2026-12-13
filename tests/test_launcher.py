@@ -132,3 +132,15 @@ def test_emulator_already_installed_elsewhere_is_used(tmp_path, home):
     (home / "settings.yaml").write_text(yaml.safe_dump({"emulator_dirs": {"retroarch": str(elsewhere)}}))
     launch = launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux")
     assert launch.cmd[0] == str(exe)
+
+
+def test_user_emulator_settings_apply_to_every_game_and_games_override_them(tmp_path, home):
+    install(home, "retroarch", "retroarch")
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "settings.yaml").write_text(yaml.safe_dump(
+        {"emulator_settings": {"retroarch": {"input_player1_a": "x", "video_fullscreen": "false"}}}))
+    prof = launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml")
+    prof["settings"] = {"input_player1_a": "z"}
+    cfg = next(iter(launcher.prepare(prof, "linux").files.values()))
+    assert 'video_fullscreen = "false"' in cfg      # user's setting beats our default
+    assert 'input_player1_a = "z"' in cfg           # the game's beats the user's

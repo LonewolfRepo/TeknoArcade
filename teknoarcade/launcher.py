@@ -162,7 +162,11 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         launch.warnings.append(f"{emu_id}: launch arguments are not verified yet; check them if the game fails to start")
 
     conf = emu.get("config")
-    settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()}, **_input_settings(emu, profile), **profile.get("settings", {})}
+    # later wins: emulator defaults, pad mapping, the user's per-emulator settings, the game's own
+    settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()},
+                **_input_settings(emu, profile),
+                **user_settings().get("emulator_settings", {}).get(emu_id, {}),
+                **profile.get("settings", {})}
     if conf:
         path = Path(_render(conf["file"], ctx))
         ctx["config"] = str(path)
