@@ -1,0 +1,189 @@
+# Emulator / loader manifest.
+#   ship:          bundle = we may redistribute it; user-download = user installs it from `homepage`.
+#   windows_only:  on Linux the command is run through Wine, one prefix per game.
+#   exe:           binary name per OS, looked up in <data>/emulators/<id>/ then on PATH.
+#   args:          command-line template. Placeholders: {rom} {rom_name} {rom_dir} {game_dir}
+#                  {exe_path} {core_path} {config} {work_dir} {emu_dir}. A profile's `args` replaces these,
+#                  its `extra_args` are appended.
+#   config:        file the launcher writes before starting. format: retroarch | kv | ini.
+#                  ini/kv files that already exist are merged into, after a one-time .orig backup.
+#   verified:      false = args/config not yet checked against the tool's docs; launch prints a warning.
+
+retroarch:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://www.retroarch.com
+  exe: {linux: retroarch, windows: retroarch.exe}
+  args: ["-f", "-L", "{core_path}", "{rom}", "--appendconfig", "{config}"]
+  config: {file: "{work_dir}/retroarch-append.cfg", format: retroarch}
+  defaults: {video_fullscreen: "true", pause_nonactive: "false"}
+  verified: true
+
+mame:
+  license: GPL-2.0-or-later
+  ship: bundle
+  homepage: https://www.mamedev.org
+  exe: {linux: mame, windows: mame.exe}
+  args: ["{rom_name}", "-rompath", "{rom_dir}"]
+  verified: true
+
+flycast:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://github.com/flyinghead/flycast
+  exe: {linux: flycast, windows: flycast.exe}
+  args: ["-config", "window:fullscreen=yes", "{rom}"]
+  verified: true
+
+supermodel:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://www.supermodel3.com
+  exe: {linux: supermodel, windows: Supermodel.exe}
+  args: ["{rom}", "-fullscreen"]
+  # Supermodel reads Config/Supermodel.ini from its working directory.
+  config: {file: "{emu_dir}/Config/Supermodel.ini", format: ini, section: Global}
+  # Canonical pad buttons -> Supermodel input names. {pad} and button numbers are 1-based.
+  input:
+    InputStart1: "JOY{pad}_BUTTON{start}"
+    InputCoin1: "JOY{pad}_BUTTON{back}"
+    InputPunch: "JOY{pad}_BUTTON{a}"
+    InputKick: "JOY{pad}_BUTTON{b}"
+    InputGuard: "JOY{pad}_BUTTON{x}"
+    InputEscape: "JOY{pad}_BUTTON{y}"
+  verified: false
+
+pcsx2:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://pcsx2.net
+  exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
+  args: ["-fullscreen", "-nogui", "--", "{rom}"]
+  verified: true
+
+pcsx2x6:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://github.com/PS2Homebrew-arcade/pcsx2x6
+  exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
+  args: ["-fullscreen", "-nogui", "--", "{rom}"]
+  verified: false
+
+windowsarcadeloader:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://github.com/aderumier/windowsarcadeloader
+  # Linux build runs Wine/GE-Proton itself, so it is not windows_only. Windows host build is WIP.
+  exe: {linux: arcade-launcher, windows: arcade-launcher.exe}
+  args: ["run", "{rom}", "--root", "{emu_dir}"]
+  verified: true    # same command as its Batocera generator (docs/IMPLEMENTATION.md 6.4)
+
+xbased:
+  license: GPL-3.0-or-later
+  ship: bundle
+  homepage: https://github.com/crazyriddler/xbased
+  exe: {linux: xbased, windows: xbased.exe}
+  args: ["{rom}"]
+  verified: false
+
+wangan-arcade-loader:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://github.com/vixen256/WanganArcadeLoader0.5
+  platforms: [linux]
+  exe: {linux: wangan-arcade-loader}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+dolphin:
+  license: GPL-2.0-or-later
+  ship: bundle
+  homepage: https://dolphin-emu.org
+  exe: {linux: dolphin-emu, windows: Dolphin.exe}
+  args: ["-b", "-e", "{rom}"]
+  verified: true
+
+lindbergh-loader:
+  license: CC-BY-NC-SA-4.0    # free redistribution only, unmodified, with its license
+  ship: bundle
+  homepage: https://github.com/lindbergh-loader/lindbergh-loader
+  platforms: [linux]
+  exe: {linux: lindbergh}
+  args: []
+  cwd: "{game_dir}"
+  config: {file: "{game_dir}/lindbergh.ini", format: kv}
+  verified: false
+
+segatools:
+  license: Unlicense
+  ship: bundle
+  homepage: https://github.com/djhackersdev/segatools
+  windows_only: true
+  exe: {windows: inject.exe}
+  # Each game needs its own hook DLL and exe, so profiles supply args, e.g.
+  # ["-d", "-k", "idzhook.dll", "amdaemon.exe"]
+  args: []
+  cwd: "{game_dir}"
+  config: {file: "{game_dir}/segatools.ini", format: ini}
+  verified: false
+
+micetools:
+  license: unknown (source availability to verify)
+  ship: user-download
+  homepage: ""
+  windows_only: true
+  exe: {windows: micetools.exe}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+rconfig:
+  license: closed freeware
+  ship: user-download
+  homepage: ""
+  windows_only: true
+  exe: {windows: RConfig.exe}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+jconfig:
+  license: closed freeware
+  ship: user-download
+  homepage: ""
+  windows_only: true
+  exe: {windows: JConfig.exe}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+gameloader-rh:
+  license: closed freeware
+  ship: user-download
+  homepage: https://forums.launchbox-app.com/topic/92562-gameloader-all-hr
+  windows_only: true
+  exe: {windows: GameLoaderAllRH.exe}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+spice2x:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://github.com/spice2x/spice2x.github.io
+  windows_only: true
+  exe: {windows: spice64.exe}
+  args: []          # spice2x detects the game from its working directory
+  cwd: "{game_dir}"
+  verified: false
+
+openparrot:
+  license: see upstream (to check before bundling)
+  ship: user-download
+  homepage: https://github.com/teknogods/OpenParrot
+  windows_only: true
+  exe: {windows: OpenParrotLoader64.exe}
+  args: ["OpenParrot64.dll", "{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false

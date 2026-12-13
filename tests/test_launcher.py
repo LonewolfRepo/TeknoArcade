@@ -1,0 +1,119 @@
+import os
+import stat
+from pathlib import Path
+
+import pytest
+import yaml
+
+from teknoarcade import launcher, scanner
+from teknoarcade.__main__ import main
+
+EXAMPLES = Path(__file__).parent.parent / "examples" / "profiles"
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("TEKNOARCADE_WINE", "wine")
+    monkeypatch.setenv("PATH", "")  # only emulators we install below are found
+    return tmp_path / "home"
+
+
+def install(home, emu_id, exe):
+    p = home / "emulators" / emu_id / exe
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("")
+    p.chmod(p.stat().st_mode | stat.S_IEXEC)
+    return p
+
+
+def test_retroarch_command_and_append_config(home):
+    exe = install(home, "retroarch", "retroarch")
+    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux")
+    cfg = str(home / "run" / "street-fighter-ii" / "retroarch-append.cfg")
+    assert launch.cmd == [str(exe), "-f", "-L", str(exe.parent / "cores" / "fbneo_libretro.so"),
+                          "/games/roms/cps1/sf2.zip", "--appendconfig", cfg]
+    assert 'video_fullscreen = "true"' in launch.files[cfg]
+
+
+def test_windows_core_is_a_dll(home):
+    install(home, "retroarch", "retroarch.exe")
+    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "super-mario-world.yaml"), "windows")
+    assert launch.cmd[3].endswith("snes9x_libretro.dll")
+
+
+def test_supermodel_ini_gets_pad_mapping_and_keeps_user_keys(home):
+    exe = install(home, "supermodel", "supermodel")
+    ini = exe.parent / "Config" / "Supermodel.ini"
+    ini.parent.mkdir()
+    ini.write_text("[Global]\nInputCoin1 = \"KEY_5\"\nXResolution = 1920\n")
+    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "daytona-usa-2.yaml"), "linux")
+    out = launch.files[str(ini)]
+    assert "XResolution = 1920" in out           # user's own key kept
+    assert "InputStart1 = JOY1_BUTTON7" in out    # SDL start (6) -> 1-based 7
+    assert "InputCoin1 = JOY1_BUTTON5" in out     # ours replaces the old mapping
+    launcher.write_files(launch)
+    assert Path(str(ini) + ".orig").read_text().startswith("[Global]")  # original backed up once
+
+
+def test_windows_only_loader_runs_under_wine_with_own_prefix(home):
+    install(home, "spice2x", "spice64.exe")
+    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "sound-voltex.yaml"), "linux")
+    assert launch.cmd[0] == "wine" and launch.cmd[1].endswith("spice64.exe")
+    assert launch.env["WINEPREFIX"] == str(home / "wine" / "sound-voltex")
+    assert launch.cwd == "/games/arcade/SDVX/contents"
+    assert any("not verified" in w for w in launch.warnings)
+
+
+def test_windowsarcadeloader_uses_its_batocera_command(home):
+    exe = install(home, "windowsarcadeloader", "arcade-launcher")
+    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "tmnt.yaml"), "linux")
+    assert launch.cmd == [str(exe), "run", "/games/arcade/TMNT/tmnt.windowsloader", "--root", str(exe.parent)]
+    assert "WINEPREFIX" not in launch.env  # it manages Wine itself
+    assert not launch.warnings
+
+
+def test_linux_only_loader_refused_on_windows(home):
+    with pytest.raises(launcher.LaunchError, match="only runs on linux"):
+        launcher.prepare(launcher.load_profile(EXAMPLES / "outrun-2-sp-sdx.yaml"), "windows")
+
+
+def test_missing_emulator_says_where_to_put_it(home):
+    with pytest.raises(launcher.LaunchError, match="not installed"):
+        launcher.prepare(launcher.load_profile(EXAMPLES / "crazy-taxi.yaml"), "linux")
+
+
+def test_every_example_profile_prepares(home):
+    emulators = launcher.load_data("emulators.yaml")
+    for emu_id, emu in emulators.items():
+        for exe in emu["exe"].values():
+            install(home, emu_id, exe)
+    for p in EXAMPLES.glob("*.yaml"):
+        prof = launcher.load_profile(p)
+        system = launcher.load_data("systems.yaml")[prof["system"]]
+        platforms = emulators[system["emulator"]].get("platforms", ["linux", "windows"])
+        assert launcher.prepare(prof, platforms[0]).cmd
+
+
+def test_scan_finds_games_and_never_overwrites_profiles(tmp_path, home):
+    roms = tmp_path / "roms"
+    (roms / "snes").mkdir(parents=True)
+    (roms / "snes" / "Super Mario World (USA).sfc").write_text("")
+    (roms / "snes" / "readme.txt").write_text("")
+    dump = roms / "windows-arcade" / "TMNT"
+    dump.mkdir(parents=True)
+    (dump / "tmnt.windowsloader").write_text("TMNT.exe\n")
+    games = scanner.scan(roms)
+    assert {g["system"] for g in games} == {"snes", "windows-arcade"}
+    out = home / "profiles"
+    assert len(scanner.write_profiles(games, out)) == 2
+    edited = out / "snes-super-mario-world-usa.yaml"
+    edited.write_text("name: mine\nsystem: snes\n")
+    assert scanner.write_profiles(games, out) == []
+    assert yaml.safe_load(edited.read_text())["name"] == "mine"
+
+
+def test_cli_dry_run(home, capsys):
+    install(home, "flycast", "flycast")
+    assert main(["launch", str(EXAMPLES / "crazy-taxi.yaml"), "--dry-run"]) == 0
+    assert "window:fullscreen=yes" in capsys.readouterr().out

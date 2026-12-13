@@ -1,0 +1,4 @@
+# windowsarcadeloader runs the dump through its <gameid>.windowsloader file.
+name: Initial D Arcade Stage Zero
+system: windows-arcade
+rom: /games/arcade/Initial D Zero/initial-d-zero.windowsloader

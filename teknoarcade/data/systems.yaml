@@ -1,0 +1,34 @@
+# System -> where its games live (Batocera-style roms/<folder>), file types, default emulator.
+# `core` is the libretro core name, used only when the emulator is retroarch.
+nes:        {name: Nintendo Entertainment System, extensions: [.nes, .zip, .7z], emulator: retroarch, core: mesen}
+snes:       {name: Super Nintendo, extensions: [.sfc, .smc, .zip, .7z], emulator: retroarch, core: snes9x}
+n64:        {name: Nintendo 64, extensions: [.z64, .n64, .v64, .zip], emulator: retroarch, core: mupen64plus_next}
+gba:        {name: Game Boy Advance, extensions: [.gba, .zip], emulator: retroarch, core: mgba}
+megadrive:  {name: Sega Mega Drive / Genesis, extensions: [.md, .bin, .gen, .zip], emulator: retroarch, core: genesis_plus_gx}
+psx:        {name: PlayStation, extensions: [.cue, .chd, .pbp, .m3u], emulator: retroarch, core: swanstation}
+ps2:        {name: PlayStation 2, extensions: [.iso, .chd, .cso], emulator: pcsx2}
+gamecube:   {name: GameCube, extensions: [.iso, .rvz, .gcz], emulator: dolphin}
+dreamcast:  {name: Dreamcast, extensions: [.chd, .cdi, .gdi], emulator: flycast}
+cps1:       {name: Capcom CPS1, extensions: [.zip, .7z], emulator: retroarch, core: fbneo}
+cps2:       {name: Capcom CPS2, extensions: [.zip, .7z], emulator: retroarch, core: fbneo}
+cps3:       {name: Capcom CPS3, extensions: [.zip, .7z], emulator: retroarch, core: fbneo}
+neogeo:     {name: SNK Neo Geo, extensions: [.zip, .7z], emulator: retroarch, core: fbneo}
+mame:       {name: MAME, extensions: [.zip, .7z, .chd], emulator: mame}
+naomi:      {name: Sega NAOMI, extensions: [.zip, .7z, .chd], emulator: flycast}
+naomi2:     {name: Sega NAOMI 2, extensions: [.zip, .7z, .chd], emulator: flycast}
+atomiswave: {name: Sammy Atomiswave, extensions: [.zip, .7z], emulator: flycast}
+model2:     {name: Sega Model 2, extensions: [.zip], emulator: mame}
+model3:     {name: Sega Model 3, extensions: [.zip], emulator: supermodel}
+namco2x6:   {name: Namco System 246/256, extensions: [.iso, .chd], emulator: pcsx2x6}
+triforce:   {name: Sega Triforce, extensions: [.iso, .gcm], emulator: dolphin}
+# PC-based arcade. windowsarcadeloader dumps carry a <gameid>.windowsloader file at their root,
+# so the scanner finds them like ROMs. Other PC loaders use hand-written profiles (folders, not files).
+windows-arcade: {name: Windows arcade PCs (Type X, NESiCA, Raw Thrills, RingEdge, Nu, ALLS, Konami...), extensions: [.windowsloader], emulator: windowsarcadeloader}
+chihiro:    {name: Sega Chihiro, extensions: [.xbe, .iso, .chd], emulator: xbased}
+lindbergh:  {name: Sega Lindbergh, extensions: [], emulator: lindbergh-loader}
+namco-n2:   {name: Namco N2, extensions: [], emulator: wangan-arcade-loader}
+sega-nu:    {name: SEGA Nu / ALLS (segatools), extensions: [], emulator: segatools}
+ringedge:   {name: SEGA RingEdge / RingWide (micetools), extensions: [], emulator: micetools}
+apm3:       {name: SEGA APM2 / APM3 (RConfig), extensions: [], emulator: rconfig}
+pc-arcade:  {name: PC-based arcade (JConfig), extensions: [], emulator: jconfig}
+konami-pc:  {name: Konami PC (spice2x), extensions: [], emulator: spice2x}

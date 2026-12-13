@@ -1,0 +1,208 @@
+"""Turn a game profile into a ready-to-run emulator command."""
+from __future__ import annotations
+
+import configparser
+import os
+import shutil
+import subprocess
+import sys
+from io import StringIO
+from dataclasses import dataclass, field
+from importlib import resources
+from pathlib import Path
+
+import yaml
+
+# SDL GameController button indices (SDL_GAMEPAD_BUTTON_*), the one pad layout every
+# emulator mapping is written against. Emulator templates get them 1-based.
+SDL_BUTTONS = {"a": 0, "b": 1, "x": 2, "y": 3, "back": 4, "guide": 5, "start": 6,
+               "leftstick": 7, "rightstick": 8, "leftshoulder": 9, "rightshoulder": 10,
+               "dpup": 11, "dpdown": 12, "dpleft": 13, "dpright": 14}
+
+
+class LaunchError(Exception):
+    pass
+
+
+@dataclass
+class Launch:
+    cmd: list[str]
+    cwd: str | None
+    env: dict[str, str]
+    files: dict[str, str] = field(default_factory=dict)  # path -> full new content
+    warnings: list[str] = field(default_factory=list)
+
+
+def host_os() -> str:
+    return "windows" if sys.platform.startswith("win") else "linux"
+
+
+def data_home() -> Path:
+    if os.environ.get("TEKNOARCADE_HOME"):
+        return Path(os.environ["TEKNOARCADE_HOME"])
+    if host_os() == "windows":
+        return Path(os.environ.get("APPDATA", Path.home())) / "TeknoArcade"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "teknoarcade"
+
+
+def load_data(name: str) -> dict:
+    return yaml.safe_load(resources.files("teknoarcade").joinpath("data", name).read_text())
+
+
+def load_profile(path: str | Path) -> dict:
+    profile = yaml.safe_load(Path(path).read_text()) or {}
+    for key in ("name", "system"):
+        if key not in profile:
+            raise LaunchError(f"{path}: profile is missing '{key}'")
+    profile.setdefault("id", Path(path).stem)
+    return profile
+
+
+def find_exe(emu_id: str, emu: dict, os_name: str) -> Path:
+    exe = emu.get("exe", {}).get("windows" if emu.get("windows_only") else os_name)
+    if not exe:
+        raise LaunchError(f"{emu_id} does not run on {os_name}")
+    local = data_home() / "emulators" / emu_id / exe
+    if local.exists():
+        return local
+    found = shutil.which(exe)
+    if found:
+        return Path(found)
+    where = emu.get("homepage") or "its official source"
+    raise LaunchError(f"{emu_id} is not installed: put {exe} in {local.parent} (get it from {where})")
+
+
+def _render(value: str, ctx: dict) -> str:
+    try:
+        return value.format(**ctx)
+    except KeyError as e:
+        raise LaunchError(f"profile is missing {e} needed by '{value}'") from None
+
+
+def _merge_ini(path: Path, settings: dict, section: str | None) -> str:
+    cp = configparser.ConfigParser(interpolation=None)
+    cp.optionxform = str  # keep key case: emulators read these case-sensitively
+    if path.exists():
+        cp.read(path, encoding="utf-8")
+    for key, value in settings.items():
+        if isinstance(value, dict):  # nested = its own section
+            cp.setdefault(key, {})
+            for k, v in value.items():
+                cp[key][k] = str(v)
+        else:
+            sec = section or "General"
+            if not cp.has_section(sec):
+                cp.add_section(sec)
+            cp[sec][key] = str(value)
+    out = StringIO()
+    cp.write(out)
+    return out.getvalue()
+
+
+def _merge_kv(path: Path | None, settings: dict, quote: bool) -> str:
+    lines, seen = [], set()
+    if path and path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key = line.split("=", 1)[0].strip()
+            if "=" in line and key in settings:
+                lines.append(_kv(key, settings[key], quote))
+                seen.add(key)
+            else:
+                lines.append(line)
+    lines += [_kv(k, v, quote) for k, v in settings.items() if k not in seen]
+    return "\n".join(lines) + "\n"
+
+
+def _kv(key, value, quote: bool) -> str:
+    return f'{key} = "{value}"' if quote else f"{key} = {value}"
+
+
+def prepare(profile: dict, os_name: str | None = None) -> Launch:
+    os_name = os_name or host_os()
+    systems, emulators = load_data("systems.yaml"), load_data("emulators.yaml")
+    system = systems.get(profile["system"])
+    if system is None:
+        raise LaunchError(f"unknown system '{profile['system']}'")
+    emu_id = profile.get("emulator", system["emulator"])
+    emu = emulators.get(emu_id)
+    if emu is None:
+        raise LaunchError(f"unknown emulator '{emu_id}'")
+    if os_name not in emu.get("platforms", ["linux", "windows"]):
+        raise LaunchError(f"{emu_id} only runs on {', '.join(emu['platforms'])}")
+
+    exe = find_exe(emu_id, emu, os_name)
+    work_dir = data_home() / "run" / profile["id"]
+    rom = profile.get("rom", "")
+    game_dir = profile.get("game_dir") or (str(Path(rom).parent) if rom else "")
+    ctx = {
+        "rom": rom, "rom_name": Path(rom).stem, "rom_dir": str(Path(rom).parent) if rom else "",
+        "game_dir": game_dir,
+        "exe_path": str(Path(game_dir) / profile["exe"]) if profile.get("exe") else "",
+        "emu_dir": str(exe.parent), "work_dir": str(work_dir), "config": "",
+        "core_path": "",
+        **{k: str(v) for k, v in profile.get("vars", {}).items()},
+    }
+    if emu_id == "retroarch":
+        core = profile.get("core", system.get("core"))
+        if not core:
+            raise LaunchError(f"system '{profile['system']}' has no libretro core set")
+        ext = "dll" if os_name == "windows" else "so"
+        ctx["core_path"] = str(exe.parent / "cores" / f"{core}_libretro.{ext}")
+
+    launch = Launch(cmd=[], cwd=None, env={})
+    if not emu.get("verified", False):
+        launch.warnings.append(f"{emu_id}: launch arguments are not verified yet; check them if the game fails to start")
+
+    conf = emu.get("config")
+    settings = {**emu.get("defaults", {}), **_input_settings(emu, profile), **profile.get("settings", {})}
+    if conf:
+        path = Path(_render(conf["file"], ctx))
+        ctx["config"] = str(path)
+        fmt = conf["format"]
+        if fmt == "ini":
+            launch.files[str(path)] = _merge_ini(path, settings, conf.get("section"))
+        elif fmt in ("kv", "retroarch"):
+            # retroarch's append file is ours alone, so it is rebuilt, never merged
+            launch.files[str(path)] = _merge_kv(path if fmt == "kv" else None, settings, quote=fmt == "retroarch")
+        else:
+            raise LaunchError(f"{emu_id}: unknown config format '{fmt}'")
+    elif profile.get("settings"):
+        launch.warnings.append(f"{emu_id}: has no config file, so profile settings are ignored")
+
+    args = profile.get("args", emu.get("args", []))
+    cmd = [str(exe)] + [_render(a, ctx) for a in args] + [_render(a, ctx) for a in profile.get("extra_args", [])]
+    if emu.get("cwd"):
+        launch.cwd = _render(emu["cwd"], ctx)
+
+    if emu.get("windows_only") and os_name != "windows":
+        wine = os.environ.get("TEKNOARCADE_WINE") or shutil.which("wine") or "wine"
+        cmd = [wine] + cmd
+        launch.env["WINEPREFIX"] = str(data_home() / "wine" / profile["id"])
+    launch.cmd = cmd
+    return launch
+
+
+def _input_settings(emu: dict, profile: dict) -> dict:
+    templates = emu.get("input")
+    if not templates:
+        return {}
+    pad = int(profile.get("pad", 0)) + 1
+    buttons = {k: v + 1 for k, v in SDL_BUTTONS.items()}
+    return {key: tpl.format(pad=pad, **buttons) for key, tpl in templates.items()}
+
+
+def write_files(launch: Launch) -> None:
+    for path, content in launch.files.items():
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        backup = p.with_name(p.name + ".orig")
+        if p.exists() and not backup.exists():
+            shutil.copy2(p, backup)  # keep the user's original config once, before we first change it
+        p.write_text(content, encoding="utf-8")
+
+
+def run(launch: Launch) -> int:
+    write_files(launch)
+    if "WINEPREFIX" in launch.env:
+        Path(launch.env["WINEPREFIX"]).mkdir(parents=True, exist_ok=True)
+    return subprocess.call(launch.cmd, cwd=launch.cwd or None, env={**os.environ, **launch.env})

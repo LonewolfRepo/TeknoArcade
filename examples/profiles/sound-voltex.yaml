@@ -1,0 +1,4 @@
+# Konami e-amusement game through spice2x instead of windowsarcadeloader.
+name: Sound Voltex
+system: konami-pc
+game_dir: /games/arcade/SDVX/contents
