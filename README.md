@@ -96,6 +96,11 @@ through `teknoarcade launch <file> --system <id>`. A game that was scanned uses 
 
 - Pause: P, or Coin + B1 on a pad (RetroArch, MAME). MAME's menu: Tab, or Coin + B7. Exit: Esc, or Coin + Start.
 - Trackballs and spinners (USB mice on a panel) drive MAME's trackball, dial and paddle games.
+- Cheats, per game (Game settings): MAME with its cheat.7z in MAME's folder; RetroArch with your
+  `<data>/cheats/<core>/<game>.cht`.
+- Linked cabinets: Settings > Linked cabinets (LAN) lets every installed emulator through the Windows firewall.
+- Settings shows "Update available!" when GitHub has a newer TeknoArcade.
+- NAOMI and Atomiswave games in Flycast get the same panel keys.
 - Discord status while playing: `discord: {client_id: <id of an app you make at discord.com/developers>}` in settings.yaml.
 
 ## Installing emulators
@@ -106,8 +111,8 @@ teknoarcade install mame       # just one
 ```
 
 Downloads come from each project's official releases into `<data>/emulators/<id>/`. Emulators you
-already have elsewhere are used as they are (`emulator_dirs` in settings.yaml). Windows only for now;
-on Linux use your package manager. ES-DE gets the Elementerial theme's tile grid unless you picked a theme.
+already have elsewhere are used as they are (`emulator_dirs` in settings.yaml). On Linux the
+emulators that publish an AppImage are installed the same way; use your package manager for the rest. ES-DE gets the Elementerial theme's tile grid unless you picked a theme.
 
 ## Game library with art
 

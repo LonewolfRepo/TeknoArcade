@@ -175,6 +175,8 @@ RETROARCH = [
            description="A frame around the picture. Your own: bezels/<system>/<game>.png in TeknoArcade's folder"),
     Option("settings.video_scale_integer", "Sharp pixels", default="false", kind="choice", choices=["false", "true"],
            labels={"false": "Off", "true": "On"}, description="Whole-number scaling: even pixels, a small border"),
+    Option("retroarch.cheats", "Cheats", default=False,
+           description="Your cheat file: cheats/<core>/<game>.cht in TeknoArcade's folder (RetroArch's .cht format)"),
     Option("settings.video_smooth", "Smooth picture", default="false", kind="choice", choices=["false", "true"],
            labels={"false": "Off", "true": "On"}, description="Soften the pixels"),
 ]
@@ -186,10 +188,12 @@ def options_for(profile: dict) -> list[Option]:
     if emu_id == "retroarch":
         return list(RETROARCH)
     if emu_id == "mame":
+        cheats = Option("mame.cheats", "Cheats", default=False,
+                        description="Needs cheat.7z (MAME's cheat collection) in MAME's folder")
         try:
-            return mame_options(Path(profile.get("rom", "")).stem)
+            return [cheats] + mame_options(Path(profile.get("rom", "")).stem)
         except Exception:  # no MAME, or a set it doesn't know: no DIP switches to show
-            return []
+            return [cheats]
     if emu_id == "windowsarcadeloader":
         try:
             wal_dir = find_exe(emu_id, load_data("emulators.yaml")[emu_id], host_os()).parent

@@ -341,7 +341,7 @@ def test_mame_dip_switches(home, monkeypatch):
     import subprocess
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, xml, ""))
     profile = {"id": "sf2", "name": "SF2", "system": "mame", "rom": "/roms/mame/sf2.zip"}
-    (opt,) = game_settings.options_for(profile)
+    cheat, opt = game_settings.options_for(profile)
     assert opt.label == "Coinage" and opt.show(opt.get(profile)) == "1C/1C"
     opt.set(profile, opt.next(opt.get(profile)))
     assert opt.show(opt.get(profile)) == "Free Play"
@@ -410,3 +410,17 @@ def test_panel_to_flycast_naomi(home):
     assert "34:btn_d\n" in kb and "59:btn_dpad2_down" in kb  # coin 5, test F2
     dc = launcher.prepare({"id": "sa", "name": "Shenmue", "system": "dreamcast", "rom": "/r/s.chd"}, "linux")
     assert not any(k.endswith(".cfg") and "mappings" in k for k in dc.files)
+
+
+def test_cheats_per_game(home):
+    install(home, "mame", "mame")
+    launch = launcher.prepare({"id": "sf", "name": "SF2", "system": "mame", "rom": "/r/sf2.zip", "mame": {"cheats": True}}, "linux")
+    assert "-cheat" in launch.cmd
+    assert "-cheat" not in launcher.prepare({"id": "sf", "name": "SF2", "system": "mame", "rom": "/r/sf2.zip"}, "linux").cmd
+
+
+def test_lan_rules_name_each_emulator():
+    from pathlib import Path
+    from teknoarcade.installer import lan_rules
+    rule = lan_rules([Path("C:/E/mame/mame.exe")])[0]
+    assert 'name="TeknoArcade mame"' in rule and "program=" in rule and "action=allow" in rule

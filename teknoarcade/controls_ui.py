@@ -634,10 +634,17 @@ def first_run(size=None) -> None:
     save_yaml(settings_path(), settings)
 
 
+def update_label() -> str:
+    from .installer import update_available
+    repo = Path(__file__).resolve().parent.parent
+    return "Update available!" if (repo / ".git").exists() and update_available(repo) else "Update TeknoArcade"
+
+
 def main(size=None) -> int:
     scr = Screen(size)
     settings = launcher.user_settings()
     save = lambda: save_yaml(settings_path(), settings)
+    update = update_label()  # once: it asks GitHub
     choice = 0
     while True:
         choice = scr.menu("Controls", start=choice or 0, items=[
@@ -651,6 +658,8 @@ def main(size=None) -> int:
             ("Troubleshooting", "What happened the last time a game started"),
             ("Wheel, shifter & gun setup", "Calibrate a wheel and pedals, map a shifter or a gun (PC arcade games)"),
             ("Controllers per player", "Which wheel, gun or pad is player 1, 2, 3 or 4"),
+            ("Linked cabinets (LAN)", "Let the emulators through the Windows firewall, for linked games"),
+            (update, "Get the newest TeknoArcade"),
             ("Reset to defaults", "Back to the standard arcade keys")])  # Esc / B leaves
         if choice is None:
             return 0
@@ -695,6 +704,23 @@ def main(size=None) -> int:
         elif choice == 9:
             players_menu(scr, settings, save)
         elif choice == 10:
+            from .installer import allow_lan
+            try:
+                done = allow_lan(log=lambda m: None)
+                lines = [f"Allowed: {', '.join(done)}" if done else "Nothing to do here.",
+                         "Windows asked for permission; the rules are named TeknoArcade ..."]
+            except Exception as e:  # declined the prompt, or no PowerShell
+                lines = ["The firewall rules weren't added.", str(e)[:110]]
+            scr.message("Linked cabinets", lines, "LAN")
+            scr.nav()
+        elif choice == 11:
+            import subprocess
+            repo = Path(__file__).resolve().parent.parent
+            ok = (repo / ".git").exists() and subprocess.call(["git", "-C", str(repo), "pull", "--ff-only"]) == 0
+            scr.message("Update", ["Updated. Restart TeknoArcade to use it." if ok else
+                                   "Couldn't update. Run: python -m teknoarcade update"], "Update")
+            scr.nav()
+        elif choice == 12:
             if scr.menu("Reset every control setting?", ["No", "Yes, reset"], "Reset") == 1:
                 settings.pop("controls", None)
                 settings.pop("emulator_controls", None)

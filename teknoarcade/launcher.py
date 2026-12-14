@@ -171,6 +171,8 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **(controls.supermodel(panel) if panel and emu_id == "supermodel" else {}),
                 **(_crt(exe.parent) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("crt") else {}),
                 **(_bezel(launch, profile, work_dir) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("bezel") else {}),
+                **({"apply_cheats_after_load": "true", "cheat_database_path": str(data_home() / "cheats")}
+                   if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("cheats") else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -215,6 +217,8 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         # our own per-game cfg folder: another frontend's remaps stay out; DIP switches go in it
         cfg = work_dir / "cfg"
         cmd += ["-cfg_directory", str(cfg)]
+        if (profile.get("mame") or {}).get("cheats"):
+            cmd += ["-cheat"]
         dips = (profile.get("mame") or {}).get("dips")
         if dips:
             from .game_settings import mame_cfg

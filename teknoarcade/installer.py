@@ -177,3 +177,38 @@ def setup(ids: list[str] | None = None, log=print) -> list[str]:
         except (LaunchError, OSError, zipfile.BadZipFile) as e:
             problems.append(f"{step}: {e}")
     return problems
+
+
+def update_available(repo: Path) -> bool:
+    """True when the TeknoArcade checkout is behind its branch on GitHub (False if it can't tell)."""
+    try:
+        subprocess.run(["git", "-C", str(repo), "fetch", "-q"], timeout=20, check=True, capture_output=True)
+        out = subprocess.run(["git", "-C", str(repo), "rev-list", "--count", "HEAD..@{u}"],
+                             capture_output=True, text=True, timeout=10, check=True).stdout
+        return int(out.strip() or 0) > 0
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return False
+
+
+def lan_rules(exes: list[Path]) -> list[str]:
+    """Windows Firewall rules letting each emulator take part in a linked (LAN) game."""
+    return [f'netsh advfirewall firewall add rule name="TeknoArcade {e.stem}" dir=in action=allow '
+            f'program="{e}" enable=yes profile=private' for e in exes]
+
+
+def allow_lan(log=print) -> list[str]:
+    """Add the firewall rules for every installed emulator, with one administrator prompt (Windows)."""
+    if host_os() != "windows":
+        log("Linux: nothing to do unless you run a firewall; allow the emulators there.")
+        return []
+    exes = []
+    for emu_id, emu in load_data("emulators.yaml").items():
+        try:
+            exes.append(find_exe(emu_id, emu, "windows"))
+        except LaunchError:
+            pass
+    script = data_home() / "lan-rules.cmd"
+    script.write_text("\r\n".join(lan_rules(exes)) + "\r\n", encoding="utf-8")
+    subprocess.run(["powershell", "-NoProfile", "-Command",
+                    f"Start-Process cmd -ArgumentList '/c \"\"{script}\"\"' -Verb RunAs -Wait"], check=True)
+    return [e.stem for e in exes]
