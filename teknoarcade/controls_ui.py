@@ -253,25 +253,33 @@ def save_yaml(path: Path, data: dict) -> None:
     path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
-def set_key(layer: dict, player: str, panel: str, key: str) -> None:
-    """Bind key to panel for player; a key moved from another button of that player is cleared."""
+def set_key(layer: dict, player: str, panel: str, key: str) -> bool:
+    """Bind key to panel for player. A key already on another button swaps with it, so no
+    button is left without a key. Esc is never bound: it quits games."""
+    if key == "esc":
+        return False
     table = layer.setdefault("keyboard", {}).setdefault(player, {})
-    for other, k in {**controls.DEFAULT_KEYS.get(player, {}), **table}.items():
+    current = {**controls.DEFAULT_KEYS.get(player, {}), **table}
+    for other, k in current.items():
         if k == key and other != panel:
-            table[other] = ""
+            table[other] = current.get(panel, "")
     table[panel] = key
+    return True
 
 
 def wizard(scr: Screen, settings: dict, player: str) -> None:
     """Press every panel input in turn on the controller for this player: a pad or panel
-    encoder (Arcade1Up, zero-delay, I-PAC in pad mode) or a keyboard encoder."""
-    layer = settings.setdefault("controls", {})
+    encoder (Arcade1Up, zero-delay, I-PAC in pad mode) or a keyboard encoder. Nothing is saved
+    until the result is shown and kept."""
+    import copy
+
+    draft = copy.deepcopy(settings.get("controls") or {})
     n = player[1:]
     for panel in controls.PANEL:
-        keys = {**controls.DEFAULT_KEYS.get(player, {}), **(layer.get("keyboard", {}).get(player) or {})}
+        keys = {**controls.DEFAULT_KEYS.get(player, {}), **(draft.get("keyboard", {}).get(player) or {})}
         scr.panel(f"Press {LONG[panel]}", keys, panel, crumb=f"Set up player {n}",
                   note=f"On the controller for player {n}. No such button? Wait {SKIP_SECONDS} seconds.",
-                  hints=(("Esc", "Stop here (keeps what you pressed)"),))
+                  hints=(("Esc", "Stop here"),))
         got = scr.capture(timeout=SKIP_SECONDS)
         pygame.time.wait(400)  # let go of it: a held stick or button must not answer the next prompt
         if got == ("key", "esc"):
@@ -279,12 +287,20 @@ def wizard(scr: Screen, settings: dict, player: str) -> None:
         if got is None:
             continue
         if got[0] == "key":
-            set_key(layer, player, panel, got[1])
+            set_key(draft, player, panel, got[1])
         else:
             _, guid, name, raw = got
-            pad = layer.setdefault("pads", {}).setdefault(guid, {"name": name, "map": {}})
+            pad = draft.setdefault("pads", {}).setdefault(guid, {"name": name, "map": {}})
             pad["map"][panel] = raw
-    save_yaml(settings_path(), settings)
+    keys = {**controls.DEFAULT_KEYS.get(player, {}), **(draft.get("keyboard", {}).get(player) or {})}
+    scr.panel(f"Player {n}: keep this?", keys, None, crumb=f"Set up player {n}",
+              note="Enter keeps it. Esc throws it away and keeps your old controls.",
+              hints=(("Enter", "Keep"), ("Esc", "Discard")))
+    while (k := scr.nav()) not in ("ok", "back"):
+        pass
+    if k == "ok":
+        settings["controls"] = draft
+        save_yaml(settings_path(), settings)
 
 
 def pick_player(scr: Screen, crumb: str) -> str | None:
@@ -309,8 +325,7 @@ def edit_keys(scr: Screen, layer: dict, title: str, save) -> None:
             scr.panel(f"Press the new key for {LONG[current]}", keys, current, crumb=title,
                       note=f"Waiting {SKIP_SECONDS} seconds...", hints=(("Esc", "Cancel"),))
             got = scr.capture(keyboard_only=True, timeout=SKIP_SECONDS)
-            if got and got != ("key", "esc"):
-                set_key(layer, player, current, got[1])
+            if got and set_key(layer, player, current, got[1]):
                 save()
         else:
             current = move(scr.layout(), current, k)

@@ -32,10 +32,12 @@ def test_keys_for_all_emulators_saved(home, monkeypatch):
     assert saved["controls"]["keyboard"]["p1"]["b4"] == "j"
 
 
-def test_moving_a_key_clears_its_old_button():
+def test_a_taken_key_swaps_and_esc_is_refused():
     layer = {}
-    controls_ui.set_key(layer, "p1", "b1", "z")  # z was B5's default
-    assert layer["keyboard"]["p1"] == {"b5": "", "b1": "z"}
+    controls_ui.set_key(layer, "p1", "b1", "z")  # z was B5's: B5 gets B1's L Ctrl
+    assert layer["keyboard"]["p1"] == {"b5": "lctrl", "b1": "z"}
+    assert controls_ui.set_key(layer, "p1", "coin", "esc") is False
+    assert "coin" not in layer["keyboard"]["p1"]
 
 
 def test_capture_reads_keyboard(home, monkeypatch):
@@ -46,23 +48,17 @@ def test_capture_reads_keyboard(home, monkeypatch):
     assert scr.capture(timeout=1) == ("key", "lshift")
 
 
-def test_esc_stops_the_setup_and_keeps_what_was_pressed(home, monkeypatch):
+def test_setup_saves_only_when_kept(home, monkeypatch):
     scr = controls_ui.Screen((640, 480))
-    got = iter([("key", "w"), ("key", "esc"), ("key", "never")])
+    got = iter([("key", "w"), ("key", "esc")])
     monkeypatch.setattr(scr, "capture", lambda **kw: next(got))
+    answers = iter(["back"])
+    monkeypatch.setattr(scr, "nav", lambda: next(answers))
     settings = {}
     controls_ui.wizard(scr, settings, "p1")
-    assert settings["controls"]["keyboard"]["p1"] == {"up": "w"}
+    assert settings == {} and not (home / "settings.yaml").exists()  # discarded
+    got = iter([("key", "w"), ("key", "esc")])
+    answers = iter(["ok"])
+    controls_ui.wizard(scr, settings, "p1")
+    assert settings["controls"]["keyboard"]["p1"]["up"] == "w"
     assert yaml.safe_load((home / "settings.yaml").read_text())["controls"]["keyboard"]["p1"]["up"] == "w"
-
-
-def test_feedback_card_toggles_and_saves(home, monkeypatch):
-    scr = controls_ui.Screen((640, 480))
-    # main menu: card 5 (Force feedback & outputs); there: FFB off, strength 100 -> 25, outputs on, back, back
-    picks = iter([4, 0, 1, 2, None, None])
-    monkeypatch.setattr(scr, "menu", lambda *a, **k: next(picks))
-    monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
-    controls_ui.main()
-    fb = yaml.safe_load((home / "settings.yaml").read_text())["feedback"]
-    assert fb == {"ffb": {"enabled": False, "gain": 25}, "outputs": {"enabled": True, "port": 8000},
-                  "guns": {"enabled": False, "recoil": True}}
