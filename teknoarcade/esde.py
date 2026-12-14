@@ -27,7 +27,7 @@ def systems_xml(python: str = sys.executable) -> str:
             ET.SubElement(s, tag).text = text
         ET.SubElement(s, "command", label="TeknoArcade").text = \
             f'"{python}" -m teknoarcade launch %ROM% --system {sid}'
-        ET.SubElement(s, "platform").text = system.get("theme", sid)
+        ET.SubElement(s, "platform").text = system.get("platform", sid)  # ES-DE's platform id, for its scraper
         ET.SubElement(s, "theme").text = system.get("theme", sid)
     # TeknoArcade's own screens as a system, like Batocera's settings in its menu: one empty
     # file per screen (Controls.teknoarcade) in <roms>/teknoarcade
@@ -36,7 +36,7 @@ def systems_xml(python: str = sys.executable) -> str:
                       ("path", "%ROMPATH%/teknoarcade"), ("extension", ".teknoarcade")):
         ET.SubElement(s, tag).text = text
     ET.SubElement(s, "command", label="TeknoArcade").text = f'"{python}" -m teknoarcade %BASENAME%'
-    ET.SubElement(s, "platform").text = "desktop"
+    ET.SubElement(s, "platform").text = "ignore"  # nothing to scrape
     ET.SubElement(s, "theme").text = "desktop"  # ES-DE themes' "Desktop applications" art
     ET.indent(root)
     return '<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n"

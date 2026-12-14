@@ -23,8 +23,9 @@ namco2x6:   {name: Namco System 246/256, extensions: [.iso, .chd], emulator: pcs
 triforce:   {name: Sega Triforce, extensions: [.iso, .gcm], emulator: dolphin}
 # PC-based arcade. windowsarcadeloader dumps carry a <gameid>.windowsloader file at their root,
 # so the scanner finds them like ROMs. Other PC loaders use hand-written profiles (folders, not files).
+# platform: ES-DE's platform id (its scraper's), when it differs from ours.
 # theme: the ES-DE theme's art to show (its system names), when ours has none of its own.
-windows-arcade: {name: Windows Arcade (Type X, NESiCA, Raw Thrills, RingEdge, Nu, ALLS, Konami...), extensions: [.windowsloader], emulator: windowsarcadeloader, theme: pcarcade}
+windows-arcade: {name: Windows Arcade (Type X, NESiCA, Raw Thrills, RingEdge, Nu, ALLS, Konami...), extensions: [.windowsloader], emulator: windowsarcadeloader, theme: pcarcade, platform: arcade}
 chihiro:    {name: Sega Chihiro, extensions: [.xbe, .iso, .chd], emulator: xbased}
 lindbergh:  {name: Sega Lindbergh, extensions: [], emulator: lindbergh-loader}
 namco-n2:   {name: Namco N2, extensions: [], emulator: wangan-arcade-loader}
