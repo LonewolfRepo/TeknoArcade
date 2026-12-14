@@ -51,23 +51,28 @@ or `$TEKNOARCADE_HOME`.
 
 ## Controls: one arcade panel for every emulator
 
-Every player (1 to 4) has a stick and 8 buttons, plus Start and Coin. Each button sits on a fixed
-gamepad position, so a pad, an arcade panel (Arcade1Up with a USB encoder, zero-delay, I-PAC) and
-a keyboard mean the same thing in every emulator:
+Every player has a stick, 8 buttons, Start and Coin, numbered like MAME and I-PAC panels.
+Button N is the game's own button N (Punch, Attack...); 2- and 3-button games use the top row.
 
-| Panel | Top row | | | | Bottom row | | | |
-|---|---|---|---|---|---|---|---|---|
-| Button | B1 | B2 | B3 | B4 | B5 | B6 | B7 | B8 |
-| Gamepad | X (west) | Y (north) | R1 | L1 | A (south) | B (east) | R2 | L2 |
-| P1 keys | L Ctrl | L Alt | Space | C | L Shift | Z | X | V |
+```
+stick   B1 B2 B3 (B7)      top row
+        B4 B5 B6 (B8)      bottom row
+```
 
-Six-button games use B1-B3 and B5-B7. Start/Coin: 1/5 for player 1, 2/6, 3/7, 4/8. Keys are
-MAME's, which keyboard encoders send. Exit: Esc, or Coin + Start on a pad.
+| | B1 | B2 | B3 | B4 | B5 | B6 | B7 | B8 | Start | Coin |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Pad / gamepad panel | X | Y | RB | A | B | RT | LB | LT | Start | Back |
+| Player 1 keys (+ arrows) | L Ctrl | L Alt | Space | L Shift | Z | X | C | V | 1 | 5 |
+| Player 2 keys (+ R F D G) | A | S | Q | W | I | K | J | L | 2 | 6 |
+
+Players 3 and 4 use pads. Keyboard encoders (I-PAC, Arcade1Up panels modded with one) send these
+MAME keys as they are. Exit: Esc, or Coin + Start on a pad. On for every game; a profile with
+`controls: native` keeps its emulator's own controls (racing games, whose pedals and wheel the
+loader maps itself).
 
 `teknoarcade controls` (needs `pip install -e .[ui]`) is a full-screen, pad-driven screen: set up a
 controller by pressing each button (pads become standard SDL gamepads for every emulator), or
-change keys for all emulators, one emulator, or one game. Until you change something, each
-emulator keeps its own defaults. Translated today for RetroArch (all players) and
+change keys for all emulators, one emulator, or one game. Translated today for RetroArch (all players) and
 windowsarcadeloader (`--profile` layer); pads reach every SDL-based emulator.
 
 ## Using ES-DE as the menu

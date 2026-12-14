@@ -72,7 +72,7 @@ def test_windows_only_loader_runs_under_wine_with_own_prefix(home):
 def test_windowsarcadeloader_uses_its_batocera_command(home):
     exe = install(home, "windowsarcadeloader", "arcade-launcher")
     launch = launcher.prepare(launcher.load_profile(EXAMPLES / "tmnt.yaml"), "linux")
-    assert launch.cmd == [str(exe), "run", "/games/arcade/TMNT/tmnt.windowsloader", "--root", str(exe.parent)]
+    assert launch.cmd[:5] == [str(exe), "run", "/games/arcade/TMNT/tmnt.windowsloader", "--root", str(exe.parent)]
     assert "WINEPREFIX" not in launch.env  # it manages Wine itself
     assert not launch.warnings
 
@@ -170,20 +170,22 @@ def settings(home, body):
     (home / "settings.yaml").write_text(yaml.safe_dump(body))
 
 
-def test_no_controls_set_writes_nothing(home):
+def test_native_controls_keep_the_emulators_own(home):
     install(home, "retroarch", "retroarch")
-    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux")
+    prof = {**launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "controls": "native"}
+    launch = launcher.prepare(prof, "linux")
     assert "input_player1_b" not in next(iter(launch.files.values()))
     assert "SDL_GAMECONTROLLERCONFIG" not in launch.env
 
 
 def test_panel_to_retroarch_keys_and_pads(home):
     install(home, "retroarch", "retroarch")
-    settings(home, {"controls": {"keyboard": {"p1": {"b5": "j"}},
-                                 "pads": {"03000000aaaa": {"name": "Arcade1Up P1", "map": {"b5": "b0", "up": "h0.1"}}}}})
+    settings(home, {"controls": {"keyboard": {"p1": {"b4": "j"}},
+                                 "pads": {"03000000aaaa": {"name": "Arcade1Up P1", "map": {"b4": "b0", "up": "h0.1"}}}}})
     cfg = next(iter(launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux").files.values()))
-    assert 'input_player1_b = "j"' in cfg            # bottom-left button = RetroPad B (south)
-    assert 'input_player1_y = "ctrl"' in cfg         # top-left default: left Ctrl
+    assert 'input_player1_b = "j"' in cfg            # B4, bottom-left = RetroPad B (south)
+    assert 'input_player1_y = "ctrl"' in cfg         # B1, top-left: left Ctrl
+    assert 'input_rewind = "nul"' in cfg             # R is player 2's up
     assert 'input_player2_start = "num2"' in cfg
     assert 'input_joypad_driver = "sdl2"' in cfg
     env = launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux").env
@@ -195,8 +197,9 @@ def test_panel_to_windowsarcadeloader_layer(home):
     settings(home, {"emulator_controls": {"windowsarcadeloader": {"keyboard": {"p2": {"b6": "e"}}}}})
     launch = launcher.prepare(launcher.load_profile(EXAMPLES / "tmnt.yaml"), "linux")
     assert launch.cmd[-2] == "--profile"
-    layer = yaml.safe_load(launch.files[launch.cmd[-1]])
-    assert layer == {"input": {"keyboard": {"p2": {"KEY_E": "panel:b6"}}}}
-    settings(home, {"controls": {"keyboard": {"p1": {"b5": "j"}}}})
-    layer = yaml.safe_load(launcher.prepare(launcher.load_profile(EXAMPLES / "tmnt.yaml"), "linux").files.popitem()[1])
-    assert layer["input"]["keyboard"]["p1"] == {"KEY_LEFTSHIFT": "none", "KEY_J": "panel:b5"}
+    layer = yaml.safe_load(launch.files[launch.cmd[-1]])["input"]
+    assert layer["keyboard"]["p1"]["KEY_LEFTCTRL"] == "b1"      # the game's button 1
+    assert layer["keyboard"]["p2"]["KEY_E"] == "b6"
+    assert layer["keyboard"]["p3"]["KEY_I"] == "none"           # WAL's player 3 key, now player 2's B5
+    assert layer["keyboard"]["p2"]["KEY_I"] == "b5"
+    assert layer["gamepad"]["x"] == "b1" and layer["gamepad"]["back"] == "coin"

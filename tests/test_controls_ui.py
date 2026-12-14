@@ -23,19 +23,19 @@ def keys(*names):
 
 def test_keys_for_all_emulators_saved(home, monkeypatch):
     scr = controls_ui.Screen((640, 480))
-    answers = iter(["down", "ok", "ok"] + ["down"] * 8 + ["ok", "back", "back"])  # menu, player 1, B5
+    answers = iter(["down", "ok", "ok"] + ["down"] * 7 + ["ok", "back", "back"])  # menu, player 1, B4
     monkeypatch.setattr(scr, "nav", lambda: next(answers))
     monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
     monkeypatch.setattr(scr, "capture", lambda **kw: ("key", "j"))
     controls_ui.main()
     saved = yaml.safe_load((home / "settings.yaml").read_text())
-    assert saved["controls"]["keyboard"]["p1"]["b5"] == "j"
+    assert saved["controls"]["keyboard"]["p1"]["b4"] == "j"
 
 
 def test_moving_a_key_clears_its_old_button():
     layer = {}
-    controls_ui.set_key(layer, "p1", "b1", "z")  # z was B6's default
-    assert layer["keyboard"]["p1"] == {"b6": "", "b1": "z"}
+    controls_ui.set_key(layer, "p1", "b1", "z")  # z was B5's default
+    assert layer["keyboard"]["p1"] == {"b5": "", "b1": "z"}
 
 
 def test_capture_reads_keyboard(home, monkeypatch):

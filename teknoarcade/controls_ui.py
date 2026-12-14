@@ -11,8 +11,8 @@ import yaml
 
 from . import controls, launcher
 
-LABEL = {"b1": "B1 (top 1)", "b2": "B2 (top 2)", "b3": "B3 (top 3)", "b4": "B4 (top 4)",
-         "b5": "B5 (bottom 1)", "b6": "B6 (bottom 2)", "b7": "B7 (bottom 3)", "b8": "B8 (bottom 4)",
+LABEL = {"b1": "B1 (top 1)", "b2": "B2 (top 2)", "b3": "B3 (top 3)", "b4": "B4 (bottom 1)",
+         "b5": "B5 (bottom 2)", "b6": "B6 (bottom 3)", "b7": "B7 (top 4)", "b8": "B8 (bottom 4)",
          "up": "Up", "down": "Down", "left": "Left", "right": "Right", "start": "Start", "coin": "Coin"}
 BG, FG, DIM, HI = (16, 18, 28), (235, 235, 240), (130, 135, 150), (255, 190, 40)
 SKIP_SECONDS = 6
@@ -140,7 +140,7 @@ def wizard(scr: Screen, settings: dict, player: str) -> None:
         scr.page(f"Player {n}: press {LABEL[panel]}",
                  [f"Press {LABEL[panel]} on the controller for player {n}.",
                   f"No such button? Wait {SKIP_SECONDS} seconds to skip it."],
-                 hint="B1-B4: top row left to right.  B5-B8: bottom row.")
+                 hint="B1-B3: top row left to right.  B4-B6: bottom row.  B7/B8: a 4th column.")
         got = scr.capture(timeout=SKIP_SECONDS)
         pygame.time.wait(400)  # let go of it: a held stick or button must not answer the next prompt
         if got is None:
