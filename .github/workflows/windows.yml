@@ -17,11 +17,9 @@ jobs:
       - name: OpenSSL 4 (the dependency script would open its installer and wait)
         shell: pwsh
         run: |
-          $page = Invoke-WebRequest -UseBasicParsing https://slproweb.com/products/Win32OpenSSL.html
-          $file = ([regex]'Win64OpenSSL_Light-4_\d+_\d+\.exe').Match($page.Content).Value
-          Write-Host "installer: $file"
-          Invoke-WebRequest -UseBasicParsing "https://slproweb.com/download/$file" -OutFile ossl.exe
-          Start-Process .\ossl.exe -ArgumentList '/verysilent','/sp-','/suppressmsgboxes','/norestart' -Wait
+          choco search openssl --exact --all-versions --limit-output | Select-Object -First 8
+          choco install openssl --no-progress -y
+          Get-ChildItem "C:\Program Files\OpenSSL-Win64" -Filter "lib*-x64.dll"
           Get-Item "C:\Program Files\OpenSSL-Win64\libcrypto-4-x64.dll"
       - name: Dependencies
         shell: cmd
