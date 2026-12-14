@@ -27,7 +27,8 @@ def wal(fb: dict) -> dict:
     return {"input": {"ffb": {"enabled": bool(fb["ffb"]["enabled"]), "gain": int(fb["ffb"]["gain"])},
                       "guns_enabled": bool(fb["guns"]["enabled"])},
             "env": {"WAL_OUTPUTS": "1" if fb["outputs"]["enabled"] else "0",
-                    "WAL_OUTPUTS_PORT": str(fb["outputs"]["port"])}}
+                    "WAL_OUTPUTS_PORT": str(fb["outputs"]["port"]),
+                    **({} if fb["guns"]["recoil"] else {"WAL_OUTPUTS_RECOIL_ON": "0"})}}
 
 
 def mame_args(fb: dict) -> list[str]:

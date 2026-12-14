@@ -78,13 +78,13 @@ def serial_sink(port: str, baud: int = 115200):
     return lambda name, value: link.write(f"{name}={value}\n".encode("ascii", "replace"))
 
 
-def view(hub: Hub, size=None) -> int:
+def view(hub: Hub, size=None, screen=None) -> int:
     """Full-screen live view: every output as a lamp (on / off) or a level bar."""
     import pygame
 
     from .controls_ui import ACCENT, CARD, DIM, FG, Screen
 
-    scr = Screen(size)
+    scr = screen or Screen(size)
     u = scr.u
     clock = pygame.time.Clock()
     while True:

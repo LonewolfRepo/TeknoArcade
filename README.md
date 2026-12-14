@@ -75,6 +75,17 @@ controller by pressing each button (pads become standard SDL gamepads for every 
 change keys for all emulators, one emulator, or one game. Translated today for RetroArch (all players) and
 windowsarcadeloader (`--profile` layer) and MAME (a `-ctrlr` file, plus its own cfg folder so another frontend's remaps stay out); pads reach every SDL-based emulator.
 
+## Force feedback, outputs and lightguns
+
+`feedback` in settings.yaml (the controls screen's "Force feedback & outputs" card) reaches
+every emulator that has these: windowsarcadeloader (wheel force feedback and strength, guns,
+network outputs), MAME (`-output network`) and Supermodel (`-force-feedback`, `-outputs=win`).
+Outputs use MAME's network protocol on TCP 8000, so MAMEHooker or BackForceFeeder can drive
+real lamps and solenoids. `teknoarcade outputs` (or "Watch outputs live" on the card) shows a
+running game's lamps, recoil and force feedback on screen, and `--serial COM3` forwards each
+change as `name=value` lines to an LED board such as an Arduino (needs `pip install pyserial`).
+FFB Arcade Plugin and Output Blaster are not bundled: their licenses are not confirmed open.
+
 ## Using ES-DE as the menu
 
 `teknoarcade esde` writes ES-DE's `custom_systems/es_systems.xml` so that every system launches

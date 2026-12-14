@@ -9,7 +9,7 @@ from pathlib import Path
 import pygame
 import yaml
 
-from . import controls, launcher
+from . import controls, feedback, launcher
 
 LABEL = {"b1": "B1", "b2": "B2", "b3": "B3", "b4": "B4", "b5": "B5", "b6": "B6", "b7": "B7", "b8": "B8",
          "up": "Up", "down": "Down", "left": "Left", "right": "Right", "start": "Start", "coin": "Coin"}
@@ -129,10 +129,10 @@ class Screen:
             self.win.blit(cap, cap.get_rect(center=box.center))
             x = self.text(self.f_text, what, DIM, (box.right + int(10 * u), box.centery), "midleft").right + int(34 * u)
 
-    def menu(self, title, items, crumb=""):
+    def menu(self, title, items, crumb="", start=0):
         """Rounded cards, one per item ("title" or ("title", "description")); index or None."""
         items = [(x, "") if isinstance(x, str) else x for x in items]
-        i, u = 0, self.u
+        i, u = start, self.u
         w, h = self.win.get_size()
         card_h = int(74 * u) if any(d for _, d in items) else int(60 * u)
         visible = max(1, int((h - 220 * u) // (card_h + 12 * u)))
@@ -316,8 +316,7 @@ def edit_keys(scr: Screen, layer: dict, title: str, save) -> None:
             current = move(scr.layout(), current, k)
 
 
-FEEDBACK_DEFAULTS = {"ffb": {"enabled": True, "gain": 100}, "outputs": {"enabled": False, "port": 8000},
-                     "guns": {"enabled": False, "recoil": True}}
+FEEDBACK_DEFAULTS = feedback.DEFAULT
 GAINS = [25, 50, 75, 100]
 
 
@@ -332,12 +331,18 @@ def feedback_menu(scr: Screen, settings: dict, save) -> None:
             ("outputs", "enabled", "Cabinet outputs", "Lamps, recoil and drive board on TCP {port}, for MAMEHooker"),
             ("guns", "enabled", "Light guns", "Use a light gun or the mouse as a gun"),
             ("guns", "recoil", "Gun recoil", "Recoil on guns that have it")]
+    i = 0
     while True:
         items = [(f"{name}: {fb[g][k]}%" if k == "gain" else f"{name}: {onoff(fb[g][k])}", desc.format(**fb[g]))
                  for g, k, name, desc in rows]
-        i = scr.menu("Force feedback & outputs", items, "Controls")
+        items.append(("Watch outputs live", "Start a game, then see its lamps, recoil and force feedback here"))
+        i = scr.menu("Force feedback & outputs", items, "Controls", start=i)
         if i is None:
             return
+        if i == len(rows):
+            from . import outputs
+            outputs.view(outputs.Hub(port=int(fb["outputs"]["port"])).start(), screen=scr)
+            continue
         g, k = rows[i][:2]
         if k == "gain":  # a hand-set value outside the steps goes to 100%
             fb[g][k] = GAINS[(GAINS.index(fb[g][k]) + 1) % len(GAINS)] if fb[g][k] in GAINS else GAINS[-1]
