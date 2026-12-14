@@ -83,7 +83,7 @@ pcsx2:
   exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
   args: ["-fullscreen", "-nogui", "--", "{rom}"]
   download:
-    windows: {github: PCSX2/pcsx2, asset: 'windows-x64-Qt\.7z$'}
+    windows: {github: PCSX2/pcsx2, asset: 'windows-x64-Qt\.7z$', portable: [portable.ini]}
   verified: true
 
 pcsx2x6:

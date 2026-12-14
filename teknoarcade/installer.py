@@ -5,6 +5,7 @@ emulators.yaml under `download: {windows: ...}`:
     github: owner/repo   + asset: regex of the release file   (latest GitHub release)
     url:    direct link; {version} is the latest GitHub release tag of `version_from`
     sfx:    true for a self-extracting 7-Zip .exe (MAME)
+    portable: empty files that make the emulator keep its data in its own folder
 """
 from __future__ import annotations
 
@@ -89,6 +90,8 @@ def install(emu_id: str, log=print) -> Path:
     log(f"{emu_id}: downloading {url}")
     with tempfile.TemporaryDirectory() as tmp:
         extract(_download(url, Path(tmp)), dest, spec.get("sfx", False))
+    for marker in spec.get("portable", []):  # keep its settings beside it, not in Documents
+        (dest / marker).touch()
     return dest
 
 

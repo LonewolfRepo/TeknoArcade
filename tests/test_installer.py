@@ -47,10 +47,11 @@ def test_install_flattens_the_top_folder_and_cores(home, monkeypatch):
     files = {"u/fly.zip": zipped({"flycast/flycast": "exe", "flycast/data/a.txt": "a"})}
     monkeypatch.setattr(installer, "_get", lambda url: files.get(url) or zipped({url.rsplit("/", 1)[1][:-4]: "core"}))
     monkeypatch.setattr(installer, "load_data", lambda name: {
-        "emulators.yaml": {"flycast": {"download": {"linux": {"github": "f/f", "asset": "win64"}}}},
+        "emulators.yaml": {"flycast": {"download": {"linux": {"github": "f/f", "asset": "win64", "portable": ["portable.ini"]}}}},
         "systems.yaml": {"nes": {"core": ["mesen", "nestopia"]}, "snes": {"core": "snes9x"}}}[name])
     dest = installer.install("flycast", log=lambda m: None)
     assert (dest / "flycast").read_text() == "exe" and (dest / "data" / "a.txt").exists()
+    assert (dest / "portable.ini").exists()
     ra = home / "emulators" / "retroarch"
     (ra / "cores").mkdir(parents=True)
     (ra / "cores" / "nestopia_libretro.so").touch()
