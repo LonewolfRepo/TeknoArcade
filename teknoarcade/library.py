@@ -56,7 +56,11 @@ LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo
             "psp": "Sony - PlayStation Portable", "msx": "Microsoft - MSX", "c64": "Commodore - 64", "amiga500": "Commodore - Amiga",
             "dos": "DOS", "wii": "Nintendo - Wii", "3ds": "Nintendo - Nintendo 3DS", "ps3": "Sony - PlayStation 3",
             "psvita": "Sony - PlayStation Vita", "xbox": "Microsoft - Xbox",
-            **{s: "MAME" for s in ("mame", "cps1", "cps2", "cps3", "neogeo", "naomi", "naomi2", "atomiswave", "model2")}}
+            **{s: "MAME" for s in ("mame", "cps1", "cps2", "cps3", "neogeo", "naomi", "naomi2", "atomiswave",
+                                   "model2", "stv", "model1", "segas32", "hikaru", "namcos11", "namcos12",
+                                   "namcos21", "namcos22", "namcos23", "hornet", "viper", "konamim2", "cojag",
+                                   "harddriv", "hng64", "psikyo", "taitotz", "taitojc", "taitopjc", "taitofx1",
+                                   "taitogn", "midzeus", "vegas", "midvunit", "seibuspi", "gaelco3d", "cobra")}}
 ART = {"covers": "Named_Boxarts", "screenshots": "Named_Snaps", "titlescreens": "Named_Titles"}
 API = "https://api.github.com/repos/libretro-thumbnails"
 RAW = "https://raw.githubusercontent.com/libretro-thumbnails"

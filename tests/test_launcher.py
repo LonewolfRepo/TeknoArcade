@@ -308,3 +308,16 @@ def test_game_settings_reach_the_loader(home, tmp_path):
     layer = yaml.safe_load(launch.files[launch.cmd[-1]])
     assert layer["env"]["WAL_NESICA_CARD_ID"] == "1234" and layer["env"]["WAL_FREEPLAY"] == "0"
     assert "keyboard" in layer["input"]  # merged, not replaced
+
+def test_classic_arcade_boards_run_on_mame(home):
+    from teknoarcade import library
+    exe = install(home, "mame", "mame")
+    boards = ["stv", "model1", "segas32", "hikaru", "namcos11", "namcos12", "namcos21", "namcos22", "namcos23",
+              "hornet", "viper", "konamim2", "cojag", "harddriv", "hng64", "psikyo", "taitotz", "taitojc", "taitopjc",
+              "taitofx1", "taitogn", "midzeus", "vegas", "midvunit", "seibuspi", "gaelco3d", "cobra"]
+    systems = launcher.load_data("systems.yaml")
+    for board in boards:
+        assert systems[board]["emulator"] == "mame" and ".zip" in systems[board]["extensions"]
+        assert library.LIBRETRO[board] == "MAME"
+        launch = launcher.prepare({"id": board, "name": board, "system": board, "rom": f"/roms/{board}/game.zip"}, "linux")
+        assert launch.cmd[:4] == [str(exe), "game", "-rompath", str(Path(f"/roms/{board}"))]
