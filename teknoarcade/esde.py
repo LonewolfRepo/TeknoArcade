@@ -79,6 +79,8 @@ def write_gamelists(appdata: Path, roms: Path, names: dict[str, str]) -> None:
                 (game.find("name") if game.find("name") is not None else ET.SubElement(game, "name")).text = name
             if desc and game.find("desc") is None:
                 ET.SubElement(game, "desc").text = desc
+            if system_dir.name == "teknoarcade" and game.find("nogamecount") is None:
+                ET.SubElement(game, "nogamecount").text = "true"  # a screen, not a game: out of counts and All games
         path.parent.mkdir(parents=True, exist_ok=True)
         ET.indent(root)
         path.write_text('<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
