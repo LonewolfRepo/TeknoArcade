@@ -61,8 +61,25 @@ def test_fetch_art(tmp_path, home, monkeypatch):
     make(roms / "nes" / "Super Mario Bros.zip")
     make(roms / "nes" / "Unknown Game.nes")
     monkeypatch.setattr(library, "listing", lambda playlist, kind: ["Super Mario Bros. (World)"])
-    monkeypatch.setattr(library, "_get", lambda url: url.encode())
+    monkeypatch.setattr(library, "_get", lambda url: b"\x89PNG" + url.encode())
     assert library.fetch_art(roms, media, log=lambda m: None) == 3
     cover = media / "nes" / "covers" / "Super Mario Bros.png"
-    assert "Named_Boxarts/Super%20Mario%20Bros.%20%28World%29.png" in cover.read_text()
+    assert cover.read_bytes().decode("latin1").endswith("Named_Boxarts/Super%20Mario%20Bros.%20%28World%29.png")
     assert library.fetch_art(roms, media, log=lambda m: None) == 0  # misses remembered, hits kept
+
+
+def test_listing_and_symlinked_image(monkeypatch):
+    pages = {
+        f"{library.API}/Nintendo_-_Nintendo_Entertainment_System/git/trees/master":
+            '{"tree": [{"path": "Named_Boxarts", "sha": "abc"}]}',
+        f"{library.API}/Nintendo_-_Nintendo_Entertainment_System/git/trees/abc":
+            '{"tree": [{"path": "Contra (USA).png"}, {"path": "Contra (Japan).png"}, {"path": "notes.txt"}]}',
+        f"{library.RAW}/Nintendo_-_Nintendo_Entertainment_System/master/Named_Boxarts/Contra%20%28Japan%29.png":
+            "Contra (USA).png",
+        f"{library.RAW}/Nintendo_-_Nintendo_Entertainment_System/master/Named_Boxarts/Contra%20%28USA%29.png":
+            "\x89PNG...",
+    }
+    monkeypatch.setattr(library, "_get", lambda url: pages[url].encode())
+    nes = library.LIBRETRO["nes"]
+    assert library.listing(nes, "Named_Boxarts") == ["Contra (USA)", "Contra (Japan)"]
+    assert library.image(nes, "Named_Boxarts", "Contra (Japan)") == "\x89PNG...".encode()

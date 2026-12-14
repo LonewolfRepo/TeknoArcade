@@ -441,8 +441,8 @@ def pick_folder(scr, crumb):
     here = None  # None: the drives (Windows) or / and home
     while True:
         if here is None:
-            roots = ([Path(f"{d}:/") for d in "CDEFGHIJKLMNOPQRSTUVWXYZ" if Path(f"{d}:/").exists()]
-                     if launcher.host_os() == "windows" else [Path.home(), Path("/")])
+            roots = [Path.home()] + ([Path(f"{d}:/") for d in "CDEFGHIJKLMNOPQRSTUVWXYZ" if Path(f"{d}:/").exists()]
+                                     if launcher.host_os() == "windows" else [Path("/")])
             dirs, items = roots, [str(r) for r in roots]
         else:
             try:

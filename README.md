@@ -101,7 +101,7 @@ teknoarcade library sync                       # new games into the menu, plus m
 
 Also in the settings screen under **Game library**. Systems come from the file type or the folder
 name (`NES ROMS`, `Genesis`, `MAME`...); a folder holding a `.windowsloader` file is one PC arcade game.
-Box art, screenshots and title screens come from [libretro-thumbnails](https://thumbnails.libretro.com)
+Box art, screenshots and title screens come from [libretro-thumbnails](https://github.com/libretro-thumbnails)
 by game name into ES-DE's `downloaded_media`. `teknoarcade menu` refreshes both before it opens.
 
 ## windowsarcadeloader on Windows (tested on TMNT)

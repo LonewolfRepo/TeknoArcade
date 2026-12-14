@@ -11,7 +11,6 @@ settings.yaml:
 """
 from __future__ import annotations
 
-import html
 import json
 import os
 import re
@@ -36,14 +35,15 @@ _ALIASES = [("nintendo entertainment system", "nes"), ("famicom", "nes"), ("supe
             ("dreamcast", "dreamcast"), ("neo geo", "neogeo"), ("arcade", "mame")]
 _SKIP_DIRS = {"bepinex", "__macosx", ".git"}
 
-# libretro-thumbnails playlists per system (https://thumbnails.libretro.com)
+# libretro-thumbnails playlists per system (github.com/libretro-thumbnails, one repository each)
 LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo - Super Nintendo Entertainment System",
             "n64": "Nintendo - Nintendo 64", "gba": "Nintendo - Game Boy Advance",
             "megadrive": "Sega - Mega Drive - Genesis", "psx": "Sony - PlayStation", "ps2": "Sony - PlayStation 2",
             "gamecube": "Nintendo - GameCube", "dreamcast": "Sega - Dreamcast",
             **{s: "MAME" for s in ("mame", "cps1", "cps2", "cps3", "neogeo", "naomi", "naomi2", "atomiswave", "model2")}}
 ART = {"covers": "Named_Boxarts", "screenshots": "Named_Snaps", "titlescreens": "Named_Titles"}
-THUMBS = "https://thumbnails.libretro.com"
+API = "https://api.github.com/repos/libretro-thumbnails"
+RAW = "https://raw.githubusercontent.com/libretro-thumbnails"
 _REGIONS = ["USA", "World", "Europe", "Japan"]
 
 
@@ -160,13 +160,27 @@ def _get(url: str) -> bytes:
 _listings: dict[str, list[str]] = {}
 
 
+def _repo(playlist: str) -> str:
+    return playlist.replace(" ", "_")
+
+
 def listing(playlist: str, kind: str) -> list[str]:
-    """Names (without .png) in one libretro thumbnail folder."""
-    url = f"{THUMBS}/{urllib.parse.quote(playlist)}/{kind}/"
-    if url not in _listings:
-        page = _get(url).decode("utf-8", "replace")
-        _listings[url] = [html.unescape(urllib.parse.unquote(h))[:-4] for h in re.findall(r'href="([^"?/]+\.png)"', page)]
-    return _listings[url]
+    """Names (without .png) in one libretro thumbnail folder, from its GitHub repository."""
+    key = f"{playlist}/{kind}"
+    if key not in _listings:
+        root = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/master"))
+        sha = next((t["sha"] for t in root["tree"] if t["path"] == kind), None)
+        tree = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/{sha}"))["tree"] if sha else []
+        _listings[key] = [t["path"][:-4] for t in tree if t["path"].endswith(".png")]
+    return _listings[key]
+
+
+def image(playlist: str, kind: str, name: str) -> bytes:
+    data = _get(f"{RAW}/{_repo(playlist)}/master/{kind}/{urllib.parse.quote(name)}.png")
+    if not data.startswith(b"\x89PNG") and len(data) < 512:  # a git symlink: its text is the real file name
+        target = data.decode("utf-8", "replace").strip()
+        data = _get(f"{RAW}/{_repo(playlist)}/master/{kind}/{urllib.parse.quote(target)}")
+    return data
 
 
 def mame_titles(names: list[str]) -> dict[str, str]:
@@ -206,7 +220,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
                     if match is None:
                         misses.add(tag)
                         continue
-                    data = _get(f"{THUMBS}/{urllib.parse.quote(playlist)}/{kind}/{urllib.parse.quote(match)}.png")
+                    data = image(playlist, kind, match)
                 except OSError as e:
                     log(f"art: {e}")
                     return saved  # offline: try again next time
