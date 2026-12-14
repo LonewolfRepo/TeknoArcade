@@ -293,7 +293,7 @@ void GuiTeknoArcade::showValue(Row& row)
     else if (row.type == "key" || row.type == "text")
         text = row.value;
     else if (row.type == "info")
-        text = row.help;
+        text = row.value.empty() ? row.help : row.value; // the short state; help goes beside
     const bool isCursor {!mRows.empty() && &row == &mRows[mCursor]};
     if (isCursor && mMode == Mode::CAPTURE)
         text = (row.type == "wizard" ? _("PRESS") : _("PRESS A KEY")) + "...  " +
