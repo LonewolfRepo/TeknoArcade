@@ -173,17 +173,8 @@ def page(pid: str) -> dict:
                     busy="Downloading the emulators... This can take a few minutes.")]
         os_name = launcher.host_os()
         for e, emu in launcher.load_data("emulators.yaml").items():
-            try:
-                launcher.find_exe(e, emu, os_name)
-                state = "Installed"
-            except launcher.LaunchError:
-                exes = emu.get("exe") or {}
-                state = ("Not installed: the row above gets it" if (emu.get("download") or {}).get(os_name) else
-                         ("Linux only" if "linux" in exes else "Windows only")
-                         if os_name not in exes and not emu.get("windows_only") else
-                         "Closed tool: you install it" if emu.get("ship") == "user-download" else
-                         "No automatic download yet")
-            rows.append(row(e, "info", emu.get("name") or EMU_NAMES.get(e, e), state, icon="videogame_asset"))
+            state, how = _emulator_state(e, emu, os_name)
+            rows.append(row(e, "info", emu.get("name") or EMU_NAMES.get(e, e), how, value=state, icon="videogame_asset"))
         return {"title": "Emulators", "rows": rows}
     if pid == "lan":
         return {"title": "Linked cabinets", "rows": [
@@ -228,6 +219,31 @@ EMU_NAMES = {"retroarch": "RetroArch", "mame": "MAME", "flycast": "Flycast", "su
              "rconfig": "RConfig", "jconfig": "JConfig", "gameloader-rh": "GameLoader All RH",
              "spice2x": "spice2x", "openparrot": "OpenParrot", "es-de": "ES-DE (the menu)", "cemu": "Cemu",
              "azahar": "Azahar", "rpcs3": "RPCS3", "vita3k": "Vita3K", "xemu": "xemu"}
+
+
+def _emulator_state(e: str, emu: dict, os_name: str) -> tuple[str, str]:
+    """(the short state, beside the name; what to do, shown when the row is highlighted)."""
+    exes = emu.get("exe") or {}
+    exe = exes.get("windows" if emu.get("windows_only") else os_name)
+    where = emu.get("homepage") or "its author's own page"
+    if not exe:
+        other = "Linux" if "linux" in exes else "Windows"
+        return f"{other} only", f"This one runs on {other} only, so there is nothing to install on this PC."
+    folder = launcher.data_home() / "emulators" / e
+    try:
+        found = launcher.find_exe(e, emu, os_name)
+        return "Installed", f"TeknoArcade uses {found}."
+    except launcher.LaunchError:
+        pass
+    place = (f"Put {exe} (with the files that came with it) in this folder:\n{folder}\n"
+             f"Or keep it where it is and name its folder in settings.yaml: emulator_dirs: {{{e}: <its folder>}}.")
+    if (emu.get("download") or {}).get(os_name):
+        return "Not installed", ("\"Install the missing emulators\" at the top downloads it from its official site.\n"
+                                 "To install it by hand instead: " + place)
+    if emu.get("ship") == "user-download":
+        return "Closed tool", (f"Download it yourself from {where}: its author doesn't let "
+                                               f"others hand it out, so TeknoArcade can't fetch it.\n" + place)
+    return "No download yet", f"Get it from {where}.\n" + place
 
 
 def _layer_title(layer: str) -> str:
