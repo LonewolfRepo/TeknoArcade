@@ -568,6 +568,7 @@ def main(size=None) -> int:
             ("Force feedback & outputs", "Wheel force feedback, cabinet lamps and recoil, light guns"),
             ("Game library", "Your game folders, with box art, screenshots and title screens"),
             ("Game settings", "Free play, volume, screen, cards, linked cabinets... for one game"),
+            ("Troubleshooting", "What happened the last time a game started"),
             ("Reset to defaults", "Back to the standard arcade keys")])  # Esc / B leaves
         if choice is None:
             return 0
@@ -602,6 +603,12 @@ def main(size=None) -> int:
         elif choice == 6:
             game_settings_menu(scr)
         elif choice == 7:
+            log = launcher.log_path()
+            lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[-14:] if log.exists() else \
+                ["No game has been started yet."]
+            scr.message("Last game start", [line[:110] for line in lines], "Troubleshooting")
+            scr.nav()
+        elif choice == 8:
             if scr.menu("Reset every control setting?", ["No", "Yes, reset"], "Reset") == 1:
                 settings.pop("controls", None)
                 settings.pop("emulator_controls", None)

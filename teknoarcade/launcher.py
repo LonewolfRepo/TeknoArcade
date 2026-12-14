@@ -237,8 +237,22 @@ def write_files(launch: Launch) -> None:
         p.write_text(content, encoding="utf-8")
 
 
+def log_path() -> Path:
+    return data_home() / "logs" / "last-launch.log"
+
+
 def run(launch: Launch) -> int:
+    """Start it; its output goes to <data>/logs/last-launch.log (the troubleshooting screen's)."""
     write_files(launch)
     if "WINEPREFIX" in launch.env:
         Path(launch.env["WINEPREFIX"]).mkdir(parents=True, exist_ok=True)
-    return subprocess.call(launch.cmd, cwd=launch.cwd or None, env={**os.environ, **launch.env})
+    log = log_path()
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "w", encoding="utf-8", errors="replace") as out:
+        out.write(f"cmd: {subprocess.list2cmdline(launch.cmd)}\ncwd: {launch.cwd or '.'}\n")
+        out.writelines(f"warning: {w}\n" for w in launch.warnings)
+        out.flush()
+        code = subprocess.call(launch.cmd, cwd=launch.cwd or None, env={**os.environ, **launch.env},
+                               stdout=out, stderr=subprocess.STDOUT)
+        out.write(f"exit code: {code}\n")
+    return code

@@ -321,3 +321,10 @@ def test_classic_arcade_boards_run_on_mame(home):
         assert library.LIBRETRO[board] == "MAME"
         launch = launcher.prepare({"id": board, "name": board, "system": board, "rom": f"/roms/{board}/game.zip"}, "linux")
         assert launch.cmd[:4] == [str(exe), "game", "-rompath", str(Path(f"/roms/{board}"))]
+
+
+def test_run_logs_the_games_output(home):
+    import sys
+    code = launcher.run(launcher.Launch(cmd=[sys.executable, "-c", "print('hello'); raise SystemExit(3)"], cwd=None, env={}))
+    log = launcher.log_path().read_text()
+    assert code == 3 and "hello" in log and "exit code: 3" in log

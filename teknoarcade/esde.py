@@ -26,7 +26,7 @@ def systems_xml(python: str = sys.executable) -> str:
                           ("extension", " ".join(sorted({c for e in exts for c in (e.lower(), e.upper())})))):
             ET.SubElement(s, tag).text = text
         ET.SubElement(s, "command", label="TeknoArcade").text = \
-            f'"{python}" -m teknoarcade launch %ROM% --system {sid}'
+            f'"{python}" -m teknoarcade launch %ROM% --system {sid} --show-errors'
         ET.SubElement(s, "platform").text = system.get("platform", sid)  # ES-DE's platform id, for its scraper
         ET.SubElement(s, "theme").text = system.get("theme", sid)
     # TeknoArcade's own screens as a system, like Batocera's settings in its menu: one empty

@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import shlex
 import sys
+import textwrap
+import time
 from pathlib import Path
 
 from . import esde, launcher, library, scanner
@@ -20,6 +22,22 @@ def profile_names(profiles_dir: Path) -> dict[str, str]:
         if prof.get("rom"):
             names[Path(prof["rom"]).stem] = prof["name"]
     return names
+
+
+def show_error(title: str, log: Path | None, reason: str = "") -> None:
+    """Full screen, so a failure started from the menu isn't a silent flash back to it."""
+    lines = [reason] if reason else []
+    if log and log.exists():
+        lines += log.read_text(encoding="utf-8", errors="replace").splitlines()[-8:]
+    print(f"{title}: " + " | ".join(lines), file=sys.stderr)
+    try:
+        from . import controls_ui
+    except ImportError:
+        return  # no pygame: the message above is all
+    scr = controls_ui.Screen()
+    scr.message(title, [*(textwrap.shorten(line, 110) for line in lines),
+                        "", "Press any button to go back. Settings > Troubleshooting has the details."])
+    scr.nav()
 
 
 def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool) -> None:
@@ -44,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     lp.add_argument("profile", help="profile file, a profile id from the profiles folder, or a game file")
     lp.add_argument("--system", help="system of a game file (default: its folder name)")
     lp.add_argument("--dry-run", action="store_true", help="print the command and config files, start nothing")
+    lp.add_argument("--show-errors", action="store_true", help="a full-screen message when the game fails (the menu's)")
     sub.add_parser("controls", help="full-screen controls screen (needs: pip install teknoarcade[ui])")
     op = sub.add_parser("outputs", help="show a game's lamps, recoil and force feedback live (MAME network outputs)")
     op.add_argument("--port", type=int, help="default: settings feedback.outputs.port, else 8000")
@@ -130,9 +149,15 @@ def main(argv: list[str] | None = None) -> int:
                 for f, content in launch.files.items():
                     print(f"--- {f}\n{content}", end="")
                 return 0
-            return launcher.run(launch)
+            started = time.monotonic()
+            code = launcher.run(launch)
+            if code and time.monotonic() - started < 10 and args.show_errors:  # it never really started
+                show_error(f"{profile['name']} did not start", launcher.log_path())
+            return code
     except launcher.LaunchError as e:
         print(f"error: {e}", file=sys.stderr)
+        if args.cmd == "launch" and args.show_errors:
+            show_error("The game can't start", None, str(e))
         return 2
     return 0
 

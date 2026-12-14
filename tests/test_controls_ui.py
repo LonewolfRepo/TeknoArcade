@@ -79,3 +79,16 @@ def test_library_add_folder(home, tmp_path, monkeypatch):
     controls_ui.main()
     assert library.settings()["folders"] == [str(games / "NES ROMS")]
     assert synced == [{"art": True}]
+
+
+def test_troubleshooting_shows_the_last_launch(home, monkeypatch):
+    (home / "logs").mkdir()
+    (home / "logs" / "last-launch.log").write_text("cmd: retroarch\nexit code: 1\n")
+    scr = controls_ui.Screen((640, 480))
+    shown = []
+    monkeypatch.setattr(scr, "message", lambda title, lines, crumb="": shown.append(lines))
+    answers = iter(["down"] * 7 + ["ok", "ok", "back"])
+    monkeypatch.setattr(scr, "nav", lambda: next(answers))
+    monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
+    controls_ui.main()
+    assert shown[0] == ["cmd: retroarch", "exit code: 1"]
