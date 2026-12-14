@@ -43,7 +43,9 @@ mame:
   ship: bundle
   homepage: https://www.mamedev.org
   exe: {linux: mame, windows: mame.exe}
-  args: ["{rom_name}", "-rompath", "{rom_dir}"]
+  # hiscore: high scores kept between plays (MAME's own plugin and hiscore.dat)
+  args: ["{rom_name}", "-rompath", "{rom_dir}", "-skip_gameinfo", "-plugin", "hiscore"]
+  cwd: "{emu_dir}"    # MAME finds its plugins, hash and ini folders from here
   download:
     windows: {github: mamedev/mame, asset: 'mame\d+b_x64\.exe$', sfx: true}
   verified: true

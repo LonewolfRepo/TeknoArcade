@@ -287,7 +287,7 @@ def test_panel_to_supermodel(home):
 
 def test_game_settings_reach_the_loader(home, tmp_path):
     from teknoarcade import game_settings
-    exe = install(home, "windowsarcadeloader", "arcade-launcher")
+    exe = install(home, "windowsarcadeloader", "arcade-launcher.exe" if launcher.host_os() == "windows" else "arcade-launcher")
     sp = exe.parent / "systemprofiles" / "nesica" / "dbz.yaml"
     sp.parent.mkdir(parents=True)
     sp.write_text(yaml.safe_dump({"splitscreen": True, "env": {"WAL_CROSSHAIR": "1", "WAL_NESICA_CARD_ID": "70"},
@@ -328,3 +328,21 @@ def test_run_logs_the_games_output(home):
     code = launcher.run(launcher.Launch(cmd=[sys.executable, "-c", "print('hello'); raise SystemExit(3)"], cwd=None, env={}))
     log = launcher.log_path().read_text()
     assert code == 3 and "hello" in log and "exit code: 3" in log
+
+
+def test_mame_dip_switches(home, monkeypatch):
+    from teknoarcade import game_settings
+    install(home, "mame", "mame")
+    xml = ('<mame><machine name="sf2"><dipswitch name="Coinage" tag=":DSWA" mask="7">'
+           '<dipvalue name="1C/1C" value="7" default="yes"/><dipvalue name="Free Play" value="0"/></dipswitch></machine></mame>')
+    import subprocess
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, xml, ""))
+    profile = {"id": "sf2", "name": "SF2", "system": "mame", "rom": "/roms/mame/sf2.zip"}
+    (opt,) = game_settings.options_for(profile)
+    assert opt.label == "Coinage" and opt.show(opt.get(profile)) == "1C/1C"
+    opt.set(profile, opt.next(opt.get(profile)))
+    assert opt.show(opt.get(profile)) == "Free Play"
+    launch = launcher.prepare(profile, "linux")
+    cfg = next(v for k, v in launch.files.items() if k.endswith("sf2.cfg"))
+    assert 'tag=":DSWA"' in cfg and 'defvalue="7"' in cfg and 'value="0"' in cfg
+    assert launch.cmd[-5:] == ["-ctrlrpath", launch.cmd[-4], "-ctrlr", "teknoarcade"][-5:] or "-plugin" in launch.cmd

@@ -26,6 +26,7 @@ class Option:
     min: float = 0
     max: float = 100
     description: str = ""
+    labels: dict = field(default_factory=dict)  # value -> what the screen shows
 
     def get(self, profile: dict):
         node = profile
@@ -46,6 +47,8 @@ class Option:
             node[last] = value
 
     def show(self, value) -> str:
+        if self.labels:
+            return self.labels.get(str(value), str(value))
         if self.kind == "bool":
             return "On" if str(value) in ("1", "True", "true") else "Off"
         return str(value) if value not in (None, "") else "Auto"
@@ -115,14 +118,68 @@ def wal_options(sysprofile: dict) -> list[Option]:
     return opts
 
 
+def mame_dips(rom_name: str) -> list[dict]:
+    """A MAME set's DIP switches from -listxml (cached): [{tag, mask, name, default, values: {value: name}}]."""
+    import json
+    import subprocess
+    import xml.etree.ElementTree as ET
+    cache = data_home() / "cache" / "mame-dips" / f"{rom_name}.json"
+    if cache.exists():
+        return json.loads(cache.read_text(encoding="utf-8"))
+    emu = load_data("emulators.yaml")["mame"]
+    exe = find_exe("mame", emu, host_os())
+    out = subprocess.run([str(exe), "-listxml", rom_name], capture_output=True, text=True, timeout=120, cwd=exe.parent).stdout
+    machine = next((m for m in ET.fromstring(out).iter("machine") if m.get("name") == rom_name), None) if out else None
+    dips = []
+    for d in machine.iter("dipswitch") if machine is not None else []:
+        values = {v.get("value"): v.get("name") for v in d.iter("dipvalue")}
+        default = next((v.get("value") for v in d.iter("dipvalue") if v.get("default") == "yes"), next(iter(values), "0"))
+        dips.append({"tag": d.get("tag"), "mask": d.get("mask"), "name": d.get("name"), "default": default, "values": values})
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(dips), encoding="utf-8")
+    return dips
+
+
+def mame_options(rom_name: str) -> list[Option]:
+    # the path is split on dots, so a tag's own dots are spelled out
+    return [Option(f"mame.dips.{d['tag'].replace('.', '_dot_')}@{d['mask']}@{d['default']}",
+                   d["name"], "choice", d["default"], list(d["values"]), description="DIP switch",
+                   labels=d["values"]) for d in mame_dips(rom_name)]
+
+
+def mame_cfg(path: Path, rom_name: str, dips: dict) -> str:
+    """MAME's per-game cfg with these DIP switches set; whatever else MAME keeps there stays."""
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring(path.read_text(encoding="utf-8")) if path.exists() else ET.Element("mameconfig", version="10")
+    system = root.find(f"system[@name='{rom_name}']")
+    if system is None:
+        system = ET.SubElement(root, "system", name=rom_name)
+    inp = system.find("input")
+    if inp is None:
+        inp = ET.SubElement(system, "input")
+    for key, value in dips.items():
+        tag, mask, default = key.replace("_dot_", ".").split("@")
+        port = next((p for p in inp.iter("port") if p.get("tag") == tag and p.get("mask") == mask), None)
+        if port is None:
+            port = ET.SubElement(inp, "port", tag=tag, type="DIPSWITCH", mask=mask)
+        port.set("defvalue", default)
+        port.set("value", str(value))
+    return '<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+
 def options_for(profile: dict) -> list[Option]:
     system = load_data("systems.yaml").get(profile["system"], {})
     emu_id = profile.get("emulator", system.get("emulator"))
+    if emu_id == "mame":
+        try:
+            return mame_options(Path(profile.get("rom", "")).stem)
+        except Exception:  # no MAME, or a set it doesn't know: no DIP switches to show
+            return []
     if emu_id == "windowsarcadeloader":
         try:
             wal_dir = find_exe(emu_id, load_data("emulators.yaml")[emu_id], host_os()).parent
         except LaunchError:
-            wal_dir = Path()
+            return wal_options({})  # not installed: the common options only
         return wal_options(wal_profile(Path(profile.get("rom", "")).stem, wal_dir))
     return []
 

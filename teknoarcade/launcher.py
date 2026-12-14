@@ -202,11 +202,19 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         cmd += feedback.mame_args(fb)
     elif emu_id == "supermodel":
         cmd += feedback.supermodel_args(fb)
+    if emu_id == "mame":
+        # our own per-game cfg folder: another frontend's remaps stay out; DIP switches go in it
+        cfg = work_dir / "cfg"
+        cmd += ["-cfg_directory", str(cfg)]
+        dips = (profile.get("mame") or {}).get("dips")
+        if dips:
+            from .game_settings import mame_cfg
+            path = cfg / f"{ctx['rom_name']}.cfg"
+            launch.files[str(path)] = mame_cfg(path, ctx["rom_name"], dips)
     if panel and emu_id == "mame":
         ctrlr = work_dir / "ctrlr"
         launch.files[str(ctrlr / "teknoarcade.cfg")] = controls.mame_ctrlr(panel)
-        # our controller file, and our own per-game cfg folder: another frontend's remaps stay out
-        cmd += ["-ctrlrpath", str(ctrlr), "-ctrlr", "teknoarcade", "-cfg_directory", str(work_dir / "cfg")]
+        cmd += ["-ctrlrpath", str(ctrlr), "-ctrlr", "teknoarcade"]
     if emu.get("cwd"):
         launch.cwd = _render(emu["cwd"], ctx)
 
