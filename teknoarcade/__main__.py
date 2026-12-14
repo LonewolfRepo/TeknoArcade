@@ -24,6 +24,8 @@ def main(argv: list[str] | None = None) -> int:
     op = sub.add_parser("outputs", help="show a game's lamps, recoil and force feedback live (MAME network outputs)")
     op.add_argument("--port", type=int, help="default: settings feedback.outputs.port, else 8000")
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
+    mp = sub.add_parser("menu", help="open the game menu (ES-DE) full screen, its systems refreshed first")
+    mp.add_argument("--roms", help="the ROM folder ES-DE shows (adds the TeknoArcade settings entries)")
     ep = sub.add_parser("esde", help="write ES-DE's custom systems file so ES-DE launches games through TeknoArcade")
     ep.add_argument("--out", help=f"default: {esde.default_path()}")
     ep.add_argument("--roms", help="ES-DE's ROM folder: adds the TeknoArcade settings entries there")
@@ -55,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
             port = args.port or feedback.resolve({}, launcher.user_settings())["outputs"]["port"]
             sink = outputs.serial_sink(args.serial) if args.serial else None
             return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
+        elif args.cmd == "menu":
+            exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+            esde.write(esde.default_path(exe), args.roms)
+            return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
         elif args.cmd == "esde":
             print(f"wrote {esde.write(args.out, args.roms)}")
         elif args.cmd == "launch":

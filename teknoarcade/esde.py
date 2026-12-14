@@ -8,8 +8,10 @@ from xml.etree import ElementTree as ET
 from .launcher import load_data
 
 
-def default_path() -> Path:
-    # ES-DE's application data folder (installed builds; portable Windows builds use ES-DE\ES-DE)
+def default_path(exe: Path | None = None) -> Path:
+    # ES-DE's application data folder: a portable build keeps it in ES-DE\ next to its exe
+    if exe and (exe.parent / "ES-DE").is_dir():
+        return exe.parent / "ES-DE" / "custom_systems" / "es_systems.xml"
     return Path.home() / "ES-DE" / "custom_systems" / "es_systems.xml"
 
 
@@ -25,8 +27,8 @@ def systems_xml(python: str = sys.executable) -> str:
             ET.SubElement(s, tag).text = text
         ET.SubElement(s, "command", label="TeknoArcade").text = \
             f'"{python}" -m teknoarcade launch %ROM% --system {sid}'
-        ET.SubElement(s, "platform").text = sid
-        ET.SubElement(s, "theme").text = sid
+        ET.SubElement(s, "platform").text = system.get("theme", sid)
+        ET.SubElement(s, "theme").text = system.get("theme", sid)
     # TeknoArcade's own screens as a system, like Batocera's settings in its menu: one empty
     # file per screen (Controls.teknoarcade) in <roms>/teknoarcade
     s = ET.SubElement(root, "system")
@@ -34,8 +36,8 @@ def systems_xml(python: str = sys.executable) -> str:
                       ("path", "%ROMPATH%/teknoarcade"), ("extension", ".teknoarcade")):
         ET.SubElement(s, tag).text = text
     ET.SubElement(s, "command", label="TeknoArcade").text = f'"{python}" -m teknoarcade %BASENAME%'
-    ET.SubElement(s, "platform").text = "settings"
-    ET.SubElement(s, "theme").text = "settings"
+    ET.SubElement(s, "platform").text = "desktop"
+    ET.SubElement(s, "theme").text = "desktop"  # ES-DE themes' "Desktop applications" art
     ET.indent(root)
     return '<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 

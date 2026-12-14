@@ -88,6 +88,7 @@ FFB Arcade Plugin and Output Blaster are not bundled: their licenses are not con
 
 ## Using ES-DE as the menu
 
+`teknoarcade menu` refreshes the systems and opens ES-DE (found like an emulator: `emulator_dirs: {es-de: ...}`).
 `teknoarcade esde` writes ES-DE's `custom_systems/es_systems.xml` so that every system launches
 through `teknoarcade launch <file> --system <id>`. A game that was scanned uses its profile.
 

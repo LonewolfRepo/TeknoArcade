@@ -203,3 +203,12 @@ openparrot:
   args: ["OpenParrot64.dll", "{exe_path}"]
   cwd: "{game_dir}"
   verified: false
+
+# The game menu (step 3). Found like an emulator: emulator_dirs: {es-de: ...} or <data>/emulators/es-de/.
+es-de:
+  license: MIT
+  ship: bundle
+  homepage: https://es-de.org
+  exe: {linux: es-de, windows: ES-DE.exe}
+  args: []
+  verified: true
