@@ -88,3 +88,10 @@ def test_version_from_gitlab_tags(monkeypatch):
                         if "gitlab.com/api/v4/projects/es-de%2Femulationstation-de/repository/tags" in url else None)
     assert installer.source({"url": "https://p/{version}/ES-DE_{version}.zip", "version_gitlab": "es-de/emulationstation-de"}) \
         == "https://p/3.5.0/ES-DE_3.5.0.zip"
+
+
+def test_source_from_an_update_feed(monkeypatch):
+    import json
+    feed = {"artifacts": [{"system": "Windows x64", "url": "https://dl/d-x64.7z"}, {"system": "macOS", "url": "m"}]}
+    monkeypatch.setattr(installer, "_get", lambda url: json.dumps(feed).encode())
+    assert installer.source({"json": "https://f", "artifact": "Windows x64"}) == "https://dl/d-x64.7z"

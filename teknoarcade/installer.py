@@ -47,6 +47,11 @@ def source(spec: dict) -> str:
         else:
             version = ""
         return spec["url"].format(version=version.lstrip("v"))
+    if "json" in spec:  # an update feed listing builds per system (Dolphin's)
+        for a in json.loads(_get(spec["json"]))["artifacts"]:
+            if a["system"] == spec["artifact"]:
+                return a["url"]
+        raise LaunchError(f"no {spec['artifact']} build in {spec['json']}")
     assets = latest(spec["github"])["assets"]
     for a in assets:
         if re.search(spec["asset"], a["name"]):

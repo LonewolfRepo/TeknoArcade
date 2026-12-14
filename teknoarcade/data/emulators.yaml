@@ -134,6 +134,9 @@ dolphin:
   homepage: https://dolphin-emu.org
   exe: {linux: dolphin-emu, windows: Dolphin.exe}
   args: ["-b", "-e", "{rom}"]
+  download:  # beta: Dolphin's monthly releases; its "stable" feed is years old
+    windows: {json: "https://dolphin-emu.org/update/latest/beta", artifact: "Windows x64", portable: [portable.txt]}
+    linux: {json: "https://dolphin-emu.org/update/latest/beta", artifact: "Linux x64 (AppImage)", appimage: true}
   verified: true
 
 lindbergh-loader:
