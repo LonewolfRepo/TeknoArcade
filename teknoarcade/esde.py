@@ -32,7 +32,7 @@ def systems_xml(python: str = sys.executable) -> str:
     # TeknoArcade's own screens as a system, like Batocera's settings in its menu: one empty
     # file per screen (Controls.teknoarcade) in <roms>/teknoarcade
     s = ET.SubElement(root, "system")
-    for tag, text in (("name", "teknoarcade"), ("fullname", "TeknoArcade settings"),
+    for tag, text in (("name", "teknoarcade"), ("fullname", "Settings"),
                       ("path", "%ROMPATH%/teknoarcade"), ("extension", ".teknoarcade")):
         ET.SubElement(s, tag).text = text
     ET.SubElement(s, "command", label="TeknoArcade").text = f'"{python}" -m teknoarcade %BASENAME%'
