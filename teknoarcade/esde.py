@@ -52,28 +52,36 @@ def nice_name(stem: str) -> str:
 
 
 def write_gamelists(appdata: Path, roms: Path, names: dict[str, str]) -> None:
-    """Add readable names to ES-DE's gamelists for games it has none for; entries ES-DE or its
-    scraper already wrote (names, art, descriptions) are left as they are."""
-    for system_dir in sorted(p for p in roms.iterdir() if p.is_dir()):
+    """Readable names in ES-DE's gamelists for game files whose entry has none (or only the file
+    name). Names, art and descriptions from ES-DE's scraper are left as they are."""
+    systems = load_data("systems.yaml")
+    exts = {sid: {e.lower() for e in sy.get("extensions") or []} for sid, sy in systems.items()}
+    exts["teknoarcade"] = {".teknoarcade"}
+    for system_dir in sorted(p for p in roms.iterdir() if p.is_dir() and p.name in exts):
+        ok = exts[system_dir.name]
         path = appdata / "gamelists" / system_dir.name / "gamelist.xml"
         root = ET.parse(path).getroot() if path.exists() else ET.Element("gameList")
-        known = {g.findtext("path") for g in root.iter("game")}
-        added = False
+        # entries an earlier version wrote for files that are no games (a dump's DLLs): path and name only
+        for g in list(root.iter("game")):
+            if Path(g.findtext("path") or "").suffix.lower() not in ok and {c.tag for c in g} <= {"path", "name"}:
+                root.remove(g)
+        entries = {g.findtext("path"): g for g in root.iter("game")}
         for f in sorted(system_dir.rglob("*")):
-            rel = "./" + f.relative_to(system_dir).as_posix()
-            if not f.is_file() or rel in known or f.suffix.lower() in (".xml", ".txt"):
+            if not f.is_file() or f.suffix.lower() not in ok:
                 continue
-            game = ET.SubElement(root, "game")
-            ET.SubElement(game, "path").text = rel
+            rel = "./" + f.relative_to(system_dir).as_posix()
             name, desc = SETTINGS.get(f.stem, (names.get(f.stem) or nice_name(f.stem), ""))
-            ET.SubElement(game, "name").text = name
-            if desc:
+            game = entries.get(rel)
+            if game is None:
+                game = ET.SubElement(root, "game")
+                ET.SubElement(game, "path").text = rel
+            if (game.findtext("name") or f.stem) == f.stem:  # no name yet, or just the file's
+                (game.find("name") if game.find("name") is not None else ET.SubElement(game, "name")).text = name
+            if desc and game.find("desc") is None:
                 ET.SubElement(game, "desc").text = desc
-            added = True
-        if added:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            ET.indent(root)
-            path.write_text('<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ET.indent(root)
+        path.write_text('<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
 
 
 def write(path: str | Path | None = None, roms: str | Path | None = None, names: dict | None = None) -> Path:

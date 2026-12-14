@@ -237,6 +237,7 @@ def test_esde_gamelists_get_readable_names_and_keep_scraped_ones(home, tmp_path)
     roms = tmp_path / "roms"
     (roms / "windows-arcade" / "TMNT").mkdir(parents=True)
     (roms / "windows-arcade" / "TMNT" / "teenage-mutant-ninja-turtles.windowsloader").write_text("x")
+    (roms / "windows-arcade" / "TMNT" / "UnityPlayer.dll").write_text("")  # part of the dump, no game
     (roms / "nes").mkdir()
     (roms / "nes" / "Super Mario Bros.zip").write_text("")
     appdata = tmp_path / "ES-DE"
@@ -245,6 +246,6 @@ def test_esde_gamelists_get_readable_names_and_keep_scraped_ones(home, tmp_path)
     scraped.write_text('<gameList><game><path>./Super Mario Bros.zip</path><name>SMB (scraped)</name></game></gameList>')
     esde.write(appdata / "custom_systems" / "es_systems.xml", roms, {})
     arcade = (appdata / "gamelists" / "windows-arcade" / "gamelist.xml").read_text()
-    assert "<name>Teenage Mutant Ninja Turtles</name>" in arcade
+    assert "<name>Teenage Mutant Ninja Turtles</name>" in arcade and "UnityPlayer" not in arcade
     assert "SMB (scraped)" in scraped.read_text() and scraped.read_text().count("<game>") == 1
     assert "<name>Controls</name>" in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
