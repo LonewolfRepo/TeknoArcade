@@ -78,7 +78,7 @@ def page(pid: str) -> dict:
             for n in range(1, PLAYERS + 1)]}
     if pid == "controls/emulators":
         return {"title": "Keys for one emulator", "rows": [
-            row(f"keys/emu:{e}", "page", emu.get("name", e), "") for e, emu in launcher.load_data("emulators.yaml").items()]}
+            row(f"keys/emu:{e}", "page", emu.get("name") or EMU_NAMES.get(e, e), "") for e, emu in launcher.load_data("emulators.yaml").items()]}
     if pid == "controls/games":
         paths = sorted((launcher.data_home() / "profiles").glob("*.yaml"))
         return {"title": "Keys for one game", "rows": [
@@ -177,8 +177,13 @@ def page(pid: str) -> dict:
                 launcher.find_exe(e, emu, os_name)
                 state = "Installed"
             except launcher.LaunchError:
-                state = "Not installed" if (emu.get("download") or {}).get(os_name) else "Install it yourself"
-            rows.append(row(e, "info", emu.get("name", e), state, icon="videogame_asset"))
+                exes = emu.get("exe") or {}
+                state = ("Not installed: the row above gets it" if (emu.get("download") or {}).get(os_name) else
+                         ("Linux only" if "linux" in exes else "Windows only")
+                         if os_name not in exes and not emu.get("windows_only") else
+                         "Closed tool: you install it" if emu.get("ship") == "user-download" else
+                         "No automatic download yet")
+            rows.append(row(e, "info", emu.get("name") or EMU_NAMES.get(e, e), state, icon="videogame_asset"))
         return {"title": "Emulators", "rows": rows}
     if pid == "lan":
         return {"title": "Linked cabinets", "rows": [
@@ -214,6 +219,15 @@ FEEDBACK_ROWS = [("ffb", "enabled", "Force feedback", "Wheels and guns that push
                  ("guns", "recoil_ms", "Recoil strength", "How long each recoil kick lasts")]
 STEPS = {"gain": [25, 50, 75, 100], "recoil_ms": [5, 10, 20, 40],
          **{e: [0, 50, 100, 150, 200] for e in feedback.EFFECTS}}
+
+
+EMU_NAMES = {"retroarch": "RetroArch", "mame": "MAME", "flycast": "Flycast", "supermodel": "Supermodel",
+             "pcsx2": "PCSX2", "pcsx2x6": "PCSX2 X6 (Taito Type X6)", "windowsarcadeloader": "Windows Arcade Loader",
+             "xbased": "xbased (Chihiro)", "wangan-arcade-loader": "Wangan Arcade Loader", "dolphin": "Dolphin",
+             "lindbergh-loader": "Lindbergh Loader", "segatools": "segatools", "micetools": "micetools",
+             "rconfig": "RConfig", "jconfig": "JConfig", "gameloader-rh": "GameLoader All RH",
+             "spice2x": "spice2x", "openparrot": "OpenParrot", "es-de": "ES-DE (the menu)", "cemu": "Cemu",
+             "azahar": "Azahar", "rpcs3": "RPCS3", "vita3k": "Vita3K", "xemu": "xemu"}
 
 
 def _layer_title(layer: str) -> str:
