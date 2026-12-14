@@ -188,3 +188,39 @@ def supermodel(controls: dict) -> dict:
             for name in names:
                 out[name] = f'"{",".join(seq) or "NONE"}"'
     return out
+
+
+# Flycast (NAOMI, NAOMI 2, Atomiswave): its arcade mapping files, SDL scancodes -> its inputs.
+# NAOMI buttons 1-6 are its A B C X Y Z; Coin is D, Service and Test the second d-pad's up/down.
+_FLY_INPUTS = {"up": "btn_dpad1_up", "down": "btn_dpad1_down", "left": "btn_dpad1_left", "right": "btn_dpad1_right",
+               "b1": "btn_a", "b2": "btn_b", "b3": "btn_c", "b4": "btn_x", "b5": "btn_y", "b6": "btn_z",
+               "start": "btn_start", "coin": "btn_d"}
+_SCANCODES = {**{chr(c): c - 93 for c in range(ord("a"), ord("z") + 1)},
+              **{str(d): 29 + d for d in range(1, 10)}, "0": 39, "enter": 40, "esc": 41, "tab": 43, "space": 44,
+              "right": 79, "left": 80, "down": 81, "up": 82, "lctrl": 224, "lshift": 225, "lalt": 226,
+              "rctrl": 228, "rshift": 229, "ralt": 230, "f1": 58, "f2": 59,
+              **{f"kp{d}": 88 + d for d in range(1, 10)}, "kp0": 98, "kpdot": 99, "kpenter": 88}
+# shortcut: pad codes are SDL GameController button numbers (A 0, B 1, X 2, Y 3, Back 4, Start 6,
+# LB 9, RB 10, d-pad 11-14); RT/LT (B6/B8) unmapped on pads. Check on a real pad with Flycast.
+_FLY_PAD = {"b1": 2, "b2": 3, "b3": 10, "b4": 0, "b5": 1, "b7": 9, "start": 6, "coin": 4,
+            "up": 11, "down": 12, "left": 13, "right": 14}
+
+
+def flycast(controls: dict) -> dict[str, str]:
+    """Flycast mapping files (name -> text) for arcade games: the keyboard for every player, and each
+    configured pad (by its name) for player 1 onwards in configuration order."""
+    def mapping(name, binds):
+        lines = [f"bind{n} = {code}:{action}" for n, (code, action) in enumerate(binds)]
+        return f"[emulator]\nmapping_name = {name}\nversion = 3\n\n[digital]\n" + "\n".join(lines) + "\n"
+    keys = [(_SCANCODES["f1"], "btn_dpad2_up"), (_SCANCODES["f2"], "btn_dpad2_down"),
+            (_SCANCODES["esc"], "btn_escape"), (_SCANCODES["p"], "btn_pause")]
+    for p, panel in sorted(controls["keyboard"].items()):
+        port = "" if p == "p1" else str(int(p[1:]) - 1)  # Flycast: no suffix for port 0, then 1-3
+        keys += [(_SCANCODES[k], _FLY_INPUTS[b] + port) for b, k in panel.items()
+                 if b in _FLY_INPUTS and k in _SCANCODES]
+    files = {"SDL_Keyboard_arcade.cfg": mapping("Keyboard", keys)}
+    for pad in controls["pads"].values():
+        name = pad.get("name", "Arcade panel")
+        safe = "".join("-" if c in '/\\:?*|"<>' else c for c in name)
+        files[f"SDL_{safe}_arcade.cfg"] = mapping(name, [(code, _FLY_INPUTS[b]) for b, code in _FLY_PAD.items()])
+    return files

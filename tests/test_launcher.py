@@ -399,3 +399,14 @@ def test_retroarch_bezel(home):
     own.write_bytes(png)
     launch = launcher.prepare(profile, "linux")
     assert "nes/Mario.png" in next(v for k, v in launch.files.items() if k.endswith("bezel.cfg"))
+
+
+def test_panel_to_flycast_naomi(home):
+    install(home, "flycast", "flycast")
+    launch = launcher.prepare({"id": "ct", "name": "Crazy Taxi", "system": "naomi", "rom": "/r/crzytaxi.zip"}, "linux")
+    kb = next(v for k, v in launch.files.items() if k.endswith("SDL_Keyboard_arcade.cfg"))
+    assert "224:btn_a\n" in kb          # P1 B1 (L Ctrl) = NAOMI button 1
+    assert "22:btn_b1\n" in kb          # P2 B2 (S) = player 2's button 2
+    assert "34:btn_d\n" in kb and "59:btn_dpad2_down" in kb  # coin 5, test F2
+    dc = launcher.prepare({"id": "sa", "name": "Shenmue", "system": "dreamcast", "rom": "/r/s.chd"}, "linux")
+    assert not any(k.endswith(".cfg") and "mappings" in k for k in dc.files)
