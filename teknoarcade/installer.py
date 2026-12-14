@@ -21,7 +21,7 @@ from .launcher import LaunchError, data_home, find_exe, host_os, load_data
 
 CORES = "https://buildbot.libretro.com/nightly/{os}/x86_64/latest/{core}_libretro.{ext}.zip"
 THEME = {"name": "elementerial-es-de", "variant": "gamelist-grid-large",
-         "zip": "https://github.com/mluizvitor/elementerial-es-de/archive/refs/heads/main.zip"}
+         "zip": "https://github.com/RobZombie9043/elementerial-es-de/archive/refs/heads/main.zip"}
 
 
 def _get(url: str) -> bytes:
