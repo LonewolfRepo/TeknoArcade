@@ -14,13 +14,14 @@ jobs:
         with:
           arch: x64
           sdk: 10.0.26100.0
-      - name: OpenSSL 4 (the dependency script would open its installer and wait)
+      - name: OpenSSL 4 DLLs where the dependency script looks (it would open an installer and wait)
         shell: pwsh
         run: |
-          choco search openssl --exact --all-versions --limit-output | Select-Object -First 8
           choco install openssl --no-progress -y
-          Get-ChildItem "C:\Program Files\OpenSSL-Win64" -Filter "lib*-x64.dll"
-          Get-Item "C:\Program Files\OpenSSL-Win64\libcrypto-4-x64.dll"
+          New-Item -ItemType Directory -Force "C:\Program Files\OpenSSL-Win64" | Out-Null
+          Get-ChildItem -Recurse "C:\Program Files\OpenSSL" -Include "libcrypto-4-x64.dll","libssl-4-x64.dll" |
+            Copy-Item -Destination "C:\Program Files\OpenSSL-Win64\"
+          Get-Item "C:\Program Files\OpenSSL-Win64\libcrypto-4-x64.dll","C:\Program Files\OpenSSL-Win64\libssl-4-x64.dll"
       - name: Dependencies
         shell: cmd
         run: |
