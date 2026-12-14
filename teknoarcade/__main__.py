@@ -26,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
     ep = sub.add_parser("esde", help="write ES-DE's custom systems file so ES-DE launches games through TeknoArcade")
     ep.add_argument("--out", help=f"default: {esde.default_path()}")
+    ep.add_argument("--roms", help="ES-DE's ROM folder: adds the TeknoArcade settings entries there")
     args = ap.parse_args(argv)
 
     profiles_dir = launcher.data_home() / "profiles"
@@ -55,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
             sink = outputs.serial_sink(args.serial) if args.serial else None
             return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
         elif args.cmd == "esde":
-            print(f"wrote {esde.write(args.out)}")
+            print(f"wrote {esde.write(args.out, args.roms)}")
         elif args.cmd == "launch":
             path = Path(args.profile)
             if path.suffix.lower() in (".yaml", ".yml") or not path.exists():

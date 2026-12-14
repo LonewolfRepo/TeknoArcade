@@ -27,12 +27,25 @@ def systems_xml(python: str = sys.executable) -> str:
             f'"{python}" -m teknoarcade launch %ROM% --system {sid}'
         ET.SubElement(s, "platform").text = sid
         ET.SubElement(s, "theme").text = sid
+    # TeknoArcade's own screens as a system, like Batocera's settings in its menu: one empty
+    # file per screen (Controls.teknoarcade) in <roms>/teknoarcade
+    s = ET.SubElement(root, "system")
+    for tag, text in (("name", "teknoarcade"), ("fullname", "TeknoArcade settings"),
+                      ("path", "%ROMPATH%/teknoarcade"), ("extension", ".teknoarcade")):
+        ET.SubElement(s, tag).text = text
+    ET.SubElement(s, "command", label="TeknoArcade").text = f'"{python}" -m teknoarcade %BASENAME%'
+    ET.SubElement(s, "platform").text = "settings"
+    ET.SubElement(s, "theme").text = "settings"
     ET.indent(root)
     return '<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
-def write(path: str | Path | None = None) -> Path:
+def write(path: str | Path | None = None, roms: str | Path | None = None) -> Path:
     path = Path(path) if path else default_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(systems_xml(), encoding="utf-8")
+    if roms:  # the settings entries ES-DE lists: %BASENAME% is the teknoarcade command
+        (Path(roms) / "teknoarcade").mkdir(parents=True, exist_ok=True)
+        for screen in ("controls", "outputs"):
+            (Path(roms) / "teknoarcade" / f"{screen}.teknoarcade").touch()
     return path

@@ -148,10 +148,12 @@ def test_user_emulator_settings_apply_to_every_game_and_games_override_them(tmp_
 
 def test_esde_systems_launch_through_teknoarcade(home, tmp_path, capsys):
     out = tmp_path / "es_systems.xml"
-    assert main(["esde", "--out", str(out)]) == 0
+    assert main(["esde", "--out", str(out), "--roms", str(tmp_path / "roms")]) == 0
+    assert (tmp_path / "roms" / "teknoarcade" / "controls.teknoarcade").exists()
     xml = out.read_text()
     assert "<name>nes</name>" in xml and ".NES" in xml and ".nes" in xml
     assert "-m teknoarcade launch %ROM% --system windows-arcade" in xml
+    assert "-m teknoarcade %BASENAME%" in xml
     assert "<name>lindbergh</name>" not in xml  # folder-based, no files to list
 
 

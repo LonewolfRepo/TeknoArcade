@@ -121,36 +121,48 @@ class Screen:
         if crumb:
             self.text(self.f_small, f"  /  {crumb.upper()}", DIM, (x, int(34 * u)))
         self.text(self.f_title, title, FG, (int(60 * u), int(60 * u)))
-        x = int(60 * u)
-        for key, what in hints:
-            cap = self.f_small.render(key, True, BOTTOM)
-            box = pygame.Rect(x, h - int(56 * u), cap.get_width() + int(20 * u), int(30 * u))
-            pygame.draw.rect(self.win, FG, box, border_radius=int(8 * u))
-            self.win.blit(cap, cap.get_rect(center=box.center))
-            x = self.text(self.f_text, what, DIM, (box.right + int(10 * u), box.centery), "midleft").right + int(34 * u)
+        self.hints([({"Enter": "A", "Esc": "B"}.get(k, k), what) for k, what in hints])
 
     def menu(self, title, items, crumb="", start=0):
-        """Rounded cards, one per item ("title" or ("title", "description")); index or None."""
+        """A Batocera-style menu: a centered box, the title on top, one row per item ("title" or
+        ("title", "description"); "Name: value" shows the value on the right), the selected
+        item's description under the rows. Index of the chosen item, or None for back."""
         items = [(x, "") if isinstance(x, str) else x for x in items]
         i, u = start, self.u
         w, h = self.win.get_size()
-        card_h = int(74 * u) if any(d for _, d in items) else int(60 * u)
-        visible = max(1, int((h - 220 * u) // (card_h + 12 * u)))
+        row = int(54 * u)
+        box_w = min(w - int(80 * u), max(int(760 * u), w // 2))
+        visible = max(1, int((h - 300 * u) // row))
+        shown = min(visible, len(items))
+        box_h = int(86 * u) + shown * row + int(70 * u)
+        box = pygame.Rect((w - box_w) // 2, max(int(40 * u), (h - box_h) // 2 - int(20 * u)), box_w, box_h)
         while True:
-            self.frame(title, crumb)
+            self.win.blit(self.bg, (0, 0))
+            pygame.draw.rect(self.win, (24, 26, 34), box, border_radius=int(10 * u))
+            self.text(self.f_item, title.upper(), FG, (box.centerx, box.y + int(40 * u)), "center")
+            if crumb:
+                self.text(self.f_small, crumb.upper(), DIM, (box.centerx, box.y - int(10 * u)), "midbottom")
+            pygame.draw.line(self.win, (60, 64, 80), (box.x + int(20 * u), box.y + int(78 * u)),
+                             (box.right - int(20 * u), box.y + int(78 * u)), max(1, int(2 * u)))
             first = min(max(0, i - visible + 1), max(0, len(items) - visible))
-            y = int(140 * u)
+            y = box.y + int(86 * u)
             for n, (name, desc) in enumerate(items[first:first + visible], first):
-                box = pygame.Rect(int(60 * u), y, min(w - int(120 * u), int(900 * u)), card_h)
+                r = pygame.Rect(box.x + int(12 * u), y, box_w - int(24 * u), row - int(4 * u))
                 on = n == i
-                pygame.draw.rect(self.win, CARD_HI if on else CARD, box, border_radius=int(14 * u))
+                if on:
+                    pygame.draw.rect(self.win, ACCENT, r, border_radius=int(6 * u))
+                label, sep, value = name.partition(": ")
                 color = BOTTOM if on else FG
-                if desc:
-                    self.text(self.f_item, name, color, (box.x + int(26 * u), box.y + int(8 * u)))
-                    self.text(self.f_text, desc, (60, 40, 0) if on else DIM, (box.x + int(26 * u), box.y + int(43 * u)))
-                else:
-                    self.text(self.f_item, name, color, (box.x + int(26 * u), box.centery), "midleft")
-                y += card_h + int(12 * u)
+                self.text(self.f_item, label.upper(), color, (r.x + int(22 * u), r.centery), "midleft")
+                if sep:
+                    self.text(self.f_item, value.upper(), color, (r.right - int(22 * u), r.centery), "midright")
+                elif not on:
+                    self.text(self.f_item, "›", DIM, (r.right - int(22 * u), r.centery), "midright")
+                y += row
+            desc = items[i][1]
+            if desc:
+                self.text(self.f_text, desc, DIM, (box.centerx, box.bottom - int(36 * u)), "center")
+            self.hints((("A", "Select"), ("B", "Back")))
             pygame.display.flip()
             k = self.nav()
             if k == "back":
@@ -159,6 +171,22 @@ class Screen:
                 return i
             if k in ("up", "down"):
                 i = (i + (1 if k == "down" else -1)) % len(items)
+
+    def hints(self, hints):
+        """Pad-style help along the bottom, centered: round button glyphs with their action."""
+        u, (w, h) = self.u, self.win.get_size()
+        parts = [(self.f_small.render(k, True, BOTTOM), self.f_text.render(what.upper(), True, FG)) for k, what in hints]
+        r = int(15 * u)
+        size = lambda g: max(2 * r, g.get_width() + int(14 * u))  # a round glyph, or a key cap for "ESC"
+        total = sum(size(g) + int(10 * u) + t.get_width() + int(36 * u) for g, t in parts)
+        x, y = (w - total) // 2, h - int(44 * u)
+        for glyph, label in parts:
+            cap = pygame.Rect(x, y - r, size(glyph), 2 * r)
+            pygame.draw.rect(self.win, FG, cap, border_radius=r)
+            self.win.blit(glyph, glyph.get_rect(center=cap.center))
+            x += cap.width + int(10 * u)
+            self.win.blit(label, label.get_rect(midleft=(x, y)))
+            x += label.get_width() + int(36 * u)
 
     def message(self, title, lines, crumb=""):
         self.frame(title, crumb, hints=())
@@ -279,7 +307,7 @@ def wizard(scr: Screen, settings: dict, player: str) -> None:
         keys = {**controls.DEFAULT_KEYS.get(player, {}), **(draft.get("keyboard", {}).get(player) or {})}
         scr.panel(f"Press {LONG[panel]}", keys, panel, crumb=f"Set up player {n}",
                   note=f"On the controller for player {n}. No such button? Wait {SKIP_SECONDS} seconds.",
-                  hints=(("Esc", "Stop here"),))
+                  hints=(("ESC", "Stop here"),))
         got = scr.capture(timeout=SKIP_SECONDS)
         pygame.time.wait(400)  # let go of it: a held stick or button must not answer the next prompt
         if got == ("key", "esc"):
@@ -323,7 +351,7 @@ def edit_keys(scr: Screen, layer: dict, title: str, save) -> None:
             return
         if k == "ok":
             scr.panel(f"Press the new key for {LONG[current]}", keys, current, crumb=title,
-                      note=f"Waiting {SKIP_SECONDS} seconds...", hints=(("Esc", "Cancel"),))
+                      note=f"Waiting {SKIP_SECONDS} seconds...", hints=(("ESC", "Cancel"),))
             got = scr.capture(keyboard_only=True, timeout=SKIP_SECONDS)
             if got and set_key(layer, player, current, got[1]):
                 save()
