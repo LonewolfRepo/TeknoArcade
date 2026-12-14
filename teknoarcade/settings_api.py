@@ -55,7 +55,11 @@ ROOT = [("controls", "Controls", "Controllers, keys, wheels and guns, players"),
 def page(pid: str) -> dict:
     head, _, rest = pid.partition("/")
     if pid == "":
-        return {"title": "Settings", "rows": [row(i, "page", n, h) for i, n, h in ROOT]}
+        rows = [row(i, "page", n, h) for i, n, h in ROOT]
+        for r in rows:  # what is inside, shown beside the row (cheap pages only)
+            if r["id"] in ("controls", "feedback"):
+                r["items"] = [x["label"] for x in page(r["id"])["rows"]]
+        return {"title": "Settings", "rows": rows}
     if pid == "controls":
         return {"title": "Controls", "rows": [
             row("controls/setup", "page", "Set up a controller", "Arcade panel, Arcade1Up encoder or gamepad: press each button once"),
@@ -67,7 +71,8 @@ def page(pid: str) -> dict:
             row("reset", "action", "Reset to defaults", "Back to the standard arcade keys",
                 confirm="Reset every control setting to the standard arcade keys?")]}
     if pid == "controls/setup":
-        return {"title": "Set up a controller", "rows": [
+        keys = {**DEFAULT_KEYS["p1"], **(_settings().get("controls", {}).get("keyboard", {}).get("p1") or {})}
+        return {"title": "Set up a controller", "panel": {p: key_name(keys.get(p)) for p in PANEL}, "rows": [
             row(f"p{n}", "wizard", f"Player {n}", "Press each button when asked. No such button? Wait, it skips.",
                 steps=[[p, f"PLAYER {n}: PRESS {LONG[p].upper()}"] for p in PANEL], seconds=SKIP_SECONDS)
             for n in range(1, PLAYERS + 1)]}
@@ -86,7 +91,7 @@ def page(pid: str) -> dict:
                 row(f"keys/{layer}/p{n}", "page", f"Player {n}", "Keyboard and pad" if n <= 2 else "Pad")
                 for n in range(1, PLAYERS + 1)]}
         keys = {**DEFAULT_KEYS.get(player, {}), **(_layer(layer)[0].get("keyboard", {}).get(player) or {})}
-        return {"title": f"{_layer_title(layer)}: player {player[1:]}", "rows": [
+        return {"title": f"Player {player[1:]}", "panel": {p: key_name(keys.get(p)) for p in PANEL}, "rows": [
             row(p, "key", LONG[p], "Press A, then the new key. A key used elsewhere swaps places.",
                 value=key_name(keys.get(p)), seconds=SKIP_SECONDS) for p in PANEL]}
     if pid == "controls/players":
@@ -173,7 +178,7 @@ def page(pid: str) -> dict:
                 state = "Installed"
             except launcher.LaunchError:
                 state = "Not installed" if (emu.get("download") or {}).get(os_name) else "Install it yourself"
-            rows.append(row(e, "info", emu.get("name", e), state))
+            rows.append(row(e, "info", emu.get("name", e), state, icon="videogame_asset"))
         return {"title": "Emulators", "rows": rows}
     if pid == "lan":
         return {"title": "Linked cabinets", "rows": [
@@ -380,6 +385,48 @@ def run(rid: str) -> int:
     raise KeyError(rid)
 
 
+ICONS = {"controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
+         "emulators": "download", "lan": "lan", "troubleshooting": "bug_report", "update": "system_update",
+         "controls/setup": "sports_esports", "controls/emulators": "keyboard", "controls/games": "keyboard",
+         "controls/players": "groups", "wal-setup": "settings_input_component", "reset": "restart_alt",
+         "up": "north", "down": "south", "left": "west", "right": "east", "start": "label", "coin": "label",
+         "ffb.enabled": "bolt", "ffb.gain": "speed", "outputs.enabled": "lightbulb", "ffb.constant": "swap_horiz",
+         "ffb.spring": "adjust", "ffb.damper": "water_drop", "ffb.vibration": "vibration", "ffb.invert": "sync_alt",
+         "guns.enabled": "my_location", "guns.recoil": "my_location", "guns.recoil_ms": "timer",
+         "outputs": "sensors", "library/browse": "create_new_folder", "refresh": "refresh", "install": "download",
+         "allow-lan": "lan", "test-menu": "settings"}
+
+
+def icon(r: dict) -> str:
+    rid = r["id"]
+    if rid in ICONS:
+        return ICONS[rid]
+    for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "create_new_folder"),
+                         ("games/", "videogame_asset")):
+        if rid.startswith(prefix):
+            return name
+    if rid[:1] == "b" and rid[1:].isdigit():
+        return "radio_button_checked"
+    return {"wizard": "sports_esports", "info": "info", "switch": "tune", "choice": "tune", "text": "label",
+            "action": "settings", "run": "settings", "page": "settings"}.get(r["type"], "settings")
+
+
+def crumb(pid: str) -> str:
+    """Where a page is, as the path above its title."""
+    if pid == "":
+        return ""
+    head, _, rest = pid.partition("/")
+    if head == "keys":
+        layer, _, player = rest.partition("/")
+        path = ["Settings", "Controls"] + ([_layer_title(layer)] if player else [])
+    elif head == "controls" and rest:
+        path = ["Settings", "Controls"]
+    else:
+        path = ["Settings"] + ([dict((i, n) for i, n, _ in ROOT)[head]] if rest and head in dict(
+            (i, n) for i, n, _ in ROOT) else [])
+    return "  \u203a  ".join(path)
+
+
 def handle(request: dict) -> dict:
     pid = request.get("page", "")
     try:
@@ -387,7 +434,11 @@ def handle(request: dict) -> dict:
             return do(pid, request["do"], request.get("value"))
         if request.get("set"):
             apply(pid, request["set"])
-        return page(pid)
+        reply = page(pid)
+        reply["crumb"] = crumb(pid)
+        for r in reply["rows"]:
+            r.setdefault("icon", icon(r))
+        return reply
     except (KeyError, launcher.LaunchError, OSError) as e:
         return {"title": "Settings", "message": [f"Something went wrong: {e}"], "rows": []}
 
