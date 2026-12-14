@@ -229,9 +229,9 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
     mPanel.clear();
     mPanelText.clear();
     if (reply.HasMember("panel") && reply["panel"].IsObject())
-        for (auto& m : reply["panel"].GetObject())
-            if (m.value.IsString())
-                mPanel[m.name.GetString()] = m.value.GetString();
+        for (auto m {reply["panel"].MemberBegin()}; m != reply["panel"].MemberEnd(); ++m)
+            if (m->value.IsString())
+                mPanel[m->name.GetString()] = m->value.GetString();
     for (auto& [id, key] : mPanel)
         mPanelText[id] = std::make_shared<TextComponent>(Utils::String::toUpper(key),
                                                          Font::get(13 * s, FONT_REG), SOFT,
