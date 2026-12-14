@@ -1,0 +1,58 @@
+import io
+import zipfile
+
+import pytest
+
+from teknoarcade import installer, launcher
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PATH", "")
+    return tmp_path / "home"
+
+
+def zipped(files: dict) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+def test_set_theme_keeps_the_users_choice(tmp_path):
+    f = tmp_path / "es_settings.xml"
+    assert installer.set_theme(f, "elementerial-es-de", "gamelist-grid-large")
+    assert '<string name="ThemeVariant" value="gamelist-grid-large" />' in f.read_text()
+    f.write_text('<string name="Theme" value="linear-es-de" />\n<bool name="x" value="true" />\n')
+    assert installer.set_theme(f, "elementerial-es-de", "gamelist-grid-large")
+    assert f.read_text().count('name="Theme"') == 1 and 'name="x"' in f.read_text()
+    f.write_text('<string name="Theme" value="art-book-next-es-de" />\n')
+    assert not installer.set_theme(f, "elementerial-es-de", "gamelist-grid-large")
+
+
+def test_source_picks_the_release_asset(monkeypatch):
+    release = {"tag_name": "v1.21.0", "assets": [
+        {"name": "flycast-linux.zip", "browser_download_url": "L"},
+        {"name": "flycast-win64-2.5.zip", "browser_download_url": "W"}]}
+    monkeypatch.setattr(installer, "latest", lambda repo: release)
+    assert installer.source({"github": "x/y", "asset": r"win64.*\.zip$"}) == "W"
+    assert installer.source({"url": "https://b/stable/{version}/RA.7z", "version_from": "x/y"}) == "https://b/stable/1.21.0/RA.7z"
+
+
+def test_install_flattens_the_top_folder_and_cores(home, monkeypatch):
+    monkeypatch.setattr(installer, "host_os", lambda: "linux")
+    monkeypatch.setattr(installer, "latest", lambda repo: {"assets": [{"name": "fly-win64.zip", "browser_download_url": "u/fly.zip"}]})
+    files = {"u/fly.zip": zipped({"flycast/flycast": "exe", "flycast/data/a.txt": "a"})}
+    monkeypatch.setattr(installer, "_get", lambda url: files.get(url) or zipped({url.rsplit("/", 1)[1][:-4]: "core"}))
+    monkeypatch.setattr(installer, "load_data", lambda name: {
+        "emulators.yaml": {"flycast": {"download": {"linux": {"github": "f/f", "asset": "win64"}}}},
+        "systems.yaml": {"nes": {"core": ["mesen", "nestopia"]}, "snes": {"core": "snes9x"}}}[name])
+    dest = installer.install("flycast", log=lambda m: None)
+    assert (dest / "flycast").read_text() == "exe" and (dest / "data" / "a.txt").exists()
+    ra = home / "emulators" / "retroarch"
+    (ra / "cores").mkdir(parents=True)
+    (ra / "cores" / "nestopia_libretro.so").touch()
+    assert installer.install_cores(ra, log=lambda m: None) == ["snes9x"]
+    assert (ra / "cores" / "snes9x_libretro.so").read_text() == "core"

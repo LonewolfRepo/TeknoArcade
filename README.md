@@ -92,6 +92,17 @@ FFB Arcade Plugin and Output Blaster are not bundled: their licenses are not con
 `teknoarcade esde` writes ES-DE's `custom_systems/es_systems.xml` so that every system launches
 through `teknoarcade launch <file> --system <id>`. A game that was scanned uses its profile.
 
+## Installing emulators
+
+```
+teknoarcade install            # every missing emulator with an official download, RetroArch cores, game tiles
+teknoarcade install mame       # just one
+```
+
+Downloads come from each project's official releases into `<data>/emulators/<id>/`. Emulators you
+already have elsewhere are used as they are (`emulator_dirs` in settings.yaml). Windows only for now;
+on Linux use your package manager. ES-DE gets the Elementerial theme's tile grid unless you picked a theme.
+
 ## Game library with art
 
 ```

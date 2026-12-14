@@ -50,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
     mp = sub.add_parser("menu", help="open the game menu (ES-DE) full screen, its systems refreshed first")
     mp.add_argument("--roms", help="the ROM folder ES-DE shows (default: settings library.roms)")
+    ip = sub.add_parser("install", help="download missing emulators, RetroArch cores and the game-tiles theme")
+    ip.add_argument("emulators", nargs="*", help="only these (default: every one with an official download)")
     lb = sub.add_parser("library", help="your game folders in the menu, with covers, screenshots and title screens")
     lsub = lb.add_subparsers(dest="action", required=True)
     la = lsub.add_parser("add", help="add a game folder (games are linked, never copied or changed)")
@@ -91,6 +93,12 @@ def main(argv: list[str] | None = None) -> int:
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
+        elif args.cmd == "install":
+            from . import installer
+            problems = installer.setup(args.emulators)
+            for p in problems:
+                print(f"not installed: {p}", file=sys.stderr)
+            return 1 if problems else 0
         elif args.cmd == "library":
             if args.action == "add":
                 library.add_folder(args.folder)

@@ -7,6 +7,7 @@
 #                  its `extra_args` are appended.
 #   config:        file the launcher writes before starting. format: retroarch | kv | ini.
 #                  ini/kv files that already exist are merged into, after a one-time .orig backup.
+#   download:      official source per OS for `teknoarcade install` (see installer.py).
 #   verified:      false = args/config not yet checked against the tool's docs; launch prints a warning.
 
 retroarch:
@@ -33,6 +34,8 @@ retroarch:
     # RetroArch's keyboard defaults speed the game up on Space / hold L: easy to hit by mistake.
     input_toggle_fast_forward: "nul"
     input_hold_fast_forward: "nul"
+  download:
+    windows: {url: "https://buildbot.libretro.com/stable/{version}/windows/x86_64/RetroArch.7z", version_from: libretro/RetroArch}
   verified: true
 
 mame:
@@ -41,6 +44,8 @@ mame:
   homepage: https://www.mamedev.org
   exe: {linux: mame, windows: mame.exe}
   args: ["{rom_name}", "-rompath", "{rom_dir}"]
+  download:
+    windows: {github: mamedev/mame, asset: 'mame\d+b_x64\.exe$', sfx: true}
   verified: true
 
 flycast:
@@ -49,6 +54,8 @@ flycast:
   homepage: https://github.com/flyinghead/flycast
   exe: {linux: flycast, windows: flycast.exe}
   args: ["-config", "window:fullscreen=yes", "{rom}"]
+  download:
+    windows: {github: flyinghead/flycast, asset: 'win64.*\.zip$'}
   verified: true
 
 supermodel:
@@ -75,6 +82,8 @@ pcsx2:
   homepage: https://pcsx2.net
   exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
   args: ["-fullscreen", "-nogui", "--", "{rom}"]
+  download:
+    windows: {github: PCSX2/pcsx2, asset: 'windows-x64-Qt\.7z$'}
   verified: true
 
 pcsx2x6:
