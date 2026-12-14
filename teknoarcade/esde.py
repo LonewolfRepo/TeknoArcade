@@ -94,3 +94,21 @@ def write(path: str | Path | None = None, roms: str | Path | None = None, names:
             (Path(roms) / "teknoarcade" / f"{screen}.teknoarcade").touch()
         write_gamelists(path.parent.parent, Path(roms), names or {})  # custom_systems' parent: ES-DE's data
     return path
+
+
+def brand(esde_exe: Path) -> list[str]:
+    """TeknoArcade's start screen and window icon in place of ES-DE's (its resources folder; an ES-DE
+    update puts its own back, so this runs before every start). ES-DE's originals are kept as .es-de."""
+    brand_dir, done = Path(__file__).parent / "data" / "brand", []
+    graphics = esde_exe.parent / "resources" / "graphics"
+    if not graphics.is_dir():
+        return done
+    for name in ("splash.svg", "window_icon_256.png"):
+        ours, theirs = (brand_dir / name).read_bytes(), graphics / name
+        if theirs.exists() and theirs.read_bytes() == ours:
+            continue
+        if theirs.exists():
+            theirs.replace(theirs.with_name(name + ".es-de"))
+        theirs.write_bytes(ours)
+        done.append(name)
+    return done

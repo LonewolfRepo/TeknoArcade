@@ -424,3 +424,13 @@ def test_lan_rules_name_each_emulator():
     from teknoarcade.installer import lan_rules
     rule = lan_rules([Path("C:/E/mame/mame.exe")])[0]
     assert 'name="TeknoArcade mame"' in rule and "program=" in rule and "action=allow" in rule
+
+
+def test_esde_start_screen_is_teknoarcade(tmp_path):
+    from teknoarcade import esde
+    graphics = tmp_path / "resources" / "graphics"
+    graphics.mkdir(parents=True)
+    (graphics / "splash.svg").write_text("es-de")
+    assert esde.brand(tmp_path / "ES-DE.exe") == ["splash.svg", "window_icon_256.png"]
+    assert "TEKNO" not in (graphics / "splash.svg").read_text() and (graphics / "splash.svg.es-de").read_text() == "es-de"
+    assert esde.brand(tmp_path / "ES-DE.exe") == []  # already ours: the backup stays ES-DE's
