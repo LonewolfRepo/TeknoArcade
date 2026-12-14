@@ -69,3 +69,14 @@ def test_download_sources_are_well_formed():
             assert not spec.get("appimage") or os_name == "linux", emu_id  # AppImages are Linux builds
     for emu_id in ("supermodel", "pcsx2x6", "windowsarcadeloader", "xbased", "spice2x"):
         assert emus[emu_id]["download"]["windows"], emu_id
+
+
+def test_appimage_is_named_and_runnable(home, monkeypatch):
+    import os
+    monkeypatch.setattr(installer, "host_os", lambda: "linux")
+    monkeypatch.setattr(installer, "latest", lambda repo: {"assets": [{"name": "x-2.7.AppImage", "browser_download_url": "u/x-2.7.AppImage"}]})
+    monkeypatch.setattr(installer, "_get", lambda url: b"ELF")
+    monkeypatch.setattr(installer, "load_data", lambda name: {"flycast": {"exe": {"linux": "flycast"},
+        "download": {"linux": {"github": "f/f", "asset": "AppImage$", "appimage": True}}}})
+    exe = installer.install("flycast", log=lambda m: None) / "flycast"
+    assert exe.read_bytes() == b"ELF" and os.access(exe, os.X_OK)

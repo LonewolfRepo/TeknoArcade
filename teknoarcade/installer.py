@@ -89,7 +89,14 @@ def install(emu_id: str, log=print) -> Path:
     url = source(spec)
     log(f"{emu_id}: downloading {url}")
     with tempfile.TemporaryDirectory() as tmp:
-        extract(_download(url, Path(tmp)), dest, spec.get("sfx", False))
+        archive = _download(url, Path(tmp))
+        if spec.get("appimage"):  # one file: name it as emulators.yaml expects and make it runnable
+            exe = emu["exe"].get(host_os()) if isinstance(emu["exe"], dict) else emu["exe"]
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(archive, dest / exe)
+            (dest / exe).chmod(0o755)
+        else:
+            extract(archive, dest, spec.get("sfx", False))
     for marker in spec.get("portable", []):  # keep its settings beside it, not in Documents
         (dest / marker).touch()
     return dest
