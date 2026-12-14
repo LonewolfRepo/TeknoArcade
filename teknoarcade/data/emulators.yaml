@@ -229,6 +229,8 @@ es-de:
   homepage: https://es-de.org
   exe: {linux: es-de, windows: ES-DE.exe}
   args: []
+  download:
+    windows: {url: "https://packages.es-de.org/release/{version}/ES-DE_{version}-x64_Portable.zip", version_gitlab: es-de/emulationstation-de}
   verified: true
 
 cemu:

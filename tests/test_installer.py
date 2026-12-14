@@ -80,3 +80,11 @@ def test_appimage_is_named_and_runnable(home, monkeypatch):
         "download": {"linux": {"github": "f/f", "asset": "AppImage$", "appimage": True}}}})
     exe = installer.install("flycast", log=lambda m: None) / "flycast"
     assert exe.read_bytes() == b"ELF" and os.access(exe, os.X_OK)
+
+
+def test_version_from_gitlab_tags(monkeypatch):
+    import json
+    monkeypatch.setattr(installer, "_get", lambda url: json.dumps([{"name": "v3.5.0"}]).encode()
+                        if "gitlab.com/api/v4/projects/es-de%2Femulationstation-de/repository/tags" in url else None)
+    assert installer.source({"url": "https://p/{version}/ES-DE_{version}.zip", "version_gitlab": "es-de/emulationstation-de"}) \
+        == "https://p/3.5.0/ES-DE_3.5.0.zip"
