@@ -49,6 +49,17 @@ emulator_settings:
 Data folder: `~/.local/share/teknoarcade` on Linux, `%APPDATA%\TeknoArcade` on Windows,
 or `$TEKNOARCADE_HOME`.
 
+## windowsarcadeloader on Windows (tested on TMNT)
+
+- Keep the release's `payloads` folder where `arcade-launcher.exe` expects it (`dist\payloads`).
+- Run a game from a copy of the dump under TeknoArcade, never from the original. Files that get
+  patched must be real copies, not hard links into the original.
+- TMNT: Windows WAL does not load its input bridge. Build the patch with
+  `tools/build-tmnt-patch-win.sh <wal checkout> tmnt-patch.zip`, then run
+  `apply-tmnt-patch.bat "<game copy>"`. Keep the dump's BepInEx folder: the bridge needs it.
+- Full screen on a scaled display: add a WAL user profile, e.g.
+  `userprofiles/rawthrills/<game>.yaml` next to WAL, that sets full screen at the desktop size.
+
 ## Rules
 
 - No game files, BIOS or firmware are ever shipped. Users supply their own dumps.
