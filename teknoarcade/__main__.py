@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
     mp = sub.add_parser("menu", help="open the game menu (ES-DE) full screen, its systems refreshed first")
     mp.add_argument("--roms", help="the ROM folder ES-DE shows (default: settings library.roms)")
-    sub.add_parser("update", help="update TeknoArcade itself, then its emulators' cores and theme")
+    sub.add_parser("update", help="update TeknoArcade itself (git pull)")
     ip = sub.add_parser("install", help="download missing emulators, RetroArch cores and the game-tiles theme")
     ip.add_argument("emulators", nargs="*", help="only these (default: every one with an official download)")
     lb = sub.add_parser("library", help="your game folders in the menu, with covers, screenshots and title screens")
