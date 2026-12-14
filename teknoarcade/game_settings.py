@@ -167,9 +167,20 @@ def mame_cfg(path: Path, rom_name: str, dips: dict) -> str:
     return '<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
+RETROARCH = [
+    Option("retroarch.crt", "CRT look", default=False, description="Scanlines like an arcade or TV screen"),
+    Option("settings.video_scale_integer", "Sharp pixels", default="false", kind="choice", choices=["false", "true"],
+           labels={"false": "Off", "true": "On"}, description="Whole-number scaling: even pixels, a small border"),
+    Option("settings.video_smooth", "Smooth picture", default="false", kind="choice", choices=["false", "true"],
+           labels={"false": "Off", "true": "On"}, description="Soften the pixels"),
+]
+
+
 def options_for(profile: dict) -> list[Option]:
     system = load_data("systems.yaml").get(profile["system"], {})
     emu_id = profile.get("emulator", system.get("emulator"))
+    if emu_id == "retroarch":
+        return list(RETROARCH)
     if emu_id == "mame":
         try:
             return mame_options(Path(profile.get("rom", "")).stem)

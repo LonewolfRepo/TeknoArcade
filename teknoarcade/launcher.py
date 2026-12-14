@@ -169,6 +169,7 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
     settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()},
                 **(controls.retroarch(panel) if panel and emu_id == "retroarch" else {}),
                 **(controls.supermodel(panel) if panel and emu_id == "supermodel" else {}),
+                **(_crt(exe.parent) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("crt") else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -224,6 +225,14 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         launch.env["WINEPREFIX"] = str(data_home() / "wine" / profile["id"])
     launch.cmd = cmd
     return launch
+
+
+def _crt(ra_dir: Path) -> dict:
+    """A CRT shader from the RetroArch install's own shaders (slang for Vulkan/D3D, else GLSL)."""
+    for preset in ("shaders_slang/crt/crt-easymode.slangp", "shaders_glsl/crt/crt-easymode.glslp"):
+        if (ra_dir / "shaders" / preset).exists():
+            return {"video_shader_enable": "true", "video_shader": str(ra_dir / "shaders" / preset)}
+    return {}
 
 
 def _deep_merge(base: dict, over: dict) -> dict:

@@ -347,3 +347,14 @@ def test_mame_dip_switches(home, monkeypatch):
     cfg = next(v for k, v in launch.files.items() if k.endswith("sf2.cfg"))
     assert 'tag=":DSWA"' in cfg and 'defvalue="7"' in cfg and 'value="0"' in cfg
     assert launch.cmd[-5:] == ["-ctrlrpath", launch.cmd[-4], "-ctrlr", "teknoarcade"][-5:] or "-plugin" in launch.cmd
+
+
+def test_retroarch_crt_look(home):
+    exe = install(home, "retroarch", "retroarch")
+    preset = exe.parent / "shaders" / "shaders_glsl" / "crt" / "crt-easymode.glslp"
+    preset.parent.mkdir(parents=True)
+    preset.touch()
+    profile = {"id": "m", "name": "Mario", "system": "nes", "rom": "/r/m.zip", "retroarch": {"crt": True},
+               "settings": {"video_scale_integer": "true"}}
+    cfg = next(v for k, v in launcher.prepare(profile, "linux").files.items() if k.endswith("retroarch.cfg"))
+    assert f'video_shader = "{preset}"' in cfg and 'video_scale_integer = "true"' in cfg
