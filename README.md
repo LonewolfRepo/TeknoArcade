@@ -92,6 +92,12 @@ FFB Arcade Plugin and Output Blaster are not bundled: their licenses are not con
 `teknoarcade esde` writes ES-DE's `custom_systems/es_systems.xml` so that every system launches
 through `teknoarcade launch <file> --system <id>`. A game that was scanned uses its profile.
 
+## Hotkeys and extras
+
+- Pause: P, or Coin + B1 on a pad (RetroArch, MAME). MAME's menu: Tab, or Coin + B7. Exit: Esc, or Coin + Start.
+- Trackballs and spinners (USB mice on a panel) drive MAME's trackball, dial and paddle games.
+- Discord status while playing: `discord: {client_id: <id of an app you make at discord.com/developers>}` in settings.yaml.
+
 ## Installing emulators
 
 ```

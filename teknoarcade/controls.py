@@ -55,7 +55,7 @@ _RA_BUTTONS = {"up": "up", "down": "down", "left": "left", "right": "right",
                "b1": "y", "b2": "x", "b3": "r", "b4": "b", "b5": "a", "b6": "r2", "b7": "l", "b8": "l2",
                "start": "start", "coin": "select"}
 # RetroArch hotkeys on keys the panel uses (rewind R, fullscreen F, slow motion E...): off.
-_RA_HOTKEYS_OFF = ["input_rewind", "input_toggle_fullscreen", "input_reset", "input_pause_toggle",
+_RA_HOTKEYS_OFF = ["input_rewind", "input_toggle_fullscreen", "input_reset",
                    "input_frame_advance", "input_movie_record_toggle", "input_shader_next", "input_shader_prev",
                    "input_hold_slowmotion", "input_toggle_slowmotion", "input_cheat_index_plus",
                    "input_cheat_index_minus", "input_cheat_toggle", "input_hold_fast_forward",
@@ -99,6 +99,8 @@ def retroarch(controls: dict) -> dict:
         out["input_joypad_driver"] = "sdl2"  # reads our SDL mappings
         out["input_enable_hotkey_btn"] = "4"  # SDL back (Coin) + start = exit, as on Batocera
         out["input_exit_emulator_btn"] = "6"
+        out["input_pause_toggle_btn"] = "2"  # Coin + B1 (SDL X) pauses, as MAME
+    out["input_pause_toggle"] = "p"  # P pauses (no panel key uses it)
     return out
 
 
@@ -130,9 +132,11 @@ _MAME_KEYS = {"lctrl": "LCONTROL", "rctrl": "RCONTROL", "lalt": "LALT", "ralt": 
 _MAME_PAD = {"b1": "BUTTON3", "b2": "BUTTON4", "b3": "BUTTON6", "b4": "BUTTON1", "b5": "BUTTON2",
              "b7": "BUTTON5", "up": "HAT1UP", "down": "HAT1DOWN", "left": "HAT1LEFT", "right": "HAT1RIGHT",
              "start": "START", "coin": "SELECT"}
-# MAME's own menu (DIP switches, cheats, BIOS...) and exit from player 1's pad, as Batocera: Coin + B7 / Coin + Start.
+# MAME's own menu (DIP switches, cheats, BIOS...), exit and pause from player 1's pad, as Batocera:
+# Coin + B7 / Coin + Start / Coin + B1.
 _MAME_UI = {"UI_CONFIGURE": "KEYCODE_TAB OR JOYCODE_1_SELECT JOYCODE_1_BUTTON5",
-            "UI_CANCEL": "KEYCODE_ESC OR JOYCODE_1_SELECT JOYCODE_1_START"}
+            "UI_CANCEL": "KEYCODE_ESC OR JOYCODE_1_SELECT JOYCODE_1_START",
+            "UI_PAUSE": "KEYCODE_P OR JOYCODE_1_SELECT JOYCODE_1_BUTTON3"}
 
 
 def mame_ctrlr(controls: dict) -> str:

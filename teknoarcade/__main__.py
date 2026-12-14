@@ -173,7 +173,18 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"--- {f}\n{content}", end="")
                 return 0
             started = time.monotonic()
-            code = launcher.run(launch)
+            presence = None
+            client_id = (launcher.user_settings().get("discord") or {}).get("client_id")
+            if client_id:
+                from .discord import Presence
+                presence = Presence(client_id)
+                system = launcher.load_data("systems.yaml").get(profile["system"], {})
+                presence.set(profile["name"], system.get("name", profile["system"]))
+            try:
+                code = launcher.run(launch)
+            finally:
+                if presence:
+                    presence.close()
             if code and time.monotonic() - started < 10 and args.show_errors:  # it never really started
                 show_error(f"{profile['name']} did not start", launcher.log_path())
             return code
