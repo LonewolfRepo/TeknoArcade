@@ -44,3 +44,13 @@ def test_capture_reads_keyboard(home, monkeypatch):
     keys("left shift")
     monkeypatch.setattr(pygame.event, "clear", lambda *a, **k: None)  # keep the key posted above
     assert scr.capture(timeout=1) == ("key", "lshift")
+
+
+def test_esc_stops_the_setup_and_keeps_what_was_pressed(home, monkeypatch):
+    scr = controls_ui.Screen((640, 480))
+    got = iter([("key", "w"), ("key", "esc"), ("key", "never")])
+    monkeypatch.setattr(scr, "capture", lambda **kw: next(got))
+    settings = {}
+    controls_ui.wizard(scr, settings, "p1")
+    assert settings["controls"]["keyboard"]["p1"] == {"up": "w"}
+    assert yaml.safe_load((home / "settings.yaml").read_text())["controls"]["keyboard"]["p1"]["up"] == "w"

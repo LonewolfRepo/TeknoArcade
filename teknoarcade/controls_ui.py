@@ -271,9 +271,11 @@ def wizard(scr: Screen, settings: dict, player: str) -> None:
         keys = {**controls.DEFAULT_KEYS.get(player, {}), **(layer.get("keyboard", {}).get(player) or {})}
         scr.panel(f"Press {LONG[panel]}", keys, panel, crumb=f"Set up player {n}",
                   note=f"On the controller for player {n}. No such button? Wait {SKIP_SECONDS} seconds.",
-                  hints=())
+                  hints=(("Esc", "Stop here (keeps what you pressed)"),))
         got = scr.capture(timeout=SKIP_SECONDS)
         pygame.time.wait(400)  # let go of it: a held stick or button must not answer the next prompt
+        if got == ("key", "esc"):
+            break
         if got is None:
             continue
         if got[0] == "key":
@@ -305,9 +307,9 @@ def edit_keys(scr: Screen, layer: dict, title: str, save) -> None:
             return
         if k == "ok":
             scr.panel(f"Press the new key for {LONG[current]}", keys, current, crumb=title,
-                      note=f"Waiting {SKIP_SECONDS} seconds...", hints=())
+                      note=f"Waiting {SKIP_SECONDS} seconds...", hints=(("Esc", "Cancel"),))
             got = scr.capture(keyboard_only=True, timeout=SKIP_SECONDS)
-            if got:
+            if got and got != ("key", "esc"):
                 set_key(layer, player, current, got[1])
                 save()
         else:
