@@ -170,6 +170,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **(controls.retroarch(panel) if panel and emu_id == "retroarch" else {}),
                 **(controls.supermodel(panel) if panel and emu_id == "supermodel" else {}),
                 **(_crt(exe.parent) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("crt") else {}),
+                **(_bezel(launch, profile, work_dir) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("bezel") else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -232,6 +233,39 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         launch.env["WINEPREFIX"] = str(data_home() / "wine" / profile["id"])
     launch.cmd = cmd
     return launch
+
+
+def default_bezel(path: Path, w: int = 1920, h: int = 1080) -> Path:
+    """Our own plain bezel (a dark frame around a 4:3 window), drawn once; no artwork to license."""
+    import struct
+    import zlib
+    if path.exists():
+        return path
+    side = (w - h * 4 // 3) // 2
+    rows = bytearray()
+    for y in range(h):
+        shade = 18 + 22 * y // h
+        dark, edge = bytes((shade, shade, shade + 6, 255)), bytes((70, 70, 80, 255))
+        rows += b"\0" + dark * (side - 3) + edge * 3 + bytes(4) * (w - 2 * side) + edge * 3 + dark * (side - 3)
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + \
+        chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png)
+    return path
+
+
+def _bezel(launch: "Launch", profile: dict, work_dir: Path) -> dict:
+    """A RetroArch overlay: the user's bezels/<system>/<game>.png or <system>.png, else ours."""
+    folder = data_home() / "bezels"
+    stem = Path(profile.get("rom", "")).stem
+    image = next((p for p in (folder / profile["system"] / f"{stem}.png", folder / f"{profile['system']}.png")
+                  if p.exists()), None) or default_bezel(folder / "_default.png")
+    cfg = work_dir / "bezel.cfg"
+    launch.files[str(cfg)] = (f'overlays = 1\noverlay0_overlay = "{image.as_posix()}"\n'
+                              'overlay0_full_screen = true\noverlay0_descs = 0\n')
+    return {"input_overlay_enable": "true", "input_overlay": str(cfg), "input_overlay_opacity": "1.000000",
+            "input_overlay_hide_in_menu": "true"}
 
 
 def _crt(ra_dir: Path) -> dict:

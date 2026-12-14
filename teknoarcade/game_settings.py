@@ -83,6 +83,8 @@ WAL_COMMON = [
            description="Linked cabinets (LAN): auto numbers them in start order"),
     Option("wal.env.WAL_LINK_MASTER", "Main cabinet's address", "text", "",
            description="LAN: empty finds it by itself, or type its IP address"),
+    Option("wal.env.WAL_SERIAL_REAL", "Real COM ports", "text", "",
+           description="A real card reader or I/O board, e.g. COM3 (needs the loader's serial patch)"),
 ]
 _SPLIT = Option("wal.env.WAL_SPLITSCREEN", "Split screen", "choice", "off", ["off", "vertical", "horizontal", "monitors"],
                 description="Two players, each with their own picture")
@@ -169,6 +171,8 @@ def mame_cfg(path: Path, rom_name: str, dips: dict) -> str:
 
 RETROARCH = [
     Option("retroarch.crt", "CRT look", default=False, description="Scanlines like an arcade or TV screen"),
+    Option("retroarch.bezel", "Bezel", default=False,
+           description="A frame around the picture. Your own: bezels/<system>/<game>.png in TeknoArcade's folder"),
     Option("settings.video_scale_integer", "Sharp pixels", default="false", kind="choice", choices=["false", "true"],
            labels={"false": "Off", "true": "On"}, description="Whole-number scaling: even pixels, a small border"),
     Option("settings.video_smooth", "Smooth picture", default="false", kind="choice", choices=["false", "true"],

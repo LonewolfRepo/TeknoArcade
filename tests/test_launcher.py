@@ -382,3 +382,20 @@ def test_more_arcade_boards_run_on_mame(home):
         assert systems[board]["emulator"] == "mame" and library.LIBRETRO[board] == "MAME"
         launch = launcher.prepare({"id": board, "name": board, "system": board, "rom": f"/roms/{board}/game.zip"}, "linux")
         assert launch.cmd[:4] == [str(exe), "game", "-rompath", str(Path(f"/roms/{board}"))]
+
+
+def test_retroarch_bezel(home):
+    install(home, "retroarch", "retroarch")
+    profile = {"id": "m", "name": "Mario", "system": "nes", "rom": "/r/Mario.zip", "retroarch": {"bezel": True}}
+    launch = launcher.prepare(profile, "linux")
+    cfg = next(v for k, v in launch.files.items() if k.endswith("retroarch.cfg"))
+    assert 'input_overlay_enable = "true"' in cfg
+    overlay = next(v for k, v in launch.files.items() if k.endswith("bezel.cfg"))
+    assert "_default.png" in overlay
+    png = (home / "bezels" / "_default.png").read_bytes()
+    assert png.startswith(b"\x89PNG") and len(png) < 200_000
+    own = home / "bezels" / "nes" / "Mario.png"
+    own.parent.mkdir(parents=True)
+    own.write_bytes(png)
+    launch = launcher.prepare(profile, "linux")
+    assert "nes/Mario.png" in next(v for k, v in launch.files.items() if k.endswith("bezel.cfg"))

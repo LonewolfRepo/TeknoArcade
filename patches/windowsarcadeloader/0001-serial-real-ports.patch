@@ -1,0 +1,79 @@
+From fb3ef45578905b5351670afad42eeccede5cc17d Mon Sep 17 00:00:00 2001
+From: TeknoArcade <noreply@anthropic.com>
+Date: Mon, 14 Dec 2026 08:00:13 +0000
+Subject: [PATCH] serial: WAL_SERIAL_REAL passes chosen COM ports to the
+ machine's real hardware
+
+A real card reader or I/O board on a COM port is then used in place of the
+emulated device of that port (or the absent rule for other ports).
+---
+ crates/payload-common/src/serial.rs | 26 +++++++++++++++++++++++++-
+ docs/IMPLEMENTATION.md              |  2 ++
+ 2 files changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/crates/payload-common/src/serial.rs b/crates/payload-common/src/serial.rs
+index 7a1e64c..073a08d 100644
+--- a/crates/payload-common/src/serial.rs
++++ b/crates/payload-common/src/serial.rs
+@@ -5,7 +5,7 @@
+ //! and its reply is queued for the game's `ReadFile`. Comm configuration calls succeed.
+ //! Several devices per process (one per port, each `install` call), plus optionally silent
+ //! ports (`install_sink`). The other COM ports the game opens are absent (opening fails), whatever
+-//! serial ports the machine has.
++//! serial ports the machine has, except the real ones `WAL_SERIAL_REAL` lists.
+ 
+ use std::collections::VecDeque;
+ use std::ffi::c_void;
+@@ -362,12 +362,36 @@ mod port_name_tests {
+     }
+ }
+ 
++/// `WAL_SERIAL_REAL=COM3,COM4`: ports the game opens on the machine's own hardware (a real card
++/// reader or I/O board), over an emulated device of that port and the absent rule.
++fn real_ports() -> &'static [String] {
++    static PORTS: OnceLock<Vec<String>> = OnceLock::new();
++    PORTS.get_or_init(|| parse_ports(&std::env::var("WAL_SERIAL_REAL").unwrap_or_default()))
++}
++
++fn parse_ports(list: &str) -> Vec<String> {
++    list.split(',').map(|p| p.trim().to_ascii_uppercase()).filter(|p| !p.is_empty()).collect()
++}
++
++#[cfg(test)]
++mod real_port_tests {
++    #[test]
++    fn list() {
++        assert_eq!(super::parse_ports(" com3, COM4,,"), ["COM3", "COM4"]);
++        assert!(super::parse_ports("").is_empty());
++    }
++}
++
+ /// Fake handle of the device on port `name`.
+ fn port_handle(name: &str) -> Option<P> {
+     // the log written with the lock released: its WriteFile may be our hook (packed
+     // executables: the system's WriteFile hot patched), which takes the lock
+     let ports: Vec<String> = DEVICES.lock().unwrap().iter().map(|d| d.port.clone()).collect();
+     let name = port_name(name);
++    if real_ports().iter().any(|p| name.eq_ignore_ascii_case(p)) {
++        log!("serial: {name} is the machine's own (WAL_SERIAL_REAL)");
++        return None;  // to Windows: the real port
++    }
+     // `COM*`: any COM port the game opens (a game trying the ports Windows lists, in their order)
+     let any_com = |p: &str| p.eq_ignore_ascii_case("COM*") && name.len() > 3 && name[..3].eq_ignore_ascii_case("COM") && name[3..].bytes().all(|b| b.is_ascii_digit());
+     if let Some(i) = ports.iter().position(|p| name.eq_ignore_ascii_case(p) || any_com(p)) {
+diff --git a/docs/IMPLEMENTATION.md b/docs/IMPLEMENTATION.md
+index b1e48a0..10c330f 100644
+--- a/docs/IMPLEMENTATION.md
++++ b/docs/IMPLEMENTATION.md
+@@ -733,6 +733,8 @@ static). Same dumps, profiles, payloads and run loop; the platform modules are s
+   queued reply bytes. Logs the first 40 packets (`WAL_SERIAL_TRACE=<n>`: the first n). Any other COM port the
+   game opens is absent (open fails, logged), whatever ports the machine has: Wine maps the machine's own
+   (Batocera: COM1 = /dev/ttyS0), where nothing answers (D1GP's card reader probe: card error at boot).
++  `WAL_SERIAL_REAL=COM3,...`: those ports are the machine's own (a real card reader or I/O board),
++  passed to Windows over an emulated device of that port and the absent rule.
+ * `drive`: `D:\` redirection (moved from NESiCA), folder variable chosen by the system
+   (`WAL_NESICA_DDRIVE`, `WAL_TYPEX_DDRIVE`). The kernel32 file imports of the C runtimes
+   loaded with the game (`msvcrt`, `msvcr70`-`msvcr120`, `ucrtbase`) are hooked too: games
+-- 
+2.43.0
+
