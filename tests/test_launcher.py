@@ -371,3 +371,14 @@ def test_test_menu_and_players(home):
     assert launch.files[script].startswith("1.0 p1 test")
     layer = yaml.safe_load(launch.files[launch.cmd[launch.cmd.index("--profile") + 1]])
     assert layer["input"]["devices"] == {"Logitech G29": {"player": 2}} and layer["input"]["pad_layout"] is False
+
+
+def test_more_arcade_boards_run_on_mame(home):
+    from teknoarcade import library
+    exe = install(home, "mame", "mame")
+    systems = launcher.load_data("systems.yaml")
+    for board in ["taitoz", "taitoair", "namcofl", "gticlub", "plygonet", "iteagle", "crystal", "gaelco4", "vp101",
+                  "mediagx"]:
+        assert systems[board]["emulator"] == "mame" and library.LIBRETRO[board] == "MAME"
+        launch = launcher.prepare({"id": board, "name": board, "system": board, "rom": f"/roms/{board}/game.zip"}, "linux")
+        assert launch.cmd[:4] == [str(exe), "game", "-rompath", str(Path(f"/roms/{board}"))]

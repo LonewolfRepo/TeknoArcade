@@ -60,7 +60,9 @@ LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo
                                    "model2", "stv", "model1", "segas32", "hikaru", "namcos11", "namcos12",
                                    "namcos21", "namcos22", "namcos23", "hornet", "viper", "konamim2", "cojag",
                                    "harddriv", "hng64", "psikyo", "taitotz", "taitojc", "taitopjc", "taitofx1",
-                                   "taitogn", "midzeus", "vegas", "midvunit", "seibuspi", "gaelco3d", "cobra")}}
+                                   "taitogn", "midzeus", "vegas", "midvunit", "seibuspi", "gaelco3d", "cobra",
+                                   "taitoz", "taitoair", "namcofl", "gticlub", "plygonet", "iteagle", "crystal",
+                                   "gaelco4", "vp101", "mediagx")}}
 ART = {"covers": "Named_Boxarts", "screenshots": "Named_Snaps", "titlescreens": "Named_Titles"}
 API = "https://api.github.com/repos/libretro-thumbnails"
 RAW = "https://raw.githubusercontent.com/libretro-thumbnails"

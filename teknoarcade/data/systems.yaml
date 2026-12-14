@@ -85,6 +85,16 @@ midvunit:   {name: Midway V Unit, extensions: [.zip, .7z, .chd], emulator: mame,
 seibuspi:   {name: Seibu SPI, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # seibu/seibuspi: 60 games, 2 good, 58 imperfect
 gaelco3d:   {name: Gaelco 3D, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # gaelco/gaelco3d: 20 games, 19 imperfect, 1 preliminary
 cobra:      {name: Konami Cobra, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # konami/cobra: 2 games, both preliminary (CHD)
+taitoz:     {name: Taito Z System, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # taito/taito_z: 37 games, 3 good, 34 imperfect
+taitoair:   {name: Taito Air System, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # taito/taitoair: 5 games, 2 imperfect, 3 preliminary
+namcofl:    {name: Namco FL, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # namco/namcofl: 5 games, all imperfect
+gticlub:    {name: Konami GTI Club, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # konami/gticlub: 11 games, 9 imperfect, 2 preliminary
+plygonet:   {name: Konami Polygonet, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # konami/plygonet: 2 games, both imperfect
+iteagle:    {name: Incredible Technologies Eagle, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # itech/iteagle: 20 games, all good (CHD)
+crystal:    {name: Brezzasoft Crystal System (VRender0+), extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # misc/crystal: 8 games, 4 imperfect, 4 preliminary
+gaelco4:    {name: Gaelco ATV Track board, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # gaelco/atvtrack: 6 games, all preliminary
+vp101:      {name: ICE VP101, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # ice/vp101: 5 games, all preliminary (CHD)
+mediagx:    {name: Atari Media GX, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # atari/mediagx: 2 games, both preliminary (CHD)
 
 # PC-based arcade. windowsarcadeloader dumps carry a <gameid>.windowsloader file at their root,
 # so the scanner finds them like ROMs. Other PC loaders use hand-written profiles (folders, not files).
