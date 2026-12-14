@@ -24,6 +24,7 @@ class Screen:
         pygame.joystick.init()
         flags = pygame.FULLSCREEN if size is None else 0
         self.win = pygame.display.set_mode(size or (0, 0), flags)
+        pygame.display.set_caption("TeknoArcade controls")
         h = self.win.get_height()
         self.big, self.font = pygame.font.Font(None, h // 12), pygame.font.Font(None, h // 20)
         self.pads = {}
