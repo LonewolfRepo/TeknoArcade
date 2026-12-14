@@ -65,7 +65,7 @@ def test_download_sources_are_well_formed():
     for emu_id, emu in emus.items():
         for os_name, spec in (emu.get("download") or {}).items():
             assert os_name in ("windows", "linux"), emu_id
-            assert ("github" in spec and re.compile(spec["asset"])) or "url" in spec, emu_id
+            assert ("github" in spec and re.compile(spec["asset"])) or "url" in spec or "artifact" in spec, emu_id
             assert not spec.get("appimage") or os_name == "linux", emu_id  # AppImages are Linux builds
     for emu_id in ("supermodel", "pcsx2x6", "windowsarcadeloader", "xbased", "spice2x"):
         assert emus[emu_id]["download"]["windows"], emu_id
