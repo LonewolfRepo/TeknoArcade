@@ -11,11 +11,24 @@ import yaml
 
 from . import controls, launcher
 
-LABEL = {"b1": "B1 (top 1)", "b2": "B2 (top 2)", "b3": "B3 (top 3)", "b4": "B4 (bottom 1)",
-         "b5": "B5 (bottom 2)", "b6": "B6 (bottom 3)", "b7": "B7 (top 4)", "b8": "B8 (bottom 4)",
+LABEL = {"b1": "B1", "b2": "B2", "b3": "B3", "b4": "B4", "b5": "B5", "b6": "B6", "b7": "B7", "b8": "B8",
          "up": "Up", "down": "Down", "left": "Left", "right": "Right", "start": "Start", "coin": "Coin"}
-BG, FG, DIM, HI = (16, 18, 28), (235, 235, 240), (130, 135, 150), (255, 190, 40)
+LONG = {**{f"b{n}": f"Button {n}" for n in range(1, 9)}, "up": "Stick up", "down": "Stick down",
+        "left": "Stick left", "right": "Stick right", "start": "Start", "coin": "Coin"}
+TOP, BOTTOM = (22, 26, 44), (6, 7, 12)
+CARD, CARD_HI, FG, DIM, ACCENT = (34, 39, 62), (255, 176, 32), (240, 242, 248), (140, 146, 170), (255, 176, 32)
+# arcade button caps, by position
+CAPS = {"b1": (226, 60, 60), "b2": (250, 200, 40), "b3": (60, 190, 90), "b7": (60, 130, 230),
+        "b4": (226, 60, 60), "b5": (250, 200, 40), "b6": (60, 190, 90), "b8": (60, 130, 230)}
+KEY_NAMES = {"lctrl": "L Ctrl", "rctrl": "R Ctrl", "lalt": "L Alt", "ralt": "R Alt", "lshift": "L Shift",
+             "rshift": "R Shift", "space": "Space", "enter": "Enter", "esc": "Esc", "up": "Up", "down": "Down",
+             "left": "Left", "right": "Right", "kpdot": "Num .", "kpenter": "Num Enter",
+             **{f"kp{d}": f"Num {d}" for d in range(10)}}
 SKIP_SECONDS = 6
+
+
+def key_name(key: str | None) -> str:
+    return KEY_NAMES.get(key, key.upper() if key else "none")
 
 
 class Screen:
@@ -25,8 +38,17 @@ class Screen:
         flags = pygame.FULLSCREEN if size is None else 0
         self.win = pygame.display.set_mode(size or (0, 0), flags)
         pygame.display.set_caption("TeknoArcade controls")
-        h = self.win.get_height()
-        self.big, self.font = pygame.font.Font(None, h // 12), pygame.font.Font(None, h // 20)
+        w, h = self.win.get_size()
+        self.u = min(w / 1280, h / 720)  # layout unit: sizes are designed for 1280x720
+        fonts = "segoeui,helveticaneue,helvetica,arial,dejavusans"
+        self.f_title = pygame.font.SysFont(fonts, int(44 * self.u), bold=True)
+        self.f_item = pygame.font.SysFont(fonts, int(28 * self.u), bold=True)
+        self.f_text = pygame.font.SysFont(fonts, int(21 * self.u))
+        self.f_small = pygame.font.SysFont(fonts, int(17 * self.u), bold=True)
+        self.bg = pygame.Surface((w, h))
+        for y in range(h):  # vertical gradient, drawn once
+            t = y / h
+            pygame.draw.line(self.bg, [int(a + (b - a) * t) for a, b in zip(TOP, BOTTOM)], (0, y), (w, y))
         self.pads = {}
 
     # --- input ---------------------------------------------------------------------------
@@ -43,19 +65,19 @@ class Screen:
                 yield e
 
     def nav(self):
-        """Blocks for one of: up, down, ok, back."""
+        """Blocks for one of: up, down, left, right, ok, back."""
+        keys = {pygame.K_UP: "up", pygame.K_DOWN: "down", pygame.K_LEFT: "left", pygame.K_RIGHT: "right",
+                pygame.K_RETURN: "ok", pygame.K_KP_ENTER: "ok", pygame.K_ESCAPE: "back", pygame.K_BACKSPACE: "back"}
         while True:
             for e in self.events():
-                if e.type == pygame.KEYDOWN:
-                    k = {pygame.K_UP: "up", pygame.K_DOWN: "down", pygame.K_RETURN: "ok",
-                         pygame.K_KP_ENTER: "ok", pygame.K_ESCAPE: "back", pygame.K_BACKSPACE: "back"}.get(e.key)
-                    if k:
-                        return k
-                elif e.type == pygame.JOYHATMOTION and e.value[1]:
-                    return "up" if e.value[1] > 0 else "down"
-                elif e.type == pygame.JOYAXISMOTION and e.axis == 1 and abs(e.value) > 0.6:
-                    return "up" if e.value < 0 else "down"
-                elif e.type == pygame.JOYBUTTONDOWN and e.button in (0, 1):
+                if e.type == pygame.KEYDOWN and e.key in keys:
+                    return keys[e.key]
+                if e.type == pygame.JOYHATMOTION and e.value != (0, 0):
+                    x, y = e.value
+                    return "up" if y > 0 else "down" if y < 0 else "right" if x > 0 else "left"
+                if e.type == pygame.JOYAXISMOTION and e.axis in (0, 1) and abs(e.value) > 0.6:
+                    return ("left", "right") [e.value > 0] if e.axis == 0 else ("up", "down")[e.value > 0]
+                if e.type == pygame.JOYBUTTONDOWN and e.button in (0, 1):
                     return "ok" if e.button == 0 else "back"
             pygame.time.wait(10)
 
@@ -85,32 +107,140 @@ class Screen:
         return None
 
     # --- drawing -------------------------------------------------------------------------
-    def page(self, title, lines, selected=None, hint=""):
-        w, h = self.win.get_size()
-        self.win.fill(BG)
-        self.win.blit(self.big.render(title, True, FG), (w // 12, h // 12))
-        y = h // 4
-        for i, line in enumerate(lines):
-            color = HI if i == selected else FG
-            label, _, value = line.partition("\t")  # "label\tvalue": value in a second column
-            self.win.blit(self.font.render(("> " if i == selected else "  ") + label, True, color), (w // 12, y))
-            if value:
-                self.win.blit(self.font.render(value, True, color), (w // 12 + w // 3, y))
-            y += self.font.get_height() + 6
-        self.win.blit(self.font.render(hint, True, DIM), (w // 12, h - h // 8))
-        pygame.display.flip()
+    def text(self, font, s, color, pos, anchor="topleft"):
+        img = font.render(s, True, color)
+        rect = img.get_rect(**{anchor: pos})
+        self.win.blit(img, rect)
+        return rect
 
-    def menu(self, title, items, hint="Enter / button 1: choose    Esc / button 2: back"):
-        """Index of the chosen item, or None for back."""
-        i = 0
+    def frame(self, title, crumb="", hints=(("Enter", "Select"), ("Esc", "Back"))):
+        """Background, header and the button hints along the bottom."""
+        u, (w, h) = self.u, self.win.get_size()
+        self.win.blit(self.bg, (0, 0))
+        x = self.text(self.f_small, "TEKNOARCADE", ACCENT, (int(60 * u), int(34 * u))).right
+        if crumb:
+            self.text(self.f_small, f"  /  {crumb.upper()}", DIM, (x, int(34 * u)))
+        self.text(self.f_title, title, FG, (int(60 * u), int(60 * u)))
+        x = int(60 * u)
+        for key, what in hints:
+            cap = self.f_small.render(key, True, BOTTOM)
+            box = pygame.Rect(x, h - int(56 * u), cap.get_width() + int(20 * u), int(30 * u))
+            pygame.draw.rect(self.win, FG, box, border_radius=int(8 * u))
+            self.win.blit(cap, cap.get_rect(center=box.center))
+            x = self.text(self.f_text, what, DIM, (box.right + int(10 * u), box.centery), "midleft").right + int(34 * u)
+
+    def menu(self, title, items, crumb=""):
+        """Rounded cards, one per item ("title" or ("title", "description")); index or None."""
+        items = [(x, "") if isinstance(x, str) else x for x in items]
+        i, u = 0, self.u
+        w, h = self.win.get_size()
+        card_h = int(74 * u) if any(d for _, d in items) else int(60 * u)
+        visible = max(1, int((h - 220 * u) // (card_h + 12 * u)))
         while True:
-            self.page(title, [str(x) for x in items], i, hint)
+            self.frame(title, crumb)
+            first = min(max(0, i - visible + 1), max(0, len(items) - visible))
+            y = int(140 * u)
+            for n, (name, desc) in enumerate(items[first:first + visible], first):
+                box = pygame.Rect(int(60 * u), y, min(w - int(120 * u), int(900 * u)), card_h)
+                on = n == i
+                pygame.draw.rect(self.win, CARD_HI if on else CARD, box, border_radius=int(14 * u))
+                color = BOTTOM if on else FG
+                if desc:
+                    self.text(self.f_item, name, color, (box.x + int(26 * u), box.y + int(8 * u)))
+                    self.text(self.f_text, desc, (60, 40, 0) if on else DIM, (box.x + int(26 * u), box.y + int(43 * u)))
+                else:
+                    self.text(self.f_item, name, color, (box.x + int(26 * u), box.centery), "midleft")
+                y += card_h + int(12 * u)
+            pygame.display.flip()
             k = self.nav()
             if k == "back":
                 return None
             if k == "ok":
                 return i
-            i = (i + (1 if k == "down" else -1)) % len(items)
+            if k in ("up", "down"):
+                i = (i + (1 if k == "down" else -1)) % len(items)
+
+    def message(self, title, lines, crumb=""):
+        self.frame(title, crumb, hints=())
+        for n, line in enumerate(lines):
+            self.text(self.f_item if n == 0 else self.f_text, line, FG if n == 0 else DIM,
+                      (int(60 * self.u), int((150 + 44 * n) * self.u)))
+        pygame.display.flip()
+
+    # --- the arcade panel --------------------------------------------------------------------
+    def layout(self):
+        """Screen position of every panel input: stick on the left, two rows of buttons."""
+        u, (w, h) = self.u, self.win.get_size()
+        cx, cy = w // 2, int(h * 0.56)
+        sx, gap = cx - int(330 * u), int(118 * u)
+        pos = {"up": (sx, cy - int(92 * u)), "down": (sx, cy + int(92 * u)),
+               "left": (sx - int(92 * u), cy), "right": (sx + int(92 * u), cy),
+               "coin": (cx - int(80 * u), cy - int(200 * u)), "start": (cx + int(40 * u), cy - int(200 * u))}
+        x0 = cx - int(130 * u)
+        for col, (top, bottom) in enumerate((("b1", "b4"), ("b2", "b5"), ("b3", "b6"), ("b7", "b8"))):
+            x = x0 + col * gap
+            lift = int((0, -18, -18, -6)[col] * u)  # the classic slight curve of a cabinet panel
+            pos[top] = (x, cy - int(50 * u) + lift)
+            pos[bottom] = (x - int(26 * u), cy + int(70 * u) + lift)
+        return pos
+
+    def panel(self, title, keys, selected=None, crumb="", note="", hints=(("Enter", "Change"), ("Esc", "Back"))):
+        u = self.u
+        self.frame(title, crumb, hints)
+        if note:
+            self.text(self.f_text, note, DIM, (int(60 * u), int(116 * u)))
+        pos = self.layout()
+        stick = (pos["up"][0], pos["left"][1])
+        pygame.draw.circle(self.win, CARD, stick, int(120 * u))
+        pygame.draw.circle(self.win, (12, 12, 18), stick, int(26 * u))
+        pygame.draw.circle(self.win, (200, 30, 40), stick, int(40 * u))  # ball top
+        r = int(40 * u)
+        for p, (x, y) in pos.items():
+            on = p == selected
+            if p.startswith("b"):
+                if on:
+                    pygame.draw.circle(self.win, FG, (x, y), r + int(9 * u))
+                pygame.draw.circle(self.win, [c // 2 for c in CAPS[p]], (x, y + int(5 * u)), r)
+                pygame.draw.circle(self.win, CAPS[p], (x, y), r)
+                self.text(self.f_item, LABEL[p], BOTTOM, (x, y), "center")
+                label_y = y + r + int(8 * u)
+            elif p in ("start", "coin"):
+                box = pygame.Rect(0, 0, int(96 * u), int(40 * u))
+                box.center = (x, y)
+                if on:
+                    pygame.draw.rect(self.win, FG, box.inflate(int(14 * u), int(14 * u)), border_radius=int(16 * u))
+                pygame.draw.rect(self.win, (90, 96, 120), box, border_radius=int(12 * u))
+                self.text(self.f_small, LABEL[p].upper(), FG, box.center, "center")
+                label_y = box.bottom + int(6 * u)
+            else:
+                arrow = {"up": ((0, -1), (-1, 0), (1, 0)), "down": ((0, 1), (-1, 0), (1, 0)),
+                         "left": ((-1, 0), (0, -1), (0, 1)), "right": ((1, 0), (0, -1), (0, 1))}[p]
+                s = int(16 * u)
+                tip, a, b = arrow
+                pts = [(x + tip[0] * s, y + tip[1] * s), (x + a[0] * s, y + a[1] * s), (x + b[0] * s, y + b[1] * s)]
+                pygame.draw.polygon(self.win, ACCENT if on else FG, pts)
+                label_y = y + int(18 * u) if p != "up" else y - int(46 * u)
+            pill = self.f_small.render(key_name(keys.get(p)), True, BOTTOM if on else FG)
+            box = pill.get_rect(midtop=(x, label_y)).inflate(int(16 * u), int(8 * u))
+            pygame.draw.rect(self.win, ACCENT if on else CARD, box, border_radius=int(10 * u))
+            self.win.blit(pill, pill.get_rect(center=box.center))
+        pygame.display.flip()
+
+
+def move(pos: dict, current: str, direction: str) -> str:
+    """The nearest panel input from current in that direction (cursor moves over the panel)."""
+    dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[direction]
+    x0, y0 = pos[current]
+    best, score = current, None
+    for p, (x, y) in pos.items():
+        ax, ay = x - x0, y - y0
+        along = ax * dx + ay * dy
+        if p == current or along <= 0:
+            continue
+        s = along + 2.5 * abs(ax * dy - ay * dx)  # prefer straight ahead over diagonal
+        if score is None or s < score:
+            best, score = p, s
+    return best
 
 
 # --- settings files --------------------------------------------------------------------------
@@ -138,10 +268,10 @@ def wizard(scr: Screen, settings: dict, player: str) -> None:
     layer = settings.setdefault("controls", {})
     n = player[1:]
     for panel in controls.PANEL:
-        scr.page(f"Player {n}: press {LABEL[panel]}",
-                 [f"Press {LABEL[panel]} on the controller for player {n}.",
-                  f"No such button? Wait {SKIP_SECONDS} seconds to skip it."],
-                 hint="B1-B3: top row left to right.  B4-B6: bottom row.  B7/B8: a 4th column.")
+        keys = {**controls.DEFAULT_KEYS.get(player, {}), **(layer.get("keyboard", {}).get(player) or {})}
+        scr.panel(f"Press {LONG[panel]}", keys, panel, crumb=f"Set up player {n}",
+                  note=f"On the controller for player {n}. No such button? Wait {SKIP_SECONDS} seconds.",
+                  hints=())
         got = scr.capture(timeout=SKIP_SECONDS)
         pygame.time.wait(400)  # let go of it: a held stick or button must not answer the next prompt
         if got is None:
@@ -155,27 +285,33 @@ def wizard(scr: Screen, settings: dict, player: str) -> None:
     save_yaml(settings_path(), settings)
 
 
+def pick_player(scr: Screen, crumb: str) -> str | None:
+    pi = scr.menu("Which player?", [(f"Player {i}", ("Keyboard and pad" if i <= 2 else "Pad")) 
+                                    for i in range(1, controls.PLAYERS + 1)], crumb)
+    return None if pi is None else f"p{pi + 1}"
+
+
 def edit_keys(scr: Screen, layer: dict, title: str, save) -> None:
-    pi = scr.menu(f"{title}: which player?", [f"Player {i}" for i in range(1, controls.PLAYERS + 1)])
-    if pi is None:
+    player = pick_player(scr, title)
+    if player is None:
         return
-    player = f"p{pi + 1}"
-    i = 0
+    current = "b1"
     while True:
         keys = {**controls.DEFAULT_KEYS.get(player, {}), **(layer.get("keyboard", {}).get(player) or {})}
-        lines = [f"{LABEL[p]}\t{keys.get(p) or '-'}" for p in controls.PANEL]
-        scr.page(f"{title}, player {pi + 1}", lines, i, "Enter: press a new key    Esc: back (saved)")
+        scr.panel(f"Player {player[1:]} keys", keys, current, crumb=title,
+                  note="Move to a button, press Enter, then press its new key. Saved as you go.")
         k = scr.nav()
         if k == "back":
             return
         if k == "ok":
-            scr.page(f"Press the key for {LABEL[controls.PANEL[i]]}", [], hint=f"Wait {SKIP_SECONDS} s to cancel")
+            scr.panel(f"Press the new key for {LONG[current]}", keys, current, crumb=title,
+                      note=f"Waiting {SKIP_SECONDS} seconds...", hints=())
             got = scr.capture(keyboard_only=True, timeout=SKIP_SECONDS)
             if got:
-                set_key(layer, player, controls.PANEL[i], got[1])
+                set_key(layer, player, current, got[1])
                 save()
         else:
-            i = (i + (1 if k == "down" else -1)) % len(controls.PANEL)
+            current = move(scr.layout(), current, k)
 
 
 def main(size=None) -> int:
@@ -183,40 +319,40 @@ def main(size=None) -> int:
     settings = launcher.user_settings()
     save = lambda: save_yaml(settings_path(), settings)
     while True:
-        choice = scr.menu("TeknoArcade controls", [
-            "Set up a controller or arcade panel (press each button)",
-            "Keys for all emulators",
-            "Keys for one emulator",
-            "Keys for one game",
-            "Reset all controls to the defaults",
-            "Exit"])
-        if choice in (None, 5):
+        choice = scr.menu("Controls", [
+            ("Set up a controller", "Arcade panel, Arcade1Up encoder or gamepad: press each button once"),
+            ("Keys for all emulators", "One layout for every game"),
+            ("Keys for one emulator", "Only that emulator's games"),
+            ("Keys for one game", "Just this game"),
+            ("Reset to defaults", "Back to the standard arcade keys")])  # Esc / B leaves
+        if choice is None:
             return 0
         if choice == 0:
-            pi = scr.menu("Set up which player?", [f"Player {i}" for i in range(1, controls.PLAYERS + 1)])
-            if pi is not None:
-                wizard(scr, settings, f"p{pi + 1}")
+            player = pick_player(scr, "Set up a controller")
+            if player:
+                wizard(scr, settings, player)
         elif choice == 1:
             edit_keys(scr, settings.setdefault("controls", {}), "All emulators", save)
         elif choice == 2:
             ids = list(launcher.load_data("emulators.yaml"))
-            ei = scr.menu("Which emulator?", ids)
+            ei = scr.menu("Which emulator?", ids, "Keys for one emulator")
             if ei is not None:
                 layer = settings.setdefault("emulator_controls", {}).setdefault(ids[ei], {})
                 edit_keys(scr, layer, ids[ei], save)
         elif choice == 3:
             paths = sorted((launcher.data_home() / "profiles").glob("*.yaml"))
             if not paths:
-                scr.page("No games yet", ["Run 'teknoarcade scan <roms folder>' first."], hint="Any key: back")
+                scr.message("No games yet", ["Add your games first.", "Then they show up here."], "Keys for one game")
                 scr.nav()
                 continue
-            gi = scr.menu("Which game?", [p.stem for p in paths])
+            gi = scr.menu("Which game?", [p.stem.replace("-", " ").title() for p in paths], "Keys for one game")
             if gi is not None:
                 profile = yaml.safe_load(paths[gi].read_text(encoding="utf-8")) or {}
-                edit_keys(scr, profile.setdefault("controls", {}), paths[gi].stem,
-                          lambda: save_yaml(paths[gi], profile))
+                if not isinstance(profile.get("controls"), dict):
+                    profile["controls"] = {}  # was "native": editing keys turns the layout on for it
+                edit_keys(scr, profile["controls"], paths[gi].stem, lambda: save_yaml(paths[gi], profile))
         elif choice == 4:
-            if scr.menu("Reset every control setting?", ["No", "Yes, reset"]) == 1:
+            if scr.menu("Reset every control setting?", ["No", "Yes, reset"], "Reset") == 1:
                 settings.pop("controls", None)
                 settings.pop("emulator_controls", None)
                 save()

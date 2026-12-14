@@ -23,7 +23,7 @@ def keys(*names):
 
 def test_keys_for_all_emulators_saved(home, monkeypatch):
     scr = controls_ui.Screen((640, 480))
-    answers = iter(["down", "ok", "ok"] + ["down"] * 7 + ["ok", "back", "back"])  # menu, player 1, B4
+    answers = iter(["down", "ok", "ok", "down", "ok", "back", "back"])  # menu, player 1, B1 -> B4 below
     monkeypatch.setattr(scr, "nav", lambda: next(answers))
     monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
     monkeypatch.setattr(scr, "capture", lambda **kw: ("key", "j"))
