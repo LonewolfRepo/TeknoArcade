@@ -66,14 +66,6 @@ supermodel:
   args: ["{rom}", "-fullscreen"]
   # Supermodel reads Config/Supermodel.ini from its working directory.
   config: {file: "{emu_dir}/Config/Supermodel.ini", format: ini, section: Global}
-  # Canonical pad buttons -> Supermodel input names. {pad} and button numbers are 1-based.
-  input:
-    InputStart1: "JOY{pad}_BUTTON{start}"
-    InputCoin1: "JOY{pad}_BUTTON{back}"
-    InputPunch: "JOY{pad}_BUTTON{a}"
-    InputKick: "JOY{pad}_BUTTON{b}"
-    InputGuard: "JOY{pad}_BUTTON{x}"
-    InputEscape: "JOY{pad}_BUTTON{y}"
   verified: false
 
 pcsx2:

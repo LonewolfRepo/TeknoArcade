@@ -15,13 +15,6 @@ import yaml
 
 from . import controls, feedback
 
-# SDL GameController button indices (SDL_GAMEPAD_BUTTON_*), the one pad layout every
-# emulator mapping is written against. Emulator templates get them 1-based.
-SDL_BUTTONS = {"a": 0, "b": 1, "x": 2, "y": 3, "back": 4, "guide": 5, "start": 6,
-               "leftstick": 7, "rightstick": 8, "leftshoulder": 9, "rightshoulder": 10,
-               "dpup": 11, "dpdown": 12, "dpleft": 13, "dpright": 14}
-
-
 class LaunchError(Exception):
     pass
 
@@ -174,8 +167,8 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
     panel = controls.resolve(emu_id, profile, user_settings())
     # later wins: emulator defaults, pad mapping, the user's per-emulator settings, the game's own
     settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()},
-                **_input_settings(emu, profile),
                 **(controls.retroarch(panel) if panel and emu_id == "retroarch" else {}),
+                **(controls.supermodel(panel) if panel and emu_id == "supermodel" else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -222,15 +215,6 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         launch.env["WINEPREFIX"] = str(data_home() / "wine" / profile["id"])
     launch.cmd = cmd
     return launch
-
-
-def _input_settings(emu: dict, profile: dict) -> dict:
-    templates = emu.get("input")
-    if not templates:
-        return {}
-    pad = int(profile.get("pad", 0)) + 1
-    buttons = {k: v + 1 for k, v in SDL_BUTTONS.items()}
-    return {key: tpl.format(pad=pad, **buttons) for key, tpl in templates.items()}
 
 
 def write_files(launch: Launch) -> None:

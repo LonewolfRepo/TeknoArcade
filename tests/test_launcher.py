@@ -65,8 +65,7 @@ def test_supermodel_ini_gets_pad_mapping_and_keeps_user_keys(home):
     launch = launcher.prepare(launcher.load_profile(EXAMPLES / "daytona-usa-2.yaml"), "linux")
     out = launch.files[str(ini)]
     assert "XResolution = 1920" in out           # user's own key kept
-    assert "InputStart1 = JOY1_BUTTON7" in out    # SDL start (6) -> 1-based 7
-    assert "InputCoin1 = JOY1_BUTTON5" in out     # ours replaces the old mapping
+    assert 'InputCoin1 = "KEY_5,JOY1_BUTTON7"' in out  # the panel's replaces the old mapping
     launcher.write_files(launch)
     assert Path(str(ini) + ".orig").read_text().startswith("[Global]")  # original backed up once
 
@@ -273,3 +272,12 @@ def test_first_installed_core_is_used(home):
         f.unlink()
     with pytest.raises(launcher.LaunchError, match="no mesen or nestopia or fceumm core"):
         launcher.prepare({"id": "m", "name": "Mario", "system": "nes", "rom": "/r/mario.zip"}, "linux")
+
+
+def test_panel_to_supermodel(home):
+    install(home, "supermodel", "supermodel")
+    launch = launcher.prepare({"id": "vf3", "name": "Virtua Fighter 3", "system": "model3", "rom": "/r/vf3.zip"}, "linux")
+    ini = next(v for k, v in launch.files.items() if k.endswith("Supermodel.ini"))
+    assert 'InputPunch = "KEY_LEFTCTRL,JOY1_BUTTON3"' in ini
+    assert 'InputKick2 = "KEY_S,JOY2_BUTTON4"' in ini
+    assert 'InputStart1 = "KEY_1,JOY1_BUTTON8"' in ini and 'InputCoin2 = "KEY_6,JOY2_BUTTON7"' in ini

@@ -146,3 +146,33 @@ def mame_ctrlr(controls: dict) -> str:
     body = "\n".join(ports)
     return ('<?xml version="1.0"?>\n<mameconfig version="10">\n  <system name="default">\n    <input>\n'
             f"{body}\n    </input>\n  </system>\n</mameconfig>\n")
+
+
+# Supermodel (Model 3): its inputs per panel position, for player 1 and (suffix 2) player 2.
+# Fighting (Virtua Fighter 3, Fighting Vipers 2): Punch Kick Guard Escape on B1-B4 top row first;
+# soccer (Virtua Striker 2): short pass, long pass, shoot.
+_SM_INPUTS = {"up": ["InputJoyUp"], "down": ["InputJoyDown"], "left": ["InputJoyLeft"], "right": ["InputJoyRight"],
+              "b1": ["InputPunch", "InputShortPass"], "b2": ["InputKick", "InputLongPass"],
+              "b3": ["InputGuard", "InputShoot"], "b4": ["InputEscape"]}
+_SM_KEYS = {"lctrl": "LEFTCTRL", "rctrl": "RIGHTCTRL", "lalt": "LEFTALT", "ralt": "RIGHTALT",
+            "lshift": "LEFTSHIFT", "rshift": "RIGHTSHIFT", "esc": "ESCAPE", "enter": "RETURN",
+            **{f"kp{d}": f"KEYPAD{d}" for d in range(10)}}
+# A pad's buttons as Supermodel numbers them (XInput order, 1-based): A B X Y LB RB Back Start.
+_SM_PAD = {"b1": "BUTTON3", "b2": "BUTTON4", "b3": "BUTTON6", "b4": "BUTTON1", "b5": "BUTTON2", "b7": "BUTTON5",
+           "start": "BUTTON8", "coin": "BUTTON7", "up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT"}
+
+
+def supermodel(controls: dict) -> dict:
+    """Supermodel.ini [Global] input lines for players 1 and 2: keys, plus pad N by position."""
+    out = {}
+    for p in ("p1", "p2"):
+        n, keys = p[1:], controls["keyboard"].get(p, {})
+        for panel in PANEL:
+            names = {"start": [f"InputStart{n}"], "coin": [f"InputCoin{n}"]}.get(
+                panel, [f"{i}{'2' if n == '2' else ''}" for i in _SM_INPUTS.get(panel, [])])
+            key = keys.get(panel)
+            seq = ([f"KEY_{_SM_KEYS.get(key, key.upper())}"] if key else []) + \
+                  ([f"JOY{n}_{_SM_PAD[panel]}"] if panel in _SM_PAD else [])
+            for name in names:
+                out[name] = f'"{",".join(seq) or "NONE"}"'
+    return out
