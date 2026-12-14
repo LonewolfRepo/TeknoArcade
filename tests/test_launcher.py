@@ -265,6 +265,7 @@ def test_esde_gamelists_get_readable_names_and_keep_scraped_ones(home, tmp_path)
     assert "<name>Teenage Mutant Ninja Turtles</name>" in arcade and "UnityPlayer" not in arcade
     assert "SMB (scraped)" in scraped.read_text() and scraped.read_text().count("<game>") == 1
     assert "<name>Controls</name>" in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
+    assert (appdata / "downloaded_media" / "teknoarcade" / "covers" / "controls.png").stat().st_size > 1000
 
 
 def test_first_installed_core_is_used(home):

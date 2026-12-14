@@ -93,6 +93,10 @@ def write(path: str | Path | None = None, roms: str | Path | None = None, names:
         for screen in ("controls", "outputs"):
             (Path(roms) / "teknoarcade" / f"{screen}.teknoarcade").touch()
         write_gamelists(path.parent.parent, Path(roms), names or {})  # custom_systems' parent: ES-DE's data
+        covers = path.parent.parent / "downloaded_media" / "teknoarcade" / "covers"
+        covers.mkdir(parents=True, exist_ok=True)
+        for screen in ("controls", "outputs"):  # an icon per settings tile, so the name needn't fit in it
+            (covers / f"{screen}.png").write_bytes((Path(__file__).parent / "data" / "brand" / f"{screen}.png").read_bytes())
     return path
 
 
