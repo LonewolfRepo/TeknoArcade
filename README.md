@@ -49,6 +49,32 @@ emulator_settings:
 Data folder: `~/.local/share/teknoarcade` on Linux, `%APPDATA%\TeknoArcade` on Windows,
 or `$TEKNOARCADE_HOME`.
 
+## Controls: one arcade panel for every emulator
+
+Every player (1 to 4) has a stick and 8 buttons, plus Start and Coin. Each button sits on a fixed
+gamepad position, so a pad, an arcade panel (Arcade1Up with a USB encoder, zero-delay, I-PAC) and
+a keyboard mean the same thing in every emulator:
+
+| Panel | Top row | | | | Bottom row | | | |
+|---|---|---|---|---|---|---|---|---|
+| Button | B1 | B2 | B3 | B4 | B5 | B6 | B7 | B8 |
+| Gamepad | X (west) | Y (north) | R1 | L1 | A (south) | B (east) | R2 | L2 |
+| P1 keys | L Ctrl | L Alt | Space | C | L Shift | Z | X | V |
+
+Six-button games use B1-B3 and B5-B7. Start/Coin: 1/5 for player 1, 2/6, 3/7, 4/8. Keys are
+MAME's, which keyboard encoders send. Exit: Esc, or Coin + Start on a pad.
+
+`teknoarcade controls` (needs `pip install -e .[ui]`) is a full-screen, pad-driven screen: set up a
+controller by pressing each button (pads become standard SDL gamepads for every emulator), or
+change keys for all emulators, one emulator, or one game. Until you change something, each
+emulator keeps its own defaults. Translated today for RetroArch (all players) and
+windowsarcadeloader (`--profile` layer); pads reach every SDL-based emulator.
+
+## Using ES-DE as the menu
+
+`teknoarcade esde` writes ES-DE's `custom_systems/es_systems.xml` so that every system launches
+through `teknoarcade launch <file> --system <id>`. A game that was scanned uses its profile.
+
 ## windowsarcadeloader on Windows (tested on TMNT)
 
 - Keep the release's `payloads` folder where `arcade-launcher.exe` expects it (`dist\payloads`).

@@ -13,6 +13,8 @@ from pathlib import Path
 
 import yaml
 
+from . import controls
+
 # SDL GameController button indices (SDL_GAMEPAD_BUTTON_*), the one pad layout every
 # emulator mapping is written against. Emulator templates get them 1-based.
 SDL_BUTTONS = {"a": 0, "b": 1, "x": 2, "y": 3, "back": 4, "guide": 5, "start": 6,
@@ -162,9 +164,11 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         launch.warnings.append(f"{emu_id}: launch arguments are not verified yet; check them if the game fails to start")
 
     conf = emu.get("config")
+    panel = controls.resolve(emu_id, profile, user_settings())
     # later wins: emulator defaults, pad mapping, the user's per-emulator settings, the game's own
     settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()},
                 **_input_settings(emu, profile),
+                **(controls.retroarch(panel) if panel and emu_id == "retroarch" else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -183,6 +187,13 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
 
     args = profile.get("args", emu.get("args", []))
     cmd = [str(exe)] + [_render(a, ctx) for a in args] + [_render(a, ctx) for a in profile.get("extra_args", [])]
+    if panel and panel["pads"]:
+        launch.env["SDL_GAMECONTROLLERCONFIG"] = controls.sdl_mappings(panel["pads"])
+    wal_layer = controls.wal(panel) if panel and emu_id == "windowsarcadeloader" else {}
+    if wal_layer:
+        layer = work_dir / "teknoarcade-controls.yaml"
+        launch.files[str(layer)] = yaml.safe_dump(wal_layer, sort_keys=False)
+        cmd += ["--profile", str(layer)]
     if emu.get("cwd"):
         launch.cwd = _render(emu["cwd"], ctx)
 

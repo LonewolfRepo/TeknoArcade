@@ -144,3 +144,59 @@ def test_user_emulator_settings_apply_to_every_game_and_games_override_them(tmp_
     cfg = next(iter(launcher.prepare(prof, "linux").files.values()))
     assert 'video_fullscreen = "false"' in cfg      # user's setting beats our default
     assert 'input_player1_a = "z"' in cfg           # the game's beats the user's
+
+
+def test_esde_systems_launch_through_teknoarcade(home, tmp_path, capsys):
+    out = tmp_path / "es_systems.xml"
+    assert main(["esde", "--out", str(out)]) == 0
+    xml = out.read_text()
+    assert "<name>nes</name>" in xml and ".NES" in xml and ".nes" in xml
+    assert "-m teknoarcade launch %ROM% --system windows-arcade" in xml
+    assert "<name>lindbergh</name>" not in xml  # folder-based, no files to list
+
+
+def test_launch_game_file_uses_folder_as_system(home, tmp_path, capsys):
+    install(home, "retroarch", "retroarch")
+    rom = tmp_path / "roms" / "nes" / "Super Mario Bros.nes"
+    rom.parent.mkdir(parents=True)
+    rom.write_text("")
+    assert main(["launch", str(rom), "--dry-run"]) == 0
+    assert "mesen_libretro" in capsys.readouterr().out
+    assert main(["launch", str(rom), "--system", "nope", "--dry-run"]) == 2
+
+
+def settings(home, body):
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "settings.yaml").write_text(yaml.safe_dump(body))
+
+
+def test_no_controls_set_writes_nothing(home):
+    install(home, "retroarch", "retroarch")
+    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux")
+    assert "input_player1_b" not in next(iter(launch.files.values()))
+    assert "SDL_GAMECONTROLLERCONFIG" not in launch.env
+
+
+def test_panel_to_retroarch_keys_and_pads(home):
+    install(home, "retroarch", "retroarch")
+    settings(home, {"controls": {"keyboard": {"p1": {"b5": "j"}},
+                                 "pads": {"03000000aaaa": {"name": "Arcade1Up P1", "map": {"b5": "b0", "up": "h0.1"}}}}})
+    cfg = next(iter(launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux").files.values()))
+    assert 'input_player1_b = "j"' in cfg            # bottom-left button = RetroPad B (south)
+    assert 'input_player1_y = "ctrl"' in cfg         # top-left default: left Ctrl
+    assert 'input_player2_start = "num2"' in cfg
+    assert 'input_joypad_driver = "sdl2"' in cfg
+    env = launcher.prepare(launcher.load_profile(EXAMPLES / "street-fighter-ii.yaml"), "linux").env
+    assert env["SDL_GAMECONTROLLERCONFIG"] == "03000000aaaa,Arcade1Up P1,a:b0,dpup:h0.1,"
+
+
+def test_panel_to_windowsarcadeloader_layer(home):
+    install(home, "windowsarcadeloader", "arcade-launcher")
+    settings(home, {"emulator_controls": {"windowsarcadeloader": {"keyboard": {"p2": {"b6": "e"}}}}})
+    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "tmnt.yaml"), "linux")
+    assert launch.cmd[-2] == "--profile"
+    layer = yaml.safe_load(launch.files[launch.cmd[-1]])
+    assert layer == {"input": {"keyboard": {"p2": {"KEY_E": "panel:b6"}}}}
+    settings(home, {"controls": {"keyboard": {"p1": {"b5": "j"}}}})
+    layer = yaml.safe_load(launcher.prepare(launcher.load_profile(EXAMPLES / "tmnt.yaml"), "linux").files.popitem()[1])
+    assert layer["input"]["keyboard"]["p1"] == {"KEY_LEFTSHIFT": "none", "KEY_J": "panel:b5"}
