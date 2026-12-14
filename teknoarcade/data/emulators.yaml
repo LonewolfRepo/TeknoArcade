@@ -59,7 +59,7 @@ flycast:
   args: ["-config", "window:fullscreen=yes", "{rom}"]
   download:
     linux: {github: flyinghead/flycast, asset: 'x86_64.*\.AppImage$', appimage: true}
-    windows: {github: flyinghead/flycast, asset: 'win64.*\.zip$'}
+    windows: {github: flyinghead/flycast, asset: 'win64.*\.zip$', portable: [emu.cfg]}
   verified: true
 
 supermodel:

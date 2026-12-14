@@ -225,6 +225,8 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
             path = cfg / f"{ctx['rom_name']}.cfg"
             launch.files[str(path)] = mame_cfg(path, ctx["rom_name"], dips)
     if panel and emu_id == "flycast" and profile["system"] in ("naomi", "naomi2", "atomiswave"):
+        if not (exe.parent / "emu.cfg").exists():  # empty emu.cfg beside it: Flycast reads mappings/ there
+            launch.files[str(exe.parent / "emu.cfg")] = ""
         for name, text in controls.flycast(panel).items():
             launch.files[str(exe.parent / "mappings" / name)] = text  # Flycast's own folder (portable)
     if panel and emu_id == "mame":
