@@ -92,3 +92,12 @@ def test_troubleshooting_shows_the_last_launch(home, monkeypatch):
     monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
     controls_ui.main()
     assert shown[0] == ["cmd: retroarch", "exit code: 1"]
+
+
+def test_first_run_can_be_skipped_and_runs_once(home, monkeypatch):
+    scr = controls_ui.Screen((640, 480))
+    answers = iter(["down", "down", "down", "ok"])  # straight to "Done"
+    monkeypatch.setattr(scr, "nav", lambda: next(answers))
+    monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
+    controls_ui.first_run()
+    assert yaml.safe_load((home / "settings.yaml").read_text())["setup_done"] is True

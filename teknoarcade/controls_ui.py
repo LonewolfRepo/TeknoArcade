@@ -554,6 +554,37 @@ def library_menu(scr):
             scr.nav()
 
 
+def first_run(size=None) -> None:
+    """The first start: controller, game folder, emulators, then the menu. Each step can be skipped."""
+    scr = Screen(size)
+    settings = launcher.user_settings()
+    steps = ["Set up your controller", "Add your games", "Download emulators", "Done: open the menu"]
+    step = 0
+    while step < len(steps) - 1:
+        i = scr.menu("Welcome to TeknoArcade", [(f"{n + 1}. {s}", "Next step" if n == step else "")
+                                                 for n, s in enumerate(steps)], "First start", start=step)
+        if i is None or i == len(steps) - 1:
+            break
+        if i == 0:
+            wizard(scr, settings, "p1")
+        elif i == 1:
+            folder = pick_folder(scr, "First start")
+            if folder:
+                from . import library
+                library.add_folder(folder)
+        elif i == 2:
+            from . import installer
+            scr.message("Downloading emulators", ["From each project's official site.", "This can take a few minutes."],
+                        "First start")
+            problems = installer.setup()
+            scr.message("Emulators", problems or ["All installed."], "First start")
+            scr.nav()
+        step = max(step, i + 1)
+    settings = launcher.user_settings()  # what the steps saved
+    settings["setup_done"] = True
+    save_yaml(settings_path(), settings)
+
+
 def main(size=None) -> int:
     scr = Screen(size)
     settings = launcher.user_settings()

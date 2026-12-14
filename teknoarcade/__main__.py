@@ -111,6 +111,12 @@ def main(argv: list[str] | None = None) -> int:
             sink = outputs.serial_sink(args.serial) if args.serial else None
             return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
         elif args.cmd == "menu":
+            if not launcher.user_settings().get("setup_done"):
+                try:
+                    from . import controls_ui
+                    controls_ui.first_run()
+                except ImportError:
+                    pass  # no pygame: straight to the menu
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
