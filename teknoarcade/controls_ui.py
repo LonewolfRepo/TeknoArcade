@@ -355,8 +355,9 @@ def main(size=None) -> int:
     scr = Screen(size)
     settings = launcher.user_settings()
     save = lambda: save_yaml(settings_path(), settings)
+    choice = 0
     while True:
-        choice = scr.menu("Controls", [
+        choice = scr.menu("Controls", start=choice or 0, items=[
             ("Set up a controller", "Arcade panel, Arcade1Up encoder or gamepad: press each button once"),
             ("Keys for all emulators", "One layout for every game"),
             ("Keys for one emulator", "Only that emulator's games"),
