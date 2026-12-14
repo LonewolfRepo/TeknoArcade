@@ -57,3 +57,15 @@ def test_install_flattens_the_top_folder_and_cores(home, monkeypatch):
     (ra / "cores" / "nestopia_libretro.so").touch()
     assert installer.install_cores(ra, log=lambda m: None) == ["snes9x"]
     assert (ra / "cores" / "snes9x_libretro.so").read_text() == "core"
+
+
+def test_download_sources_are_well_formed():
+    import re
+    emus = installer.load_data("emulators.yaml")
+    for emu_id, emu in emus.items():
+        for os_name, spec in (emu.get("download") or {}).items():
+            assert os_name in ("windows", "linux"), emu_id
+            assert ("github" in spec and re.compile(spec["asset"])) or "url" in spec, emu_id
+            assert not spec.get("appimage") or os_name == "linux", emu_id  # AppImages are Linux builds
+    for emu_id in ("supermodel", "pcsx2x6", "windowsarcadeloader", "xbased", "spice2x"):
+        assert emus[emu_id]["download"]["windows"], emu_id

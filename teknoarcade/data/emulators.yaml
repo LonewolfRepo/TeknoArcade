@@ -58,6 +58,7 @@ flycast:
   exe: {linux: flycast, windows: flycast.exe}
   args: ["-config", "window:fullscreen=yes", "{rom}"]
   download:
+    linux: {github: flyinghead/flycast, asset: 'x86_64.*\.AppImage$', appimage: true}
     windows: {github: flyinghead/flycast, asset: 'win64.*\.zip$'}
   verified: true
 
@@ -69,6 +70,8 @@ supermodel:
   args: ["{rom}", "-fullscreen"]
   # Supermodel reads Config/Supermodel.ini from its working directory.
   config: {file: "{emu_dir}/Config/Supermodel.ini", format: ini, section: Global}
+  download:
+    windows: {github: trzy/Supermodel, asset: 'windows\.zip$'}
   verified: false
 
 pcsx2:
@@ -78,6 +81,7 @@ pcsx2:
   exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
   args: ["-fullscreen", "-nogui", "--", "{rom}"]
   download:
+    linux: {github: PCSX2/pcsx2, asset: 'linux-appimage-x64-Qt\.AppImage$', appimage: true}
     windows: {github: PCSX2/pcsx2, asset: 'windows-x64-Qt\.7z$', portable: [portable.ini]}
   verified: true
 
@@ -87,6 +91,9 @@ pcsx2x6:
   homepage: https://github.com/PS2Homebrew-arcade/pcsx2x6
   exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
   args: ["-fullscreen", "-nogui", "--", "{rom}"]
+  download:
+    windows: {github: PS2Homebrew-arcade/pcsx2x6, asset: 'windows-x64-Qt\.7z$', portable: [portable.ini]}
+    linux: {github: PS2Homebrew-arcade/pcsx2x6, asset: 'linux-appimage-x64-Qt\.AppImage$', appimage: true}
   verified: false
 
 windowsarcadeloader:
@@ -96,6 +103,8 @@ windowsarcadeloader:
   # Linux build runs Wine/GE-Proton itself, so it is not windows_only. Windows host build is WIP.
   exe: {linux: arcade-launcher, windows: arcade-launcher.exe}
   args: ["run", "{rom}", "--root", "{emu_dir}"]
+  download:
+    windows: {github: aderumier/windowsarcadeloader, asset: 'win64\.zip$'}
   verified: true    # same command as its Batocera generator (docs/IMPLEMENTATION.md 6.4)
 
 xbased:
@@ -104,6 +113,9 @@ xbased:
   homepage: https://github.com/crazyriddler/xbased
   exe: {linux: xbased, windows: xbased.exe}
   args: ["{rom}"]
+  download:
+    windows: {github: crazyriddler/xbased, asset: 'windows-x64\.zip$'}
+    linux: {github: crazyriddler/xbased, asset: 'x86_64\.AppImage$', appimage: true}
   verified: false
 
 wangan-arcade-loader:
@@ -196,6 +208,8 @@ spice2x:
   exe: {windows: spice64.exe}
   args: []          # spice2x detects the game from its working directory
   cwd: "{game_dir}"
+  download:
+    windows: {github: spice2x/spice2x.github.io, asset: '^spice2x-[0-9-]+\.zip$'}
   verified: false
 
 openparrot:
@@ -224,6 +238,7 @@ cemu:
   exe: {linux: cemu, windows: Cemu.exe}
   args: ["-f", "-g", "{rom}"]
   download:
+    linux: {github: cemu-project/Cemu, asset: 'x86_64\.AppImage$', appimage: true}
     windows: {github: cemu-project/Cemu, asset: 'windows-x64\.zip$', portable: [portable]}
   verified: true
 
@@ -234,6 +249,7 @@ azahar:
   exe: {linux: azahar, windows: azahar.exe}
   args: ["-f", "{rom}"]
   download:
+    linux: {github: azahar-emu/azahar, asset: '^azahar\.AppImage$', appimage: true}
     windows: {github: azahar-emu/azahar, asset: 'windows-msvc.*\.zip$'}
   verified: false
 
@@ -244,6 +260,7 @@ rpcs3:
   exe: {linux: rpcs3, windows: rpcs3.exe}
   args: ["--no-gui", "--fullscreen", "{rom}"]
   download:
+    linux: {github: RPCS3/rpcs3-binaries-linux, asset: '\.AppImage$', appimage: true}
     windows: {github: RPCS3/rpcs3-binaries-win, asset: '\.7z$'}
   verified: false
 
@@ -254,6 +271,7 @@ vita3k:
   exe: {linux: Vita3K, windows: Vita3K.exe}
   args: ["-F", "-r", "{rom}"]
   download:
+    linux: {github: Vita3K/Vita3K, asset: '^Vita3K-x86_64\.AppImage$', appimage: true}
     windows: {github: Vita3K/Vita3K, asset: '^windows-latest\.zip$'}
   verified: false
 
@@ -264,5 +282,6 @@ xemu:
   exe: {linux: xemu, windows: xemu.exe}
   args: ["-full-screen", "-dvd_path", "{rom}"]
   download:
+    linux: {github: xemu-project/xemu, asset: '^xemu-[0-9.]+-x86_64\.AppImage$', appimage: true}
     windows: {github: xemu-project/xemu, asset: 'win-x86_64-release\.zip$'}
   verified: false
