@@ -443,3 +443,12 @@ def test_all_games_and_favorites_collections(tmp_path):
     assert esde.collections(f)
     assert '<string name="CollectionSystemsAuto" value="recent,all,favorites" />' in f.read_text()
     assert 'name="Theme"' in f.read_text() and not esde.collections(f)
+
+
+def test_theme_touches_stay_in_its_custom_folders(tmp_path):
+    from teknoarcade import esde
+    (tmp_path / "theme.xml").write_text("<theme/>")
+    assert len(esde.customize(tmp_path)) == 6 and esde.customize(tmp_path) == []
+    assert "imageFit" in (tmp_path / "theme-customizations/metadata-custom/auto-allgames.xml").read_text()
+    assert (tmp_path / "theme.xml").read_text() == "<theme/>"
+    assert "<theme>teknoarcade</theme>" in esde.systems_xml()

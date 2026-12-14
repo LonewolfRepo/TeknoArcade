@@ -37,7 +37,7 @@ def systems_xml(python: str = sys.executable) -> str:
         ET.SubElement(s, tag).text = text
     ET.SubElement(s, "command", label="TeknoArcade").text = f'"{python}" -m teknoarcade %BASENAME%'
     ET.SubElement(s, "platform").text = "ignore"  # nothing to scrape
-    ET.SubElement(s, "theme").text = "desktop"  # ES-DE themes' "Desktop applications" art
+    ET.SubElement(s, "theme").text = "teknoarcade"  # our gear art, see customize()
     ET.indent(root)
     return '<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
@@ -148,3 +148,38 @@ def collections(settings_file: Path, wanted=("all", "favorites")) -> bool:
     settings_file.parent.mkdir(parents=True, exist_ok=True)
     settings_file.write_text(text, encoding="utf-8")
     return True
+
+
+# Elementerial's own hook: it includes theme-customizations/metadata-custom/<system>.xml per system
+_SAME_TILES = """<theme>
+  <variables><systemCoverSize>3-4</systemCoverSize></variables>
+  <view name="gamelist"><grid name="game-grid"><imageFit>cover</imageFit></grid></view>
+</theme>
+"""
+_SETTINGS_SYSTEM = """<theme>
+  <view name="system"><text name="systemInfo"><visible>false</visible></text></view>
+</theme>
+"""
+
+
+def customize(theme: Path) -> list[str]:
+    """Our touches to the Elementerial theme, in the folders it reads for a user's own changes (and
+    one new logo file; none of its own files change): one tile shape in All games and Favorites,
+    the settings tile's gear art, no game count on it."""
+    if not (theme / "theme.xml").exists():
+        return []
+    brand = Path(__file__).parent / "data" / "brand"
+    custom = theme / "theme-customizations"
+    files = {custom / "metadata-custom" / "auto-allgames.xml": _SAME_TILES.encode(),
+             custom / "metadata-custom" / "auto-favorites.xml": _SAME_TILES.encode(),
+             custom / "metadata-custom" / "teknoarcade.xml": _SETTINGS_SYSTEM.encode(),
+             theme / "_inc" / "systems" / "logos" / "teknoarcade.webp": (brand / "settings-logo.webp").read_bytes()}
+    for folder in ("artwork (modern)", "artwork (classic)"):
+        files[custom / folder / "teknoarcade.webp"] = (brand / "settings-art.webp").read_bytes()
+    done = []
+    for path, data in files.items():
+        if not path.exists() or path.read_bytes() != data:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            done.append(path.name)
+    return done

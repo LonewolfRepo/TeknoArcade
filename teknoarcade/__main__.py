@@ -125,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             esde.retitle()
             from .installer import esde_settings_file
             esde.collections(esde_settings_file(exe))
+            esde.customize(esde.default_path(exe).parent.parent / "themes" / "elementerial-es-de")
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
         elif args.cmd == "update":
             import subprocess
