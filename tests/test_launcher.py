@@ -281,3 +281,17 @@ def test_panel_to_supermodel(home):
     assert 'InputPunch = "KEY_LEFTCTRL,JOY1_BUTTON3"' in ini
     assert 'InputKick2 = "KEY_S,JOY2_BUTTON4"' in ini
     assert 'InputStart1 = "KEY_1,JOY1_BUTTON8"' in ini and 'InputCoin2 = "KEY_6,JOY2_BUTTON7"' in ini
+
+
+def test_classic_arcade_boards_run_on_mame(home):
+    from teknoarcade import library
+    exe = install(home, "mame", "mame")
+    boards = ["stv", "model1", "segas32", "hikaru", "namcos11", "namcos12", "namcos21", "namcos22", "namcos23",
+              "hornet", "viper", "konamim2", "cojag", "harddriv", "hng64", "psikyo", "taitotz", "taitojc", "taitopjc",
+              "taitofx1", "taitogn", "midzeus", "vegas", "midvunit", "seibuspi", "gaelco3d", "cobra"]
+    systems = launcher.load_data("systems.yaml")
+    for board in boards:
+        assert systems[board]["emulator"] == "mame" and ".zip" in systems[board]["extensions"]
+        assert library.LIBRETRO[board] == "MAME"
+        launch = launcher.prepare({"id": board, "name": board, "system": board, "rom": f"/roms/{board}/game.zip"}, "linux")
+        assert launch.cmd[:4] == [str(exe), "game", "-rompath", str(Path(f"/roms/{board}"))]
