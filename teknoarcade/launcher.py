@@ -153,11 +153,18 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         **{k: str(v) for k, v in profile.get("vars", {}).items()},
     }
     if emu_id == "retroarch":
-        core = profile.get("core", system.get("core"))
-        if not core:
+        cores = profile.get("core", system.get("core"))
+        if not cores:
             raise LaunchError(f"system '{profile['system']}' has no libretro core set")
+        cores = [cores] if isinstance(cores, str) else cores
         ext = "dll" if os_name == "windows" else "so"
-        ctx["core_path"] = str(exe.parent / "cores" / f"{core}_libretro.{ext}")
+        paths = [exe.parent / "cores" / f"{c}_libretro.{ext}" for c in cores]
+        # the first core that is installed: RetroArch exits silently when -L names a missing one
+        found = next((p for p in paths if p.exists()), None)
+        if found is None:
+            raise LaunchError(f"no {' or '.join(cores)} core in {exe.parent / 'cores'}: "
+                              "add one in RetroArch's Online Updater > Core Downloader")
+        ctx["core_path"] = str(found)
 
     launch = Launch(cmd=[], cwd=None, env={})
     if not emu.get("verified", False):

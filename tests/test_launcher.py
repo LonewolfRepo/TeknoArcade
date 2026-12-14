@@ -24,7 +24,18 @@ def install(home, emu_id, exe):
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text("")
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
+    if emu_id == "retroarch":
+        add_cores(p.parent)
     return p
+
+
+def add_cores(folder):
+    (folder / "cores").mkdir(exist_ok=True)
+    for system in launcher.load_data("systems.yaml").values():
+        core = system.get("core")
+        for c in [core] if isinstance(core, str) else core or []:
+            for ext in ("so", "dll"):
+                (folder / "cores" / f"{c}_libretro.{ext}").touch()
 
 
 def test_retroarch_command_and_append_config(home):
@@ -127,6 +138,7 @@ def test_emulator_already_installed_elsewhere_is_used(tmp_path, home):
     elsewhere = tmp_path / "polycade" / "retroarch"
     exe = elsewhere / "retroarch"
     exe.parent.mkdir(parents=True, exist_ok=True)
+    add_cores(elsewhere)
     exe.write_text("")
     home.mkdir(parents=True, exist_ok=True)
     (home / "settings.yaml").write_text(yaml.safe_dump({"emulator_dirs": {"retroarch": str(elsewhere)}}))
@@ -249,3 +261,15 @@ def test_esde_gamelists_get_readable_names_and_keep_scraped_ones(home, tmp_path)
     assert "<name>Teenage Mutant Ninja Turtles</name>" in arcade and "UnityPlayer" not in arcade
     assert "SMB (scraped)" in scraped.read_text() and scraped.read_text().count("<game>") == 1
     assert "<name>Controls</name>" in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
+
+
+def test_first_installed_core_is_used(home):
+    exe = install(home, "retroarch", "retroarch")
+    for f in (exe.parent / "cores").glob("mesen_*"):
+        f.unlink()  # like Polycade's RetroArch: Nestopia only
+    launch = launcher.prepare({"id": "m", "name": "Mario", "system": "nes", "rom": "/r/mario.zip"}, "linux")
+    assert launch.cmd[launch.cmd.index("-L") + 1].endswith("nestopia_libretro.so")
+    for f in (exe.parent / "cores").glob("*"):
+        f.unlink()
+    with pytest.raises(launcher.LaunchError, match="no mesen or nestopia or fceumm core"):
+        launcher.prepare({"id": "m", "name": "Mario", "system": "nes", "rom": "/r/mario.zip"}, "linux")

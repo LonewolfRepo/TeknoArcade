@@ -1,11 +1,11 @@
 # System -> where its games live (Batocera-style roms/<folder>), file types, default emulator.
-# `core` is the libretro core name, used only when the emulator is retroarch.
-nes:        {name: Nintendo Entertainment System, extensions: [.nes, .zip, .7z], emulator: retroarch, core: mesen}
-snes:       {name: Super Nintendo, extensions: [.sfc, .smc, .zip, .7z], emulator: retroarch, core: snes9x}
+# `core` is the libretro core name, or a list tried in order (first installed wins); retroarch only.
+nes:        {name: Nintendo Entertainment System, extensions: [.nes, .zip, .7z], emulator: retroarch, core: [mesen, nestopia, fceumm]}
+snes:       {name: Super Nintendo, extensions: [.sfc, .smc, .zip, .7z], emulator: retroarch, core: [snes9x, bsnes]}
 n64:        {name: Nintendo 64, extensions: [.z64, .n64, .v64, .zip], emulator: retroarch, core: mupen64plus_next}
-gba:        {name: Game Boy Advance, extensions: [.gba, .zip], emulator: retroarch, core: mgba}
-megadrive:  {name: Sega Mega Drive / Genesis, extensions: [.md, .bin, .gen, .zip], emulator: retroarch, core: genesis_plus_gx}
-psx:        {name: PlayStation, extensions: [.cue, .chd, .pbp, .m3u], emulator: retroarch, core: swanstation}
+gba:        {name: Game Boy Advance, extensions: [.gba, .zip], emulator: retroarch, core: [mgba, vba_next]}
+megadrive:  {name: Sega Mega Drive / Genesis, extensions: [.md, .bin, .gen, .zip], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
+psx:        {name: PlayStation, extensions: [.cue, .chd, .pbp, .m3u], emulator: retroarch, core: [swanstation, pcsx_rearmed, mednafen_psx]}
 ps2:        {name: PlayStation 2, extensions: [.iso, .chd, .cso], emulator: pcsx2}
 gamecube:   {name: GameCube, extensions: [.iso, .rvz, .gcz], emulator: dolphin}
 dreamcast:  {name: Dreamcast, extensions: [.chd, .cdi, .gdi], emulator: flycast}
