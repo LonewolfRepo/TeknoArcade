@@ -316,6 +316,36 @@ def edit_keys(scr: Screen, layer: dict, title: str, save) -> None:
             current = move(scr.layout(), current, k)
 
 
+FEEDBACK_DEFAULTS = {"ffb": {"enabled": True, "gain": 100}, "outputs": {"enabled": False, "port": 8000},
+                     "guns": {"enabled": False, "recoil": True}}
+GAINS = [25, 50, 75, 100]
+
+
+def feedback_menu(scr: Screen, settings: dict, save) -> None:
+    """Force feedback, cabinet outputs and light guns: settings.yaml `feedback`, read by the launcher."""
+    fb = settings.setdefault("feedback", {})
+    for group, values in FEEDBACK_DEFAULTS.items():
+        fb[group] = {**values, **(fb.get(group) or {})}
+    onoff = lambda v: "On" if v else "Off"
+    rows = [("ffb", "enabled", "Force feedback", "Wheels and guns that push back"),
+            ("ffb", "gain", "Force feedback strength", "Enter: 25, 50, 75 or 100%"),
+            ("outputs", "enabled", "Cabinet outputs", "Lamps, recoil and drive board on TCP {port}, for MAMEHooker"),
+            ("guns", "enabled", "Light guns", "Use a light gun or the mouse as a gun"),
+            ("guns", "recoil", "Gun recoil", "Recoil on guns that have it")]
+    while True:
+        items = [(f"{name}: {fb[g][k]}%" if k == "gain" else f"{name}: {onoff(fb[g][k])}", desc.format(**fb[g]))
+                 for g, k, name, desc in rows]
+        i = scr.menu("Force feedback & outputs", items, "Controls")
+        if i is None:
+            return
+        g, k = rows[i][:2]
+        if k == "gain":  # a hand-set value outside the steps goes to 100%
+            fb[g][k] = GAINS[(GAINS.index(fb[g][k]) + 1) % len(GAINS)] if fb[g][k] in GAINS else GAINS[-1]
+        else:
+            fb[g][k] = not fb[g][k]
+        save()
+
+
 def main(size=None) -> int:
     scr = Screen(size)
     settings = launcher.user_settings()
@@ -326,6 +356,7 @@ def main(size=None) -> int:
             ("Keys for all emulators", "One layout for every game"),
             ("Keys for one emulator", "Only that emulator's games"),
             ("Keys for one game", "Just this game"),
+            ("Force feedback & outputs", "Wheel force feedback, cabinet lamps and recoil, light guns"),
             ("Reset to defaults", "Back to the standard arcade keys")])  # Esc / B leaves
         if choice is None:
             return 0
@@ -354,6 +385,8 @@ def main(size=None) -> int:
                     profile["controls"] = {}  # was "native": editing keys turns the layout on for it
                 edit_keys(scr, profile["controls"], paths[gi].stem, lambda: save_yaml(paths[gi], profile))
         elif choice == 4:
+            feedback_menu(scr, settings, save)
+        elif choice == 5:
             if scr.menu("Reset every control setting?", ["No", "Yes, reset"], "Reset") == 1:
                 settings.pop("controls", None)
                 settings.pop("emulator_controls", None)

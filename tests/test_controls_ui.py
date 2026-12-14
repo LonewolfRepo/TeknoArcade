@@ -54,3 +54,15 @@ def test_esc_stops_the_setup_and_keeps_what_was_pressed(home, monkeypatch):
     controls_ui.wizard(scr, settings, "p1")
     assert settings["controls"]["keyboard"]["p1"] == {"up": "w"}
     assert yaml.safe_load((home / "settings.yaml").read_text())["controls"]["keyboard"]["p1"]["up"] == "w"
+
+
+def test_feedback_card_toggles_and_saves(home, monkeypatch):
+    scr = controls_ui.Screen((640, 480))
+    # main menu: card 5 (Force feedback & outputs); there: FFB off, strength 100 -> 25, outputs on, back, back
+    picks = iter([4, 0, 1, 2, None, None])
+    monkeypatch.setattr(scr, "menu", lambda *a, **k: next(picks))
+    monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
+    controls_ui.main()
+    fb = yaml.safe_load((home / "settings.yaml").read_text())["feedback"]
+    assert fb == {"ffb": {"enabled": False, "gain": 25}, "outputs": {"enabled": True, "port": 8000},
+                  "guns": {"enabled": False, "recoil": True}}
