@@ -65,7 +65,9 @@ def main(argv: list[str] | None = None) -> int:
     lp.add_argument("--test-menu", action="store_true", help="start in the cabinet's test (operator) menu")
     lp.add_argument("--show-errors", action="store_true", help="a full-screen message when the game fails (the menu's)")
     sub.add_parser("controls", help="full-screen Settings screen (needs: pip install teknoarcade[ui])")
-    sub.add_parser("settings", help="the same Settings screen (the menu's Settings entry)")
+    sp = sub.add_parser("settings", help="the same Settings screen; --page opens one page of it (the menu's rows)")
+    sp.add_argument("--page", choices=["controls", "feedback", "library", "games", "emulators", "lan",
+                                       "troubleshooting", "update"])
     op = sub.add_parser("outputs", help="show a game's lamps, recoil and force feedback live (MAME network outputs)")
     op.add_argument("--port", type=int, help="default: settings feedback.outputs.port, else 8000")
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
@@ -107,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{emu_id:22} {emu['ship']:14} {emu['license'][:28]:30} {status}")
         elif args.cmd in ("controls", "settings"):
             from . import controls_ui
-            return controls_ui.main()
+            return controls_ui.main(page=getattr(args, "page", None))
         elif args.cmd == "outputs":
             from . import feedback, outputs
             port = args.port or feedback.resolve({}, launcher.user_settings())["outputs"]["port"]
@@ -126,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
             esde.retitle()
             from .installer import esde_settings_file
             esde.collections(esde_settings_file(exe))
+            esde.set_command(esde_settings_file(exe))
             esde.customize(esde.default_path(exe).parent.parent / "themes" / "elementerial-es-de")
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
         elif args.cmd == "update":

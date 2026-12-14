@@ -703,15 +703,19 @@ def controls_menu(scr, settings, save) -> None:
                 save()
 
 
-def main(size=None) -> int:
-    """TeknoArcade's Settings: the one place for all of its settings, one row each."""
+PAGES = ["controls", "feedback", "library", "games", "emulators", "lan", "troubleshooting", "update"]
+
+
+def main(size=None, page: str | None = None) -> int:
+    """TeknoArcade's Settings: the one place for all of its settings, one row each. With page (the
+    menu's own Settings rows open one), just that page, then back to the menu."""
     scr = Screen(size)
     settings = launcher.user_settings()
     save = lambda: save_yaml(settings_path(), settings)
-    update = update_label()  # once: it asks GitHub
+    update = update_label() if page in (None, "update") else ""  # it asks GitHub: only when shown
     choice = 0
     while True:
-        choice = scr.menu("Settings", start=choice or 0, items=[
+        choice = PAGES.index(page) if page else scr.menu("Settings", start=choice or 0, items=[
             ("Controls", "Controllers, keys, wheels and guns, players", "controls"),
             ("Force feedback & outputs", "Wheel force feedback, cabinet lamps and recoil, light guns", "bolt"),
             ("Game library", "Your game folders, with box art, screenshots and title screens", "library"),
@@ -721,6 +725,10 @@ def main(size=None) -> int:
             ("Troubleshooting", "What happened the last time a game started", "help"),
             (update, "Get the newest TeknoArcade", "update")])  # Esc / B leaves
         if choice is None:
+            return 0
+        if page and choice == 7 and update != "Update available!":
+            scr.message("Update", ["TeknoArcade is up to date."], "Update")
+            scr.nav()
             return 0
         if choice == 0:
             controls_menu(scr, settings, save)
@@ -760,3 +768,5 @@ def main(size=None) -> int:
             scr.message("Update", ["Updated. Restart TeknoArcade to use it." if ok else
                                    "Couldn't update. Run: python -m teknoarcade update"], "Update")
             scr.nav()
+        if page:
+            return 0

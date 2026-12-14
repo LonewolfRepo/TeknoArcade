@@ -101,3 +101,14 @@ def test_first_run_can_be_skipped_and_runs_once(home, monkeypatch):
     monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
     controls_ui.first_run()
     assert yaml.safe_load((home / "settings.yaml").read_text())["setup_done"] is True
+
+
+def test_one_page_then_back_to_the_menu(home, monkeypatch):
+    (home / "logs").mkdir()
+    (home / "logs" / "last-launch.log").write_text("exit code: 0\n")
+    scr = controls_ui.Screen((640, 480))
+    shown = []
+    monkeypatch.setattr(scr, "message", lambda title, lines, crumb="": shown.append(title))
+    monkeypatch.setattr(scr, "nav", lambda: "ok")
+    monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
+    assert controls_ui.main(page="troubleshooting") == 0 and shown == ["Last game start"]

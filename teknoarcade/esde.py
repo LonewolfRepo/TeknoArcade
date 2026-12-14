@@ -200,3 +200,13 @@ def customize(theme: Path) -> list[str]:
             path.write_bytes(data)
             done.append(path.name)
     return done
+
+
+def set_command(settings_file: Path, python: str = sys.executable) -> None:
+    """Tell TeknoArcade's own menu build how to open a Settings page (its Start menu rows)."""
+    import re
+    text = settings_file.read_text(encoding="utf-8") if settings_file.exists() else ""
+    line = f'<string name="TeknoArcadeCommand" value="&quot;{python}&quot; -m teknoarcade" />'
+    text, n = re.subn(r'<string name="TeknoArcadeCommand" value="[^"]*"\s*/>', lambda m: line, text)
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text(text if n else text + line + "\n", encoding="utf-8")

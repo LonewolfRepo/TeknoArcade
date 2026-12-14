@@ -462,3 +462,11 @@ def test_theme_touches_stay_in_its_custom_folders(tmp_path):
     assert "imageFit" in (tmp_path / "theme-customizations/metadata-custom/auto-allgames.xml").read_text()
     assert (tmp_path / "theme.xml").read_text() == "<theme/>"
     assert "<theme>teknoarcade</theme>" in esde.systems_xml()
+
+
+def test_menu_build_knows_the_settings_command(tmp_path):
+    from teknoarcade import esde
+    f = tmp_path / "es_settings.xml"
+    esde.set_command(f, "C:/Py/python.exe")
+    esde.set_command(f, "C:/Py/python.exe")
+    assert f.read_text().count("TeknoArcadeCommand") == 1 and "&quot;C:/Py/python.exe&quot; -m teknoarcade" in f.read_text()
