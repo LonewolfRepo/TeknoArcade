@@ -123,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             esde.brand(exe)
             esde.retitle()
+            from .installer import esde_settings_file
+            esde.collections(esde_settings_file(exe))
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
         elif args.cmd == "update":
             import subprocess

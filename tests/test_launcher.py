@@ -434,3 +434,12 @@ def test_esde_start_screen_is_teknoarcade(tmp_path):
     assert esde.brand(tmp_path / "ES-DE.exe") == ["splash.svg", "window_icon_256.png"]
     assert "TEKNO" not in (graphics / "splash.svg").read_text() and (graphics / "splash.svg.es-de").read_text() == "es-de"
     assert esde.brand(tmp_path / "ES-DE.exe") == []  # already ours: the backup stays ES-DE's
+
+
+def test_all_games_and_favorites_collections(tmp_path):
+    from teknoarcade import esde
+    f = tmp_path / "es_settings.xml"
+    f.write_text('<string name="CollectionSystemsAuto" value="recent" />\n<string name="Theme" value="x" />\n')
+    assert esde.collections(f)
+    assert '<string name="CollectionSystemsAuto" value="recent,all,favorites" />' in f.read_text()
+    assert 'name="Theme"' in f.read_text() and not esde.collections(f)

@@ -132,3 +132,19 @@ def retitle(title: str = "TeknoArcade", wait: float = 30.0) -> None:
                 return
             time.sleep(0.2)
     threading.Thread(target=watch, daemon=True).start()
+
+
+def collections(settings_file: Path, wanted=("all", "favorites")) -> bool:
+    """Turn on ES-DE's own All games and Favorites collections (every system's games in one list);
+    collections the user switched on stay. True if changed."""
+    import re
+    text = settings_file.read_text(encoding="utf-8") if settings_file.exists() else ""
+    m = re.search(r'<string name="CollectionSystemsAuto" value="([^"]*)"\s*/>', text)
+    have = [c for c in (m.group(1).split(",") if m else []) if c]
+    if all(w in have for w in wanted):
+        return False
+    line = f'<string name="CollectionSystemsAuto" value="{",".join(have + [w for w in wanted if w not in have])}" />'
+    text = text.replace(m.group(0), line) if m else text + line + "\n"
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text(text, encoding="utf-8")
+    return True
