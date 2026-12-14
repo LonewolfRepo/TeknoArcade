@@ -21,6 +21,40 @@ model2:     {name: Sega Model 2, extensions: [.zip], emulator: mame}
 model3:     {name: Sega Model 3, extensions: [.zip], emulator: supermodel}
 namco2x6:   {name: Namco System 246/256, extensions: [.iso, .chd], emulator: pcsx2x6}
 triforce:   {name: Sega Triforce, extensions: [.iso, .gcm], emulator: dolphin}
+# More consoles, handhelds and computers (Batocera folder names; platform: ES-DE's id where it differs).
+mastersystem: {name: Sega Master System, extensions: [.sms, .zip, .7z], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
+gamegear:   {name: Sega Game Gear, extensions: [.gg, .zip, .7z], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
+sega32x:    {name: Sega 32X, extensions: [.32x, .zip, .7z], emulator: retroarch, core: picodrive}
+segacd:     {name: Sega CD / Mega-CD, extensions: [.cue, .chd, .iso, .m3u], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
+saturn:     {name: Sega Saturn, extensions: [.cue, .chd, .ccd, .m3u], emulator: retroarch, core: [mednafen_saturn, kronos, yabause]}
+pcengine:   {name: PC Engine / TurboGrafx-16, extensions: [.pce, .zip, .7z], emulator: retroarch, core: [mednafen_pce_fast, mednafen_pce]}
+pcenginecd: {name: PC Engine CD, extensions: [.cue, .chd, .ccd, .m3u], emulator: retroarch, core: [mednafen_pce_fast, mednafen_pce]}
+gb:         {name: Game Boy, extensions: [.gb, .zip, .7z], emulator: retroarch, core: [gambatte, sameboy, mgba]}
+gbc:        {name: Game Boy Color, extensions: [.gbc, .zip, .7z], emulator: retroarch, core: [gambatte, sameboy, mgba]}
+nds:        {name: Nintendo DS, extensions: [.nds, .zip, .7z], emulator: retroarch, core: [melondsds, melonds, desmume]}
+virtualboy: {name: Virtual Boy, extensions: [.vb, .zip, .7z], emulator: retroarch, core: mednafen_vb}
+ngp:        {name: Neo Geo Pocket, extensions: [.ngp, .zip, .7z], emulator: retroarch, core: mednafen_ngp}
+ngpc:       {name: Neo Geo Pocket Color, extensions: [.ngc, .zip, .7z], emulator: retroarch, core: mednafen_ngp}
+wswan:      {name: WonderSwan, extensions: [.ws, .zip, .7z], emulator: retroarch, core: mednafen_wswan, platform: wonderswan, theme: wonderswan}
+wswanc:     {name: WonderSwan Color, extensions: [.wsc, .zip, .7z], emulator: retroarch, core: mednafen_wswan, platform: wonderswancolor, theme: wonderswancolor}
+atari2600:  {name: Atari 2600, extensions: [.a26, .bin, .zip, .7z], emulator: retroarch, core: stella}
+atari7800:  {name: Atari 7800, extensions: [.a78, .bin, .zip, .7z], emulator: retroarch, core: prosystem}
+lynx:       {name: Atari Lynx, extensions: [.lnx, .zip, .7z], emulator: retroarch, core: [handy, mednafen_lynx], platform: atarilynx, theme: atarilynx}
+colecovision: {name: ColecoVision, extensions: [.col, .zip, .7z], emulator: retroarch, core: [gearcoleco, bluemsx]}
+intellivision: {name: Intellivision, extensions: [.int, .bin, .zip], emulator: retroarch, core: freeintv}
+3do:        {name: 3DO, extensions: [.iso, .chd, .cue], emulator: retroarch, core: opera}
+psp:        {name: PlayStation Portable, extensions: [.iso, .cso, .pbp, .chd], emulator: retroarch, core: ppsspp}
+msx:        {name: MSX, extensions: [.rom, .mx1, .mx2, .dsk, .zip], emulator: retroarch, core: [bluemsx, fmsx], platform: msx, theme: msx}
+c64:        {name: Commodore 64, extensions: [.d64, .t64, .prg, .crt, .zip], emulator: retroarch, core: vice_x64sc}
+amiga500:   {name: Amiga, extensions: [.adf, .hdf, .lha, .zip], emulator: retroarch, core: puae, platform: amiga, theme: amiga}
+dos:        {name: MS-DOS, extensions: [.zip, .dosz, .exe], emulator: retroarch, core: dosbox_pure}
+scummvm:    {name: ScummVM, extensions: [.scummvm, .zip], emulator: retroarch, core: scummvm}
+wii:        {name: Nintendo Wii, extensions: [.iso, .rvz, .wbfs, .wia], emulator: dolphin}
+wiiu:       {name: Nintendo Wii U, extensions: [.wua, .wud, .wux, .rpx], emulator: cemu}
+3ds:        {name: Nintendo 3DS, extensions: [.3ds, .cci, .cxi, .3dsx], emulator: azahar, platform: n3ds, theme: n3ds}
+ps3:        {name: PlayStation 3, extensions: [.ps3, .iso], emulator: rpcs3}
+psvita:     {name: PlayStation Vita, extensions: [.vpk, .psvita], emulator: vita3k}
+xbox:       {name: Microsoft Xbox, extensions: [.iso, .xiso], emulator: xemu}
 # PC-based arcade. windowsarcadeloader dumps carry a <gameid>.windowsloader file at their root,
 # so the scanner finds them like ROMs. Other PC loaders use hand-written profiles (folders, not files).
 # platform: ES-DE's platform id (its scraper's), when it differs from ours.

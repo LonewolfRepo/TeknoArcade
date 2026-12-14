@@ -83,3 +83,14 @@ def test_listing_and_symlinked_image(monkeypatch):
     nes = library.LIBRETRO["nes"]
     assert library.listing(nes, "Named_Boxarts") == ["Contra (USA)", "Contra (Japan)"]
     assert library.image(nes, "Named_Boxarts", "Contra (Japan)") == "\x89PNG...".encode()
+
+
+def test_more_systems_from_folder_names(tmp_path):
+    src = tmp_path / "games"
+    make(src / "PlayStation Portable" / "Patapon.iso")
+    make(src / "Master System" / "Alex Kidd.zip")
+    make(src / "DOS" / "Doom.zip")
+    make(src / "Dark Shadows" / "x.zip")  # not DOS
+    make(src / "loose" / "Tetris.gb")
+    found = {(s, p.name) for s, p in library.find_games(src)}
+    assert found == {("psp", "Patapon.iso"), ("mastersystem", "Alex Kidd.zip"), ("dos", "Doom.zip"), ("gb", "Tetris.gb")}

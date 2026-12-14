@@ -27,12 +27,18 @@ from .launcher import data_home, load_data, user_settings
 # from a folder name (NES ROMS, Genesis, MAME...).
 _UNIQUE = {".nes": "nes", ".sfc": "snes", ".smc": "snes", ".z64": "n64", ".n64": "n64", ".v64": "n64",
            ".gba": "gba", ".md": "megadrive", ".gen": "megadrive", ".rvz": "gamecube", ".gcz": "gamecube",
-           ".cdi": "dreamcast", ".gdi": "dreamcast", ".pbp": "psx", ".cso": "ps2", ".xbe": "chihiro"}
+           ".cdi": "dreamcast", ".gdi": "dreamcast", ".xbe": "chihiro", ".sms": "mastersystem", ".gg": "gamegear",
+           ".32x": "sega32x", ".pce": "pcengine", ".gb": "gb", ".gbc": "gbc", ".nds": "nds", ".vb": "virtualboy",
+           ".ngp": "ngp", ".ngc": "ngpc", ".ws": "wswan", ".wsc": "wswanc", ".a26": "atari2600", ".a78": "atari7800",
+           ".lnx": "lynx", ".col": "colecovision", ".d64": "c64", ".adf": "amiga500", ".wbfs": "wii",
+           ".wua": "wiiu", ".rpx": "wiiu", ".3ds": "3ds", ".cci": "3ds", ".vpk": "psvita"}
 _ALIASES = [("nintendo entertainment system", "nes"), ("famicom", "nes"), ("super nintendo", "snes"),
             ("super famicom", "snes"), ("nintendo 64", "n64"), ("game boy advance", "gba"),
             ("mega drive", "megadrive"), ("genesis", "megadrive"), ("playstation 2", "ps2"),
-            ("ps2", "ps2"), ("playstation", "psx"), ("ps1", "psx"), ("psx", "psx"), ("gamecube", "gamecube"),
-            ("dreamcast", "dreamcast"), ("neo geo", "neogeo"), ("arcade", "mame")]
+            ("ps2", "ps2"), ("playstation portable", "psp"), ("playstation", "psx"), ("ps1", "psx"), ("psx", "psx"), ("gamecube", "gamecube"),
+            ("dreamcast", "dreamcast"), ("neo geo", "neogeo"), ("master system", "mastersystem"), ("game gear", "gamegear"),
+            ("sega cd", "segacd"), ("mega cd", "segacd"), ("saturn", "saturn"), ("pc engine", "pcengine"),
+            ("turbografx", "pcengine"), ("wii u", "wiiu"), ("arcade", "mame")]
 _SKIP_DIRS = {"bepinex", "__macosx", ".git"}
 
 # libretro-thumbnails playlists per system (github.com/libretro-thumbnails, one repository each)
@@ -40,6 +46,16 @@ LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo
             "n64": "Nintendo - Nintendo 64", "gba": "Nintendo - Game Boy Advance",
             "megadrive": "Sega - Mega Drive - Genesis", "psx": "Sony - PlayStation", "ps2": "Sony - PlayStation 2",
             "gamecube": "Nintendo - GameCube", "dreamcast": "Sega - Dreamcast",
+            "mastersystem": "Sega - Master System - Mark III", "gamegear": "Sega - Game Gear", "sega32x": "Sega - 32X",
+            "segacd": "Sega - Mega-CD - Sega CD", "saturn": "Sega - Saturn", "pcengine": "NEC - PC Engine - TurboGrafx 16",
+            "pcenginecd": "NEC - PC Engine CD - TurboGrafx-CD", "gb": "Nintendo - Game Boy", "gbc": "Nintendo - Game Boy Color",
+            "nds": "Nintendo - Nintendo DS", "virtualboy": "Nintendo - Virtual Boy", "ngp": "SNK - Neo Geo Pocket",
+            "ngpc": "SNK - Neo Geo Pocket Color", "wswan": "Bandai - WonderSwan", "wswanc": "Bandai - WonderSwan Color",
+            "atari2600": "Atari - 2600", "atari7800": "Atari - 7800", "lynx": "Atari - Lynx",
+            "colecovision": "Coleco - ColecoVision", "intellivision": "Mattel - Intellivision", "3do": "The 3DO Company - 3DO",
+            "psp": "Sony - PlayStation Portable", "msx": "Microsoft - MSX", "c64": "Commodore - 64", "amiga500": "Commodore - Amiga",
+            "dos": "DOS", "wii": "Nintendo - Wii", "3ds": "Nintendo - Nintendo 3DS", "ps3": "Sony - PlayStation 3",
+            "psvita": "Sony - PlayStation Vita", "xbox": "Microsoft - Xbox",
             **{s: "MAME" for s in ("mame", "cps1", "cps2", "cps3", "neogeo", "naomi", "naomi2", "atomiswave", "model2")}}
 ART = {"covers": "Named_Boxarts", "screenshots": "Named_Snaps", "titlescreens": "Named_Titles"}
 API = "https://api.github.com/repos/libretro-thumbnails"

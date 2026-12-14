@@ -221,3 +221,53 @@ es-de:
   exe: {linux: es-de, windows: ES-DE.exe}
   args: []
   verified: true
+
+cemu:
+  license: MPL-2.0
+  ship: bundle
+  homepage: https://cemu.info
+  exe: {linux: cemu, windows: Cemu.exe}
+  args: ["-f", "-g", "{rom}"]
+  download:
+    windows: {github: cemu-project/Cemu, asset: 'windows-x64\.zip$', portable: [portable]}
+  verified: true
+
+azahar:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://azahar-emu.org
+  exe: {linux: azahar, windows: azahar.exe}
+  args: ["-f", "{rom}"]
+  download:
+    windows: {github: azahar-emu/azahar, asset: 'windows-msvc.*\.zip$'}
+  verified: false
+
+rpcs3:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://rpcs3.net
+  exe: {linux: rpcs3, windows: rpcs3.exe}
+  args: ["--no-gui", "--fullscreen", "{rom}"]
+  download:
+    windows: {github: RPCS3/rpcs3-binaries-win, asset: '\.7z$'}
+  verified: false
+
+vita3k:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://vita3k.org
+  exe: {linux: Vita3K, windows: Vita3K.exe}
+  args: ["-F", "-r", "{rom}"]
+  download:
+    windows: {github: Vita3K/Vita3K, asset: 'windows.*\.zip$'}
+  verified: false
+
+xemu:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://xemu.app
+  exe: {linux: xemu, windows: xemu.exe}
+  args: ["-full-screen", "-dvd_path", "{rom}"]
+  download:
+    windows: {github: xemu-project/xemu, asset: 'win-x86_64-release\.zip$'}
+  verified: false
