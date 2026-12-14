@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from . import controls
+from . import controls, feedback
 
 # SDL GameController button indices (SDL_GAMEPAD_BUTTON_*), the one pad layout every
 # emulator mapping is written against. Emulator templates get them 1-based.
@@ -189,11 +189,18 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
     cmd = [str(exe)] + [_render(a, ctx) for a in args] + [_render(a, ctx) for a in profile.get("extra_args", [])]
     if panel and panel["pads"]:
         launch.env["SDL_GAMECONTROLLERCONFIG"] = controls.sdl_mappings(panel["pads"])
-    wal_layer = controls.wal(panel) if panel and emu_id == "windowsarcadeloader" else {}
-    if wal_layer:
-        layer = work_dir / "teknoarcade-controls.yaml"
+    fb = feedback.resolve(profile, user_settings())
+    if emu_id == "windowsarcadeloader":
+        wal_layer = feedback.wal(fb)
+        if panel:
+            wal_layer["input"].update(controls.wal(panel)["input"])
+        layer = work_dir / "teknoarcade.yaml"
         launch.files[str(layer)] = yaml.safe_dump(wal_layer, sort_keys=False)
         cmd += ["--profile", str(layer)]
+    elif emu_id == "mame":
+        cmd += feedback.mame_args(fb)
+    elif emu_id == "supermodel":
+        cmd += feedback.supermodel_args(fb)
     if panel and emu_id == "mame":
         ctrlr = work_dir / "ctrlr"
         launch.files[str(ctrlr / "teknoarcade.cfg")] = controls.mame_ctrlr(panel)

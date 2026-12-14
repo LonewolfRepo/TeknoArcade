@@ -215,3 +215,16 @@ def test_panel_to_mame_controller_file(home):
     assert '<port type="COIN2"><newseq type="standard">KEYCODE_6</newseq>' in cfg
     import xml.etree.ElementTree as ET
     ET.fromstring(cfg)  # well-formed
+
+
+def test_feedback_reaches_each_emulator(home):
+    install(home, "windowsarcadeloader", "arcade-launcher")
+    install(home, "mame", "mame")
+    settings(home, {"feedback": {"outputs": {"enabled": True}, "guns": {"enabled": True}, "ffb": {"gain": 60}}})
+    launch = launcher.prepare(launcher.load_profile(EXAMPLES / "initial-d-zero.yaml"), "linux")  # controls: native
+    layer = yaml.safe_load(launch.files[launch.cmd[-1]])
+    assert layer["input"]["ffb"] == {"enabled": True, "gain": 60}
+    assert layer["input"]["guns_enabled"] is True and "keyboard" not in layer["input"]
+    assert layer["env"]["WAL_OUTPUTS"] == "1"
+    mame = launcher.prepare({"id": "sf2", "name": "SF2", "system": "mame", "rom": "/roms/mame/sf2.zip"}, "linux")
+    assert mame.cmd[mame.cmd.index("-output") + 1] == "network"

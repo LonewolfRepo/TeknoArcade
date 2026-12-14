@@ -21,6 +21,9 @@ def main(argv: list[str] | None = None) -> int:
     lp.add_argument("--system", help="system of a game file (default: its folder name)")
     lp.add_argument("--dry-run", action="store_true", help="print the command and config files, start nothing")
     sub.add_parser("controls", help="full-screen controls screen (needs: pip install teknoarcade[ui])")
+    op = sub.add_parser("outputs", help="show a game's lamps, recoil and force feedback live (MAME network outputs)")
+    op.add_argument("--port", type=int, help="default: settings feedback.outputs.port, else 8000")
+    op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
     ep = sub.add_parser("esde", help="write ES-DE's custom systems file so ES-DE launches games through TeknoArcade")
     ep.add_argument("--out", help=f"default: {esde.default_path()}")
     args = ap.parse_args(argv)
@@ -46,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "controls":
             from . import controls_ui
             return controls_ui.main()
+        elif args.cmd == "outputs":
+            from . import feedback, outputs
+            port = args.port or feedback.resolve({}, launcher.user_settings())["outputs"]["port"]
+            sink = outputs.serial_sink(args.serial) if args.serial else None
+            return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
         elif args.cmd == "esde":
             print(f"wrote {esde.write(args.out)}")
         elif args.cmd == "launch":
