@@ -198,13 +198,18 @@ def options_for(profile: dict) -> list[Option]:
 def games(roms: Path, profiles_dir: Path | None = None) -> list[tuple[str, Path, dict]]:
     """(name, profile file, profile) for every game in the ROM folder and every saved profile."""
     profiles_dir = profiles_dir or data_home() / "profiles"
-    out, seen = [], set()
+    out, seen, roms_seen = [], set(), set()
+    key = lambda rom: str(Path(rom).resolve()).lower() if rom else None
     for path in sorted(profiles_dir.glob("*.yaml")):
         try:
-            out.append((load_profile(path)["name"], path, load_profile(path)))
-            seen.add(path)
+            prof = load_profile(path)
         except (LaunchError, OSError, ValueError):
             continue
+        if prof.get("rom") and key(prof["rom"]) in roms_seen:
+            continue  # two profiles for one game file: the first one's settings are used
+        out.append((prof["name"], path, prof))
+        seen.add(path)
+        roms_seen.add(key(prof.get("rom")))
     systems = load_data("systems.yaml")
     for sid, system in systems.items():
         exts = {e.lower() for e in system.get("extensions") or []}
@@ -212,7 +217,7 @@ def games(roms: Path, profiles_dir: Path | None = None) -> list[tuple[str, Path,
         if not exts or not folder.is_dir():
             continue
         for f in sorted(folder.rglob("*")):
-            if f.suffix.lower() in exts:
+            if f.suffix.lower() in exts and key(f) not in roms_seen:
                 path = profiles_dir / f"{sid}-{scanner._slug(f.stem)}.yaml"
                 if path not in seen:
                     seen.add(path)

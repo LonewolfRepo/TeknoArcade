@@ -104,3 +104,11 @@ def test_game_list_for_settings(tmp_path, home):
     make(home / "profiles" / "nes-contra-u.yaml", "name: Contra\nsystem: nes\nrom: x\n")
     names = [(n, p.name) for n, p, _ in game_settings.games(roms)]
     assert names == [("Contra", "nes-contra-u.yaml"), ("TMNT", "windows-arcade-tmnt.yaml")]
+
+
+def test_game_list_one_entry_per_file(tmp_path, home):
+    from teknoarcade import game_settings
+    rom = make(tmp_path / "roms" / "nes" / "Mario.zip")
+    for name in ("a-mario", "nes-mario"):
+        make(home / "profiles" / f"{name}.yaml", f"name: {name}\nsystem: nes\nrom: {rom}\n")
+    assert [n for n, _, _ in game_settings.games(tmp_path / "roms")] == ["a-mario"]

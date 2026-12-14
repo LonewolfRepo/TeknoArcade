@@ -20,12 +20,12 @@ def home(tmp_path, monkeypatch):
 
 
 def install(home, emu_id, exe):
-    if launcher.host_os() == "windows" and "." not in exe:
-        exe += ".exe"  # the lookup is by the host's exe name
     p = home / "emulators" / emu_id / exe
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text("")
-    p.chmod(p.stat().st_mode | stat.S_IEXEC)
+    # both names: tests prepare for a given OS, the UI for the host's
+    for name in {exe, exe if "." in exe else exe + ".exe"}:
+        (p.parent / name).write_text("")
+        (p.parent / name).chmod((p.parent / name).stat().st_mode | stat.S_IEXEC)
     if emu_id == "retroarch":
         add_cores(p.parent)
     return p
