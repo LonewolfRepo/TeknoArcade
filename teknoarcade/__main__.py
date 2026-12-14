@@ -122,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             esde.brand(exe)
+            esde.retitle()
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
         elif args.cmd == "update":
             import subprocess

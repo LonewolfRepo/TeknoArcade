@@ -112,3 +112,23 @@ def brand(esde_exe: Path) -> list[str]:
         theirs.write_bytes(ours)
         done.append(name)
     return done
+
+
+def retitle(title: str = "TeknoArcade", wait: float = 30.0) -> None:
+    """Rename ES-DE's window (its title is built into the program) once it opens. Windows only;
+    runs in the background while the menu starts."""
+    if sys.platform != "win32":
+        return  # shortcut: on Linux the title comes from the desktop file, set in the OS image (step 5)
+    import ctypes
+    import threading
+    import time
+
+    def watch():
+        user32, end = ctypes.windll.user32, time.monotonic() + wait
+        while time.monotonic() < end:
+            hwnd = user32.FindWindowW(None, "ES-DE")
+            if hwnd:
+                user32.SetWindowTextW(hwnd, title)
+                return
+            time.sleep(0.2)
+    threading.Thread(target=watch, daemon=True).start()
