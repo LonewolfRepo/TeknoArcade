@@ -42,7 +42,41 @@ def systems_xml(python: str = sys.executable) -> str:
     return '<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
-def write(path: str | Path | None = None, roms: str | Path | None = None) -> Path:
+SETTINGS = {"controls": ("Controls", "Buttons, keys and arcade panels for every emulator"),
+            "outputs": ("Outputs", "See a game's lamps, recoil and force feedback live")}
+
+
+def nice_name(stem: str) -> str:
+    """A file name as people write the game's name: teenage-mutant-ninja-turtles -> Teenage Mutant Ninja Turtles."""
+    return stem if any(c.isupper() for c in stem) or " " in stem else stem.replace("-", " ").replace("_", " ").title()
+
+
+def write_gamelists(appdata: Path, roms: Path, names: dict[str, str]) -> None:
+    """Add readable names to ES-DE's gamelists for games it has none for; entries ES-DE or its
+    scraper already wrote (names, art, descriptions) are left as they are."""
+    for system_dir in sorted(p for p in roms.iterdir() if p.is_dir()):
+        path = appdata / "gamelists" / system_dir.name / "gamelist.xml"
+        root = ET.parse(path).getroot() if path.exists() else ET.Element("gameList")
+        known = {g.findtext("path") for g in root.iter("game")}
+        added = False
+        for f in sorted(system_dir.rglob("*")):
+            rel = "./" + f.relative_to(system_dir).as_posix()
+            if not f.is_file() or rel in known or f.suffix.lower() in (".xml", ".txt"):
+                continue
+            game = ET.SubElement(root, "game")
+            ET.SubElement(game, "path").text = rel
+            name, desc = SETTINGS.get(f.stem, (names.get(f.stem) or nice_name(f.stem), ""))
+            ET.SubElement(game, "name").text = name
+            if desc:
+                ET.SubElement(game, "desc").text = desc
+            added = True
+        if added:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            ET.indent(root)
+            path.write_text('<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
+
+
+def write(path: str | Path | None = None, roms: str | Path | None = None, names: dict | None = None) -> Path:
     path = Path(path) if path else default_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(systems_xml(), encoding="utf-8")
@@ -50,4 +84,5 @@ def write(path: str | Path | None = None, roms: str | Path | None = None) -> Pat
         (Path(roms) / "teknoarcade").mkdir(parents=True, exist_ok=True)
         for screen in ("controls", "outputs"):
             (Path(roms) / "teknoarcade" / f"{screen}.teknoarcade").touch()
+        write_gamelists(path.parent.parent, Path(roms), names or {})  # custom_systems' parent: ES-DE's data
     return path

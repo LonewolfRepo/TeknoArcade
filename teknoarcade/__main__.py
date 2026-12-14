@@ -9,6 +9,19 @@ from pathlib import Path
 from . import esde, launcher, scanner
 
 
+def profile_names(profiles_dir: Path) -> dict[str, str]:
+    """Game file stem -> the name its profile gives, for ES-DE's list."""
+    names = {}
+    for p in profiles_dir.glob("*.yaml"):
+        try:
+            prof = launcher.load_profile(p)
+        except (launcher.LaunchError, OSError, ValueError):
+            continue
+        if prof.get("rom"):
+            names[Path(prof["rom"]).stem] = prof["name"]
+    return names
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="teknoarcade")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -59,10 +72,10 @@ def main(argv: list[str] | None = None) -> int:
             return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
         elif args.cmd == "menu":
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
-            esde.write(esde.default_path(exe), args.roms)
+            esde.write(esde.default_path(exe), args.roms, profile_names(profiles_dir))
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
         elif args.cmd == "esde":
-            print(f"wrote {esde.write(args.out, args.roms)}")
+            print(f"wrote {esde.write(args.out, args.roms, profile_names(profiles_dir))}")
         elif args.cmd == "launch":
             path = Path(args.profile)
             if path.suffix.lower() in (".yaml", ".yml") or not path.exists():
