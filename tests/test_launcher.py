@@ -290,7 +290,7 @@ def test_panel_to_supermodel(home):
 
 def test_game_settings_reach_the_loader(home, tmp_path):
     from teknoarcade import game_settings
-    exe = install(home, "windowsarcadeloader", "arcade-launcher.exe" if launcher.host_os() == "windows" else "arcade-launcher")
+    exe = install(home, "windowsarcadeloader", "arcade-launcher")
     sp = exe.parent / "systemprofiles" / "nesica" / "dbz.yaml"
     sp.parent.mkdir(parents=True)
     sp.write_text(yaml.safe_dump({"splitscreen": True, "env": {"WAL_CROSSHAIR": "1", "WAL_NESICA_CARD_ID": "70"},
