@@ -2,3 +2,4 @@
 name: Initial D Arcade Stage Zero
 system: windows-arcade
 rom: /games/arcade/Initial D Zero/initial-d-zero.windowsloader
+controls: native  # racing: windowsarcadeloader maps its wheel and pedals

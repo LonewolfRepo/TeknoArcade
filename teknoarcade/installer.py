@@ -1,0 +1,214 @@
+"""Download emulators, RetroArch cores and the tile theme from their official sources.
+
+Everything goes into <data>/emulators/<id>/ (found there by launcher.find_exe). Sources are in
+emulators.yaml under `download: {windows: ...}`:
+    github: owner/repo   + asset: regex of the release file   (latest GitHub release)
+    url:    direct link; {version} is the latest GitHub release tag of `version_from`
+    sfx:    true for a self-extracting 7-Zip .exe (MAME)
+    portable: empty files that make the emulator keep its data in its own folder
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from .launcher import LaunchError, data_home, find_exe, host_os, load_data
+
+CORES = "https://buildbot.libretro.com/nightly/{os}/x86_64/latest/{core}_libretro.{ext}.zip"
+THEME = {"name": "elementerial-es-de", "variant": "gamelist-grid-large",
+         "zip": "https://github.com/RobZombie9043/elementerial-es-de/archive/refs/heads/main.zip"}
+
+
+def _get(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "TeknoArcade"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.read()
+
+
+def latest(repo: str) -> dict:
+    return json.loads(_get(f"https://api.github.com/repos/{repo}/releases/latest"))
+
+
+def source(spec: dict) -> str:
+    """The download URL for one `download` entry."""
+    if "url" in spec:
+        version = latest(spec["version_from"])["tag_name"].lstrip("v") if "version_from" in spec else ""
+        return spec["url"].format(version=version)
+    assets = latest(spec["github"])["assets"]
+    for a in assets:
+        if re.search(spec["asset"], a["name"]):
+            return a["browser_download_url"]
+    raise LaunchError(f"no release file matching {spec['asset']} in {spec['github']}")
+
+
+def extract(archive: Path, dest: Path, sfx: bool = False) -> None:
+    """Unpack into dest; one top folder in the archive is flattened away."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(dir=dest.parent))  # same drive as dest, so moves are renames
+    try:
+        if sfx:
+            subprocess.run([str(archive), "-y", f"-o{tmp}"], check=True)
+        elif archive.suffix.lower() == ".zip":
+            with zipfile.ZipFile(archive) as z:
+                z.extractall(tmp)
+        else:  # .7z: Windows 10+ ships bsdtar, which reads 7z
+            subprocess.run(["tar", "-xf", str(archive), "-C", str(tmp)], check=True)
+        top = list(tmp.iterdir())
+        root = top[0] if len(top) == 1 and top[0].is_dir() else tmp
+        dest.mkdir(parents=True, exist_ok=True)
+        for item in root.iterdir():
+            target = dest / item.name
+            if target.is_dir():
+                shutil.rmtree(target)
+            elif target.exists():
+                target.unlink()
+            shutil.move(str(item), target)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _download(url: str, folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / url.rsplit("/", 1)[-1].split("?")[0]
+    path.write_bytes(_get(url))
+    return path
+
+
+def install(emu_id: str, log=print) -> Path:
+    emu = load_data("emulators.yaml")[emu_id]
+    spec = (emu.get("download") or {}).get(host_os())
+    if not spec:
+        raise LaunchError(f"{emu_id}: install it yourself from {emu.get('homepage') or 'its official source'}")
+    dest = data_home() / "emulators" / emu_id
+    url = source(spec)
+    log(f"{emu_id}: downloading {url}")
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = _download(url, Path(tmp))
+        if spec.get("appimage"):  # one file: name it as emulators.yaml expects and make it runnable
+            exe = emu["exe"].get(host_os()) if isinstance(emu["exe"], dict) else emu["exe"]
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(archive, dest / exe)
+            (dest / exe).chmod(0o755)
+        else:
+            extract(archive, dest, spec.get("sfx", False))
+    for marker in spec.get("portable", []):  # keep its settings beside it, not in Documents
+        (dest / marker).touch()
+    return dest
+
+
+def install_cores(retroarch_dir: Path, log=print) -> list[str]:
+    """The first core of each system's list, where none of the list is installed yet."""
+    os_name, ext = ("windows", "dll") if host_os() == "windows" else ("linux", "so")
+    cores_dir, added = retroarch_dir / "cores", []
+    for system in load_data("systems.yaml").values():
+        cores = system.get("core") or []
+        cores = [cores] if isinstance(cores, str) else cores
+        if not cores or any((cores_dir / f"{c}_libretro.{ext}").exists() for c in cores):
+            continue
+        url = CORES.format(os=os_name, core=cores[0], ext=ext)
+        log(f"core: {cores[0]}")
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = _download(url, Path(tmp))
+            with zipfile.ZipFile(archive) as z:
+                z.extractall(cores_dir)
+        added.append(cores[0])
+    return added
+
+
+def esde_settings_file(esde_exe: Path) -> Path:
+    from .esde import default_path
+    return default_path(esde_exe).parent.parent / "settings" / "es_settings.xml"
+
+
+def set_theme(settings_file: Path, name: str, variant: str) -> bool:
+    """Choose the theme unless the user picked one; True if changed."""
+    text = settings_file.read_text(encoding="utf-8") if settings_file.exists() else ""
+    m = re.search(r'<string name="Theme" value="([^"]*)"', text)
+    if m and m.group(1) not in ("", "linear-es-de"):
+        return False  # the user's own choice
+    for key, value in (("Theme", name), ("ThemeVariant", variant)):
+        line = f'<string name="{key}" value="{value}" />'
+        text, n = re.subn(rf'<string name="{key}" value="[^"]*"\s*/>', line, text)
+        if not n:
+            text += line + "\n"
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text(text, encoding="utf-8")
+    return True
+
+
+def install_theme(esde_exe: Path, log=print) -> None:
+    from .esde import default_path
+    themes = default_path(esde_exe).parent.parent / "themes"
+    if not (themes / THEME["name"]).is_dir():
+        log(f"theme: downloading {THEME['name']}")
+        with tempfile.TemporaryDirectory() as tmp:
+            extract(_download(THEME["zip"], Path(tmp)), themes / THEME["name"])
+    if set_theme(esde_settings_file(esde_exe), THEME["name"], THEME["variant"]):
+        log("theme: game tiles turned on")
+
+
+def setup(ids: list[str] | None = None, log=print) -> list[str]:
+    """Install what is missing (or exactly ids), then cores and the tile theme. Problems, for the report."""
+    emus, os_name, problems = load_data("emulators.yaml"), host_os(), []
+    wanted = ids or [e for e, emu in emus.items() if (emu.get("download") or {}).get(os_name)]
+    for emu_id in wanted:
+        try:
+            if not ids:
+                find_exe(emu_id, emus[emu_id], os_name)
+                continue  # already there
+        except LaunchError:
+            pass
+        try:
+            install(emu_id, log)
+        except (LaunchError, OSError, subprocess.CalledProcessError) as e:
+            problems.append(f"{emu_id}: {e}")
+    for step, emu_id, fn in (("cores", "retroarch", install_cores), ("theme", "es-de", install_theme)):
+        try:
+            exe = find_exe(emu_id, emus[emu_id], os_name)
+            if step == "cores" and data_home() not in exe.parents:
+                continue  # another app's RetroArch (emulator_dirs): leave its folder alone
+            fn(exe.parent if step == "cores" else exe, log)
+        except (LaunchError, OSError, zipfile.BadZipFile) as e:
+            problems.append(f"{step}: {e}")
+    return problems
+
+
+def update_available(repo: Path) -> bool:
+    """True when the TeknoArcade checkout is behind its branch on GitHub (False if it can't tell)."""
+    try:
+        subprocess.run(["git", "-C", str(repo), "fetch", "-q"], timeout=20, check=True, capture_output=True)
+        out = subprocess.run(["git", "-C", str(repo), "rev-list", "--count", "HEAD..@{u}"],
+                             capture_output=True, text=True, timeout=10, check=True).stdout
+        return int(out.strip() or 0) > 0
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return False
+
+
+def lan_rules(exes: list[Path]) -> list[str]:
+    """Windows Firewall rules letting each emulator take part in a linked (LAN) game."""
+    return [f'netsh advfirewall firewall add rule name="TeknoArcade {e.stem}" dir=in action=allow '
+            f'program="{e}" enable=yes profile=private' for e in exes]
+
+
+def allow_lan(log=print) -> list[str]:
+    """Add the firewall rules for every installed emulator, with one administrator prompt (Windows)."""
+    if host_os() != "windows":
+        log("Linux: nothing to do unless you run a firewall; allow the emulators there.")
+        return []
+    exes = []
+    for emu_id, emu in load_data("emulators.yaml").items():
+        try:
+            exes.append(find_exe(emu_id, emu, "windows"))
+        except LaunchError:
+            pass
+    script = data_home() / "lan-rules.cmd"
+    script.write_text("\r\n".join(lan_rules(exes)) + "\r\n", encoding="utf-8")
+    subprocess.run(["powershell", "-NoProfile", "-Command",
+                    f"Start-Process cmd -ArgumentList '/c \"\"{script}\"\"' -Verb RunAs -Wait"], check=True)
+    return [e.stem for e in exes]

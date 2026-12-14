@@ -13,12 +13,7 @@ from pathlib import Path
 
 import yaml
 
-# SDL GameController button indices (SDL_GAMEPAD_BUTTON_*), the one pad layout every
-# emulator mapping is written against. Emulator templates get them 1-based.
-SDL_BUTTONS = {"a": 0, "b": 1, "x": 2, "y": 3, "back": 4, "guide": 5, "start": 6,
-               "leftstick": 7, "rightstick": 8, "leftshoulder": 9, "rightshoulder": 10,
-               "dpup": 11, "dpdown": 12, "dpleft": 13, "dpright": 14}
-
+from . import controls, feedback
 
 class LaunchError(Exception):
     pass
@@ -125,7 +120,7 @@ def _kv(key, value, quote: bool) -> str:
     return f'{key} = "{value}"' if quote else f"{key} = {value}"
 
 
-def prepare(profile: dict, os_name: str | None = None) -> Launch:
+def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) -> Launch:
     os_name = os_name or host_os()
     systems, emulators = load_data("systems.yaml"), load_data("emulators.yaml")
     system = systems.get(profile["system"])
@@ -151,20 +146,33 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         **{k: str(v) for k, v in profile.get("vars", {}).items()},
     }
     if emu_id == "retroarch":
-        core = profile.get("core", system.get("core"))
-        if not core:
+        cores = profile.get("core", system.get("core"))
+        if not cores:
             raise LaunchError(f"system '{profile['system']}' has no libretro core set")
+        cores = [cores] if isinstance(cores, str) else cores
         ext = "dll" if os_name == "windows" else "so"
-        ctx["core_path"] = str(exe.parent / "cores" / f"{core}_libretro.{ext}")
+        paths = [exe.parent / "cores" / f"{c}_libretro.{ext}" for c in cores]
+        # the first core that is installed: RetroArch exits silently when -L names a missing one
+        found = next((p for p in paths if p.exists()), None)
+        if found is None:
+            raise LaunchError(f"no {' or '.join(cores)} core in {exe.parent / 'cores'}: "
+                              "add one in RetroArch's Online Updater > Core Downloader")
+        ctx["core_path"] = str(found)
 
     launch = Launch(cmd=[], cwd=None, env={})
     if not emu.get("verified", False):
         launch.warnings.append(f"{emu_id}: launch arguments are not verified yet; check them if the game fails to start")
 
     conf = emu.get("config")
+    panel = controls.resolve(emu_id, profile, user_settings())
     # later wins: emulator defaults, pad mapping, the user's per-emulator settings, the game's own
     settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()},
-                **_input_settings(emu, profile),
+                **(controls.retroarch(panel) if panel and emu_id == "retroarch" else {}),
+                **(controls.supermodel(panel) if panel and emu_id == "supermodel" else {}),
+                **(_crt(exe.parent) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("crt") else {}),
+                **(_bezel(launch, profile, work_dir) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("bezel") else {}),
+                **({"apply_cheats_after_load": "true", "cheat_database_path": str(data_home() / "cheats")}
+                   if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("cheats") else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -183,6 +191,48 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
 
     args = profile.get("args", emu.get("args", []))
     cmd = [str(exe)] + [_render(a, ctx) for a in args] + [_render(a, ctx) for a in profile.get("extra_args", [])]
+    if panel and panel["pads"]:
+        launch.env["SDL_GAMECONTROLLERCONFIG"] = controls.sdl_mappings(panel["pads"])
+    fb = feedback.resolve(profile, user_settings())
+    if emu_id == "windowsarcadeloader":
+        wal_layer = feedback.wal(fb)
+        if panel:
+            wal_layer["input"].update(controls.wal(panel)["input"])
+        if panel:
+            wal_layer["input"]["pad_layout"] = False  # our table is by panel position already: WAL must not move it
+        _deep_merge(wal_layer, user_settings().get("wal") or {})  # every game's (devices per player...)
+        _deep_merge(wal_layer, profile.get("wal") or {})  # the game's own settings (game_settings.py)
+        layer = work_dir / "teknoarcade.yaml"
+        launch.files[str(layer)] = yaml.safe_dump(wal_layer, sort_keys=False)
+        cmd += ["--profile", str(layer)]
+        if test_menu:  # the cabinet's test switch held while the game boots
+            script = work_dir / "test-menu.txt"
+            launch.files[str(script)] = "1.0 p1 test\n5.0 p1 -\n"
+            cmd += ["--input-script", str(script)]
+    elif emu_id == "mame":
+        cmd += feedback.mame_args(fb)
+    elif emu_id == "supermodel":
+        cmd += feedback.supermodel_args(fb)
+    if emu_id == "mame":
+        # our own per-game cfg folder: another frontend's remaps stay out; DIP switches go in it
+        cfg = work_dir / "cfg"
+        cmd += ["-cfg_directory", str(cfg)]
+        if (profile.get("mame") or {}).get("cheats"):
+            cmd += ["-cheat"]
+        dips = (profile.get("mame") or {}).get("dips")
+        if dips:
+            from .game_settings import mame_cfg
+            path = cfg / f"{ctx['rom_name']}.cfg"
+            launch.files[str(path)] = mame_cfg(path, ctx["rom_name"], dips)
+    if panel and emu_id == "flycast" and profile["system"] in ("naomi", "naomi2", "atomiswave"):
+        if not (exe.parent / "emu.cfg").exists():  # empty emu.cfg beside it: Flycast reads mappings/ there
+            launch.files[str(exe.parent / "emu.cfg")] = ""
+        for name, text in controls.flycast(panel).items():
+            launch.files[str(exe.parent / "mappings" / name)] = text  # Flycast's own folder (portable)
+    if panel and emu_id == "mame":
+        ctrlr = work_dir / "ctrlr"
+        launch.files[str(ctrlr / "teknoarcade.cfg")] = controls.mame_ctrlr(panel)
+        cmd += ["-ctrlrpath", str(ctrlr), "-ctrlr", "teknoarcade"]
     if emu.get("cwd"):
         launch.cwd = _render(emu["cwd"], ctx)
 
@@ -194,13 +244,54 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
     return launch
 
 
-def _input_settings(emu: dict, profile: dict) -> dict:
-    templates = emu.get("input")
-    if not templates:
-        return {}
-    pad = int(profile.get("pad", 0)) + 1
-    buttons = {k: v + 1 for k, v in SDL_BUTTONS.items()}
-    return {key: tpl.format(pad=pad, **buttons) for key, tpl in templates.items()}
+def default_bezel(path: Path, w: int = 1920, h: int = 1080) -> Path:
+    """Our own plain bezel (a dark frame around a 4:3 window), drawn once; no artwork to license."""
+    import struct
+    import zlib
+    if path.exists():
+        return path
+    side = (w - h * 4 // 3) // 2
+    rows = bytearray()
+    for y in range(h):
+        shade = 18 + 22 * y // h
+        dark, edge = bytes((shade, shade, shade + 6, 255)), bytes((70, 70, 80, 255))
+        rows += b"\0" + dark * (side - 3) + edge * 3 + bytes(4) * (w - 2 * side) + edge * 3 + dark * (side - 3)
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + \
+        chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png)
+    return path
+
+
+def _bezel(launch: "Launch", profile: dict, work_dir: Path) -> dict:
+    """A RetroArch overlay: the user's bezels/<system>/<game>.png or <system>.png, else ours."""
+    folder = data_home() / "bezels"
+    stem = Path(profile.get("rom", "")).stem
+    image = next((p for p in (folder / profile["system"] / f"{stem}.png", folder / f"{profile['system']}.png")
+                  if p.exists()), None) or default_bezel(folder / "_default.png")
+    cfg = work_dir / "bezel.cfg"
+    launch.files[str(cfg)] = (f'overlays = 1\noverlay0_overlay = "{image.as_posix()}"\n'
+                              'overlay0_full_screen = true\noverlay0_descs = 0\n')
+    return {"input_overlay_enable": "true", "input_overlay": str(cfg), "input_overlay_opacity": "1.000000",
+            "input_overlay_hide_in_menu": "true"}
+
+
+def _crt(ra_dir: Path) -> dict:
+    """A CRT shader from the RetroArch install's own shaders (slang for Vulkan/D3D, else GLSL)."""
+    for preset in ("shaders_slang/crt/crt-easymode.slangp", "shaders_glsl/crt/crt-easymode.glslp"):
+        if (ra_dir / "shaders" / preset).exists():
+            return {"video_shader_enable": "true", "video_shader": str(ra_dir / "shaders" / preset)}
+    return {}
+
+
+def _deep_merge(base: dict, over: dict) -> dict:
+    for k, v in over.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _deep_merge(base[k], v)
+        else:
+            base[k] = v
+    return base
 
 
 def write_files(launch: Launch) -> None:
@@ -213,8 +304,22 @@ def write_files(launch: Launch) -> None:
         p.write_text(content, encoding="utf-8")
 
 
+def log_path() -> Path:
+    return data_home() / "logs" / "last-launch.log"
+
+
 def run(launch: Launch) -> int:
+    """Start it; its output goes to <data>/logs/last-launch.log (the troubleshooting screen's)."""
     write_files(launch)
     if "WINEPREFIX" in launch.env:
         Path(launch.env["WINEPREFIX"]).mkdir(parents=True, exist_ok=True)
-    return subprocess.call(launch.cmd, cwd=launch.cwd or None, env={**os.environ, **launch.env})
+    log = log_path()
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "w", encoding="utf-8", errors="replace") as out:
+        out.write(f"cmd: {subprocess.list2cmdline(launch.cmd)}\ncwd: {launch.cwd or '.'}\n")
+        out.writelines(f"warning: {w}\n" for w in launch.warnings)
+        out.flush()
+        code = subprocess.call(launch.cmd, cwd=launch.cwd or None, env={**os.environ, **launch.env},
+                               stdout=out, stderr=subprocess.STDOUT)
+        out.write(f"exit code: {code}\n")
+    return code

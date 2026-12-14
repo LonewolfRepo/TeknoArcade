@@ -1,0 +1,226 @@
+"""One arcade panel for every emulator and core, players 1-4.
+
+Each player has a stick, 8 buttons, Start and Coin, numbered like MAME and I-PAC panels:
+
+    stick   B1 B2 B3 (B7)        top row
+            B4 B5 B6 (B8)        bottom row
+
+Button N is the game's own button N (Punch, Attack...); 2- and 3-button games use the top row.
+On a pad or a gamepad-encoder panel the buttons sit on fixed positions:
+    top X Y RB, bottom A B RT, B7/B8 = LB/LT, Start, Back = Coin.
+The keyboard keys are MAME's, which keyboard encoders (I-PAC, modded Arcade1Up panels) send.
+Players 3 and 4 use pads. Exit: Esc, or Coin + Start on a pad.
+
+On by default for every game; `controls: native` in a profile keeps the emulator's own.
+Changes (settings.yaml; `emulator_controls.<id>` and a profile's `controls` override):
+    controls:
+      keyboard: {p1: {b1: lctrl, ...}, p2: {...}}
+      pads: {<SDL GUID>: {name: ..., map: {b1: b2, up: h0.1, ...}}}   # from the setup screen"""
+from __future__ import annotations
+
+PLAYERS = 4
+PANEL = ["up", "down", "left", "right", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "start", "coin"]
+# Panel -> SDL GameController position (the name used in SDL mapping strings).
+SDL = {"up": "dpup", "down": "dpdown", "left": "dpleft", "right": "dpright",
+       "b1": "x", "b2": "y", "b3": "rightshoulder", "b4": "a", "b5": "b", "b6": "righttrigger",
+       "b7": "leftshoulder", "b8": "lefttrigger", "start": "start", "coin": "back"}
+
+DEFAULT_KEYS = {
+    "p1": {"up": "up", "down": "down", "left": "left", "right": "right",
+           "b1": "lctrl", "b2": "lalt", "b3": "space", "b4": "lshift", "b5": "z", "b6": "x",
+           "b7": "c", "b8": "v", "start": "1", "coin": "5"},
+    "p2": {"up": "r", "down": "f", "left": "d", "right": "g",
+           "b1": "a", "b2": "s", "b3": "q", "b4": "w", "b5": "i", "b6": "k",
+           "b7": "j", "b8": "l", "start": "2", "coin": "6"},
+}
+# windowsarcadeloader's own default keys, all cleared so only ours are live (its player 3
+# keys I J K L would collide with player 2's B5-B8).
+WAL_DEFAULT_KEYS = {
+    "p1": "UP DOWN LEFT RIGHT LEFTCTRL LEFTALT SPACE C LEFTSHIFT Z X V 1 5",
+    "p2": "R F D G A S Q W 2 6",
+    "p3": "I K J L RIGHTCTRL RIGHTSHIFT ENTER 3 7",
+    "p4": "KP8 KP2 KP4 KP6 KP0 KPDOT KPENTER 4 8",
+}
+
+# Our key names, as pygame names them (the controls screen) -> ours.
+PYGAME_KEYS = {"left ctrl": "lctrl", "right ctrl": "rctrl", "left alt": "lalt", "right alt": "ralt",
+               "left shift": "lshift", "right shift": "rshift", "return": "enter", "escape": "esc",
+               "[.]": "kpdot", "enter": "kpenter", **{f"[{d}]": f"kp{d}" for d in range(10)}}
+
+_RA_KEYS = {"lshift": "shift", "lctrl": "ctrl", "lalt": "alt", "esc": "escape", "kpdot": "kp_period",
+            "kpenter": "kp_enter", **{str(d): f"num{d}" for d in range(10)},
+            **{f"kp{d}": f"keypad{d}" for d in range(10)}}
+# RetroPad names are SNES positions: its A is east, B south, X north, Y west.
+_RA_BUTTONS = {"up": "up", "down": "down", "left": "left", "right": "right",
+               "b1": "y", "b2": "x", "b3": "r", "b4": "b", "b5": "a", "b6": "r2", "b7": "l", "b8": "l2",
+               "start": "start", "coin": "select"}
+# RetroArch hotkeys on keys the panel uses (rewind R, fullscreen F, slow motion E...): off.
+_RA_HOTKEYS_OFF = ["input_rewind", "input_toggle_fullscreen", "input_reset",
+                   "input_frame_advance", "input_movie_record_toggle", "input_shader_next", "input_shader_prev",
+                   "input_hold_slowmotion", "input_toggle_slowmotion", "input_cheat_index_plus",
+                   "input_cheat_index_minus", "input_cheat_toggle", "input_hold_fast_forward",
+                   "input_toggle_fast_forward", "input_netplay_game_watch", "input_ai_service"]
+_EVDEV = {"lshift": "LEFTSHIFT", "rshift": "RIGHTSHIFT", "lctrl": "LEFTCTRL", "rctrl": "RIGHTCTRL",
+          "lalt": "LEFTALT", "ralt": "RIGHTALT", "kpdot": "KPDOT", "kpenter": "KPENTER", "esc": "ESC"}
+
+
+def resolve(emu_id: str, profile: dict, settings: dict) -> dict | None:
+    """{keyboard: {pN: {panel: key}}, pads: {...}} for this game; None for `controls: native`."""
+    game = profile.get("controls")
+    if game == "native" or (settings.get("emulator_controls") or {}).get(emu_id) == "native":
+        return None
+    layers = [settings.get("controls") or {}, (settings.get("emulator_controls") or {}).get(emu_id) or {},
+              game or {}]
+    keyboard = {p: dict(keys) for p, keys in DEFAULT_KEYS.items()}
+    pads: dict = {}
+    for layer in layers:
+        for p, keys in (layer.get("keyboard") or {}).items():
+            keyboard.setdefault(p, {}).update(keys)
+        pads.update(layer.get("pads") or {})
+    return {"keyboard": keyboard, "pads": pads}
+
+
+def sdl_mappings(pads: dict) -> str:
+    """SDL_GAMECONTROLLERCONFIG lines: each configured panel seen as a standard gamepad."""
+    lines = []
+    for guid, pad in pads.items():
+        binds = ",".join(f"{SDL[p]}:{raw}" for p, raw in pad.get("map", {}).items() if p in SDL and raw)
+        lines.append(f"{guid},{pad.get('name', 'Arcade panel').replace(',', ' ')},{binds},")
+    return "\n".join(lines)
+
+
+def retroarch(controls: dict) -> dict:
+    out = {key: "nul" for key in _RA_HOTKEYS_OFF}
+    for p, keys in controls["keyboard"].items():
+        for panel, key in keys.items():
+            if panel in _RA_BUTTONS:
+                out[f"input_player{p[1:]}_{_RA_BUTTONS[panel]}"] = _RA_KEYS.get(key, key) if key else "nul"
+    if controls["pads"]:
+        out["input_joypad_driver"] = "sdl2"  # reads our SDL mappings
+        out["input_enable_hotkey_btn"] = "4"  # SDL back (Coin) + start = exit, as on Batocera
+        out["input_exit_emulator_btn"] = "6"
+        out["input_pause_toggle_btn"] = "2"  # Coin + B1 (SDL X) pauses, as MAME
+    out["input_pause_toggle"] = "p"  # P pauses (no panel key uses it)
+    return out
+
+
+# windowsarcadeloader gamepad sources -> game buttons
+_WAL_PAD = {"x": "b1", "y": "b2", "r1": "b3", "a": "b4", "b": "b5", "r2": "b6", "l1": "b7", "l2": "b8",
+            "start": "start", "back": "coin"}
+
+
+def wal(controls: dict) -> dict:
+    """A windowsarcadeloader profile layer (`--profile`), merged last: its default keys cleared,
+    ours bound straight to the game's buttons (bN = the game's button N)."""
+    evdev = lambda k: "KEY_" + _EVDEV.get(k, k.upper())
+    tables = {p: {f"KEY_{k}": "none" for k in keys.split()} for p, keys in WAL_DEFAULT_KEYS.items()}
+    for p, keys in controls["keyboard"].items():
+        tables.setdefault(p, {}).update({evdev(key): panel for panel, key in keys.items() if key})
+    return {"input": {"keyboard": tables, "gamepad": dict(_WAL_PAD)}}
+
+
+# MAME input ports per panel button, and its key code names.
+_MAME_PORTS = {"up": "JOYSTICK_UP", "down": "JOYSTICK_DOWN", "left": "JOYSTICK_LEFT", "right": "JOYSTICK_RIGHT",
+               **{f"b{n}": f"BUTTON{n}" for n in range(1, 9)}}
+_MAME_KEYS = {"lctrl": "LCONTROL", "rctrl": "RCONTROL", "lalt": "LALT", "ralt": "RALT", "lshift": "LSHIFT",
+              "rshift": "RSHIFT", "esc": "ESC", "kpdot": "DEL_PAD", "kpenter": "ENTER_PAD",
+              **{f"kp{d}": f"{d}_PAD" for d in range(10)}}
+# Pads by position, as MAME numbers an XInput pad's buttons: 1 A, 2 B, 3 X, 4 Y, 5 LB, 6 RB.
+# shortcut: RT/LT (B6/B8) stay keyboard-only on MAME until checked against a real pad.
+# shortcut: START/SELECT are the XInput names (Windows' default joystick provider); SDL builds
+# (Linux) name them BUTTON8/BUTTON7, check there when a Linux cabinet is tested.
+_MAME_PAD = {"b1": "BUTTON3", "b2": "BUTTON4", "b3": "BUTTON6", "b4": "BUTTON1", "b5": "BUTTON2",
+             "b7": "BUTTON5", "up": "HAT1UP", "down": "HAT1DOWN", "left": "HAT1LEFT", "right": "HAT1RIGHT",
+             "start": "START", "coin": "SELECT"}
+# MAME's own menu (DIP switches, cheats, BIOS...), exit and pause from player 1's pad, as Batocera:
+# Coin + B7 / Coin + Start / Coin + B1.
+_MAME_UI = {"UI_CONFIGURE": "KEYCODE_TAB OR JOYCODE_1_SELECT JOYCODE_1_BUTTON5",
+            "UI_CANCEL": "KEYCODE_ESC OR JOYCODE_1_SELECT JOYCODE_1_START",
+            "UI_PAUSE": "KEYCODE_P OR JOYCODE_1_SELECT JOYCODE_1_BUTTON3"}
+
+
+def mame_ctrlr(controls: dict) -> str:
+    """A MAME controller file (-ctrlr): every player's keys plus pad N by position."""
+    ports = []
+    for p, keys in sorted(controls["keyboard"].items()):
+        n = p[1:]
+        for panel, key in keys.items():
+            if panel in ("start", "coin"):
+                port = f"START{n}" if panel == "start" else f"COIN{n}"
+            else:
+                port = f"P{n}_{_MAME_PORTS[panel]}"
+            seq = [f"KEYCODE_{_MAME_KEYS.get(key, key.upper())}"] if key else []
+            if panel in _MAME_PAD:
+                seq.append(f"JOYCODE_{n}_{_MAME_PAD[panel]}")
+            ports.append(f'      <port type="{port}"><newseq type="standard">{" OR ".join(seq) or "NONE"}</newseq></port>')
+    if controls["pads"]:
+        ports += [f'      <port type="{t}"><newseq type="standard">{seq}</newseq></port>' for t, seq in _MAME_UI.items()]
+    body = "\n".join(ports)
+    return ('<?xml version="1.0"?>\n<mameconfig version="10">\n  <system name="default">\n    <input>\n'
+            f"{body}\n    </input>\n  </system>\n</mameconfig>\n")
+
+
+# Supermodel (Model 3): its inputs per panel position, for player 1 and (suffix 2) player 2.
+# Fighting (Virtua Fighter 3, Fighting Vipers 2): Punch Kick Guard Escape on B1-B4 top row first;
+# soccer (Virtua Striker 2): short pass, long pass, shoot.
+_SM_INPUTS = {"up": ["InputJoyUp"], "down": ["InputJoyDown"], "left": ["InputJoyLeft"], "right": ["InputJoyRight"],
+              "b1": ["InputPunch", "InputShortPass"], "b2": ["InputKick", "InputLongPass"],
+              "b3": ["InputGuard", "InputShoot"], "b4": ["InputEscape"]}
+_SM_KEYS = {"lctrl": "LEFTCTRL", "rctrl": "RIGHTCTRL", "lalt": "LEFTALT", "ralt": "RIGHTALT",
+            "lshift": "LEFTSHIFT", "rshift": "RIGHTSHIFT", "esc": "ESCAPE", "enter": "RETURN",
+            **{f"kp{d}": f"KEYPAD{d}" for d in range(10)}}
+# A pad's buttons as Supermodel numbers them (XInput order, 1-based): A B X Y LB RB Back Start.
+_SM_PAD = {"b1": "BUTTON3", "b2": "BUTTON4", "b3": "BUTTON6", "b4": "BUTTON1", "b5": "BUTTON2", "b7": "BUTTON5",
+           "start": "BUTTON8", "coin": "BUTTON7", "up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT"}
+
+
+def supermodel(controls: dict) -> dict:
+    """Supermodel.ini [Global] input lines for players 1 and 2: keys, plus pad N by position."""
+    out = {}
+    for p in ("p1", "p2"):
+        n, keys = p[1:], controls["keyboard"].get(p, {})
+        for panel in PANEL:
+            names = {"start": [f"InputStart{n}"], "coin": [f"InputCoin{n}"]}.get(
+                panel, [f"{i}{'2' if n == '2' else ''}" for i in _SM_INPUTS.get(panel, [])])
+            key = keys.get(panel)
+            seq = ([f"KEY_{_SM_KEYS.get(key, key.upper())}"] if key else []) + \
+                  ([f"JOY{n}_{_SM_PAD[panel]}"] if panel in _SM_PAD else [])
+            for name in names:
+                out[name] = f'"{",".join(seq) or "NONE"}"'
+    return out
+
+
+# Flycast (NAOMI, NAOMI 2, Atomiswave): its arcade mapping files, SDL scancodes -> its inputs.
+# NAOMI buttons 1-6 are its A B C X Y Z; Coin is D, Service and Test the second d-pad's up/down.
+_FLY_INPUTS = {"up": "btn_dpad1_up", "down": "btn_dpad1_down", "left": "btn_dpad1_left", "right": "btn_dpad1_right",
+               "b1": "btn_a", "b2": "btn_b", "b3": "btn_c", "b4": "btn_x", "b5": "btn_y", "b6": "btn_z",
+               "start": "btn_start", "coin": "btn_d"}
+_SCANCODES = {**{chr(c): c - 93 for c in range(ord("a"), ord("z") + 1)},
+              **{str(d): 29 + d for d in range(1, 10)}, "0": 39, "enter": 40, "esc": 41, "tab": 43, "space": 44,
+              "right": 79, "left": 80, "down": 81, "up": 82, "lctrl": 224, "lshift": 225, "lalt": 226,
+              "rctrl": 228, "rshift": 229, "ralt": 230, "f1": 58, "f2": 59,
+              **{f"kp{d}": 88 + d for d in range(1, 10)}, "kp0": 98, "kpdot": 99, "kpenter": 88}
+# shortcut: pad codes are SDL GameController button numbers (A 0, B 1, X 2, Y 3, Back 4, Start 6,
+# LB 9, RB 10, d-pad 11-14); RT/LT (B6/B8) unmapped on pads. Check on a real pad with Flycast.
+_FLY_PAD = {"b1": 2, "b2": 3, "b3": 10, "b4": 0, "b5": 1, "b7": 9, "start": 6, "coin": 4,
+            "up": 11, "down": 12, "left": 13, "right": 14}
+
+
+def flycast(controls: dict) -> dict[str, str]:
+    """Flycast mapping files (name -> text) for arcade games: the keyboard for every player, and each
+    configured pad (by its name) for player 1 onwards in configuration order."""
+    def mapping(name, binds):
+        lines = [f"bind{n} = {code}:{action}" for n, (code, action) in enumerate(binds)]
+        return f"[emulator]\nmapping_name = {name}\nversion = 3\n\n[digital]\n" + "\n".join(lines) + "\n"
+    keys = [(_SCANCODES["f1"], "btn_dpad2_up"), (_SCANCODES["f2"], "btn_dpad2_down"),
+            (_SCANCODES["esc"], "btn_escape"), (_SCANCODES["p"], "btn_pause")]
+    for p, panel in sorted(controls["keyboard"].items()):
+        port = "" if p == "p1" else str(int(p[1:]) - 1)  # Flycast: no suffix for port 0, then 1-3
+        keys += [(_SCANCODES[k], _FLY_INPUTS[b] + port) for b, k in panel.items()
+                 if b in _FLY_INPUTS and k in _SCANCODES]
+    files = {"SDL_Keyboard_arcade.cfg": mapping("Keyboard", keys)}
+    for pad in controls["pads"].values():
+        name = pad.get("name", "Arcade panel")
+        safe = "".join("-" if c in '/\\:?*|"<>' else c for c in name)
+        files[f"SDL_{safe}_arcade.cfg"] = mapping(name, [(code, _FLY_INPUTS[b]) for b, code in _FLY_PAD.items()])
+    return files

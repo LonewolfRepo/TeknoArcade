@@ -1,11 +1,11 @@
 # System -> where its games live (Batocera-style roms/<folder>), file types, default emulator.
-# `core` is the libretro core name, used only when the emulator is retroarch.
-nes:        {name: Nintendo Entertainment System, extensions: [.nes, .zip, .7z], emulator: retroarch, core: mesen}
-snes:       {name: Super Nintendo, extensions: [.sfc, .smc, .zip, .7z], emulator: retroarch, core: snes9x}
+# `core` is the libretro core name, or a list tried in order (first installed wins); retroarch only.
+nes:        {name: Nintendo Entertainment System, extensions: [.nes, .zip, .7z], emulator: retroarch, core: [mesen, nestopia, fceumm]}
+snes:       {name: Super Nintendo, extensions: [.sfc, .smc, .zip, .7z], emulator: retroarch, core: [snes9x, bsnes]}
 n64:        {name: Nintendo 64, extensions: [.z64, .n64, .v64, .zip], emulator: retroarch, core: mupen64plus_next}
-gba:        {name: Game Boy Advance, extensions: [.gba, .zip], emulator: retroarch, core: mgba}
-megadrive:  {name: Sega Mega Drive / Genesis, extensions: [.md, .bin, .gen, .zip], emulator: retroarch, core: genesis_plus_gx}
-psx:        {name: PlayStation, extensions: [.cue, .chd, .pbp, .m3u], emulator: retroarch, core: swanstation}
+gba:        {name: Game Boy Advance, extensions: [.gba, .zip], emulator: retroarch, core: [mgba, vba_next]}
+megadrive:  {name: Sega Mega Drive / Genesis, extensions: [.md, .bin, .gen, .zip], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
+psx:        {name: PlayStation, extensions: [.cue, .chd, .pbp, .m3u], emulator: retroarch, core: [swanstation, pcsx_rearmed, mednafen_psx]}
 ps2:        {name: PlayStation 2, extensions: [.iso, .chd, .cso], emulator: pcsx2}
 gamecube:   {name: GameCube, extensions: [.iso, .rvz, .gcz], emulator: dolphin}
 dreamcast:  {name: Dreamcast, extensions: [.chd, .cdi, .gdi], emulator: flycast}
@@ -21,9 +21,86 @@ model2:     {name: Sega Model 2, extensions: [.zip], emulator: mame}
 model3:     {name: Sega Model 3, extensions: [.zip], emulator: supermodel}
 namco2x6:   {name: Namco System 246/256, extensions: [.iso, .chd], emulator: pcsx2x6}
 triforce:   {name: Sega Triforce, extensions: [.iso, .gcm], emulator: dolphin}
+# More consoles, handhelds and computers (Batocera folder names; platform: ES-DE's id where it differs).
+mastersystem: {name: Sega Master System, extensions: [.sms, .zip, .7z], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
+gamegear:   {name: Sega Game Gear, extensions: [.gg, .zip, .7z], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
+sega32x:    {name: Sega 32X, extensions: [.32x, .zip, .7z], emulator: retroarch, core: picodrive}
+segacd:     {name: Sega CD / Mega-CD, extensions: [.cue, .chd, .iso, .m3u], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
+saturn:     {name: Sega Saturn, extensions: [.cue, .chd, .ccd, .m3u], emulator: retroarch, core: [mednafen_saturn, kronos, yabause]}
+pcengine:   {name: PC Engine / TurboGrafx-16, extensions: [.pce, .zip, .7z], emulator: retroarch, core: [mednafen_pce_fast, mednafen_pce]}
+pcenginecd: {name: PC Engine CD, extensions: [.cue, .chd, .ccd, .m3u], emulator: retroarch, core: [mednafen_pce_fast, mednafen_pce]}
+gb:         {name: Game Boy, extensions: [.gb, .zip, .7z], emulator: retroarch, core: [gambatte, sameboy, mgba]}
+gbc:        {name: Game Boy Color, extensions: [.gbc, .zip, .7z], emulator: retroarch, core: [gambatte, sameboy, mgba]}
+nds:        {name: Nintendo DS, extensions: [.nds, .zip, .7z], emulator: retroarch, core: [melondsds, melonds, desmume]}
+virtualboy: {name: Virtual Boy, extensions: [.vb, .zip, .7z], emulator: retroarch, core: mednafen_vb}
+ngp:        {name: Neo Geo Pocket, extensions: [.ngp, .zip, .7z], emulator: retroarch, core: mednafen_ngp}
+ngpc:       {name: Neo Geo Pocket Color, extensions: [.ngc, .zip, .7z], emulator: retroarch, core: mednafen_ngp}
+wswan:      {name: WonderSwan, extensions: [.ws, .zip, .7z], emulator: retroarch, core: mednafen_wswan, platform: wonderswan, theme: wonderswan}
+wswanc:     {name: WonderSwan Color, extensions: [.wsc, .zip, .7z], emulator: retroarch, core: mednafen_wswan, platform: wonderswancolor, theme: wonderswancolor}
+atari2600:  {name: Atari 2600, extensions: [.a26, .bin, .zip, .7z], emulator: retroarch, core: stella}
+atari7800:  {name: Atari 7800, extensions: [.a78, .bin, .zip, .7z], emulator: retroarch, core: prosystem}
+lynx:       {name: Atari Lynx, extensions: [.lnx, .zip, .7z], emulator: retroarch, core: [handy, mednafen_lynx], platform: atarilynx, theme: atarilynx}
+colecovision: {name: ColecoVision, extensions: [.col, .zip, .7z], emulator: retroarch, core: [gearcoleco, bluemsx]}
+intellivision: {name: Intellivision, extensions: [.int, .bin, .zip], emulator: retroarch, core: freeintv}
+3do:        {name: 3DO, extensions: [.iso, .chd, .cue], emulator: retroarch, core: opera}
+psp:        {name: PlayStation Portable, extensions: [.iso, .cso, .pbp, .chd], emulator: retroarch, core: ppsspp}
+msx:        {name: MSX, extensions: [.rom, .mx1, .mx2, .dsk, .zip], emulator: retroarch, core: [bluemsx, fmsx], platform: msx, theme: msx}
+c64:        {name: Commodore 64, extensions: [.d64, .t64, .prg, .crt, .zip], emulator: retroarch, core: vice_x64sc}
+amiga500:   {name: Amiga, extensions: [.adf, .hdf, .lha, .zip], emulator: retroarch, core: puae, platform: amiga, theme: amiga}
+dos:        {name: MS-DOS, extensions: [.zip, .dosz, .exe], emulator: retroarch, core: dosbox_pure}
+scummvm:    {name: ScummVM, extensions: [.scummvm, .zip], emulator: retroarch, core: scummvm}
+wii:        {name: Nintendo Wii, extensions: [.iso, .rvz, .wbfs, .wia], emulator: dolphin}
+wiiu:       {name: Nintendo Wii U, extensions: [.wua, .wud, .wux, .rpx], emulator: cemu}
+3ds:        {name: Nintendo 3DS, extensions: [.3ds, .cci, .cxi, .3dsx], emulator: azahar, platform: n3ds, theme: n3ds}
+ps3:        {name: PlayStation 3, extensions: [.ps3, .iso], emulator: rpcs3}
+psvita:     {name: PlayStation Vita, extensions: [.vpk, .psvita], emulator: vita3k}
+xbox:       {name: Microsoft Xbox, extensions: [.iso, .xiso], emulator: xemu}
+# Classic arcade boards, run by MAME (TeknoParrot parity). One folder per board, like Batocera's;
+# MAME finds each game by its zip name, so the board's BIOS zip goes in the same folder.
+# Trailing comment: MAME 0.289 driver, game count, emulation status (good / imperfect / preliminary).
+stv:        {name: Sega ST-V, extensions: [.zip, .7z, .chd], emulator: mame, platform: stv, theme: stv}  # sega/stv: 107 games, 53 imperfect, 54 preliminary
+model1:     {name: Sega Model 1, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # sega/model1: 10 games, 8 imperfect, 2 preliminary
+segas32:    {name: Sega System 32, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # sega/segas32: 63 games, 57 imperfect, 6 preliminary
+hikaru:     {name: Sega Hikaru, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # sega/hikaru: 9 games, all preliminary
+namcos11:   {name: Namco System 11, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # namco/namcos11: 36 games, 35 imperfect, 1 preliminary
+namcos12:   {name: Namco System 12, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # namco/namcos12: 58 games, 54 imperfect, 4 preliminary
+namcos21:   {name: Namco System 21, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # namco/namcos21: 3 games, all imperfect
+namcos22:   {name: Namco System 22, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # namco/namcos22: 42 games, 40 imperfect, 2 preliminary
+namcos23:   {name: Namco System 23, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # namco/namcos23: 31 games, all preliminary
+hornet:     {name: Konami Hornet, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # konami/hornet: 72 games, 14 imperfect, 58 preliminary
+viper:      {name: Konami Viper, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # konami/viper: 37 games, all preliminary (CHD)
+konamim2:   {name: Konami M2, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # konami/konamim2: 9 games, 4 imperfect, 5 preliminary (CHD)
+cojag:      {name: Atari CoJag, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # atari/jaguar: 21 games, 19 good, 2 preliminary
+harddriv:   {name: Atari Hard Drivin' boards, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # atari/harddriv: 55 games, 52 good, 2 imperfect, 1 preliminary
+hng64:      {name: SNK Hyper Neo Geo 64, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # snk/hng64: 7 games, all imperfect
+psikyo:     {name: Psikyo (16-bit, PS4, PS5/SH-2), extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # psikyo/psikyo, psikyo4, psikyosh: 43 games, 40 good, 3 preliminary
+taitotz:    {name: Taito Type Zero, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # taito/taitotz: 10 games, all preliminary (CHD)
+taitojc:    {name: Taito JC System, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # taito/taitojc: 19 games, 17 imperfect, 2 preliminary
+taitopjc:   {name: Taito Power-JC, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # taito/taitopjc: 4 games, all preliminary
+taitofx1:   {name: Taito FX-1 / Sony ZN-1 and ZN-2, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # sony/zn: 107 games, 104 imperfect, 3 preliminary
+taitogn:    {name: Taito G-NET, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # sony/taitogn: 39 games, all imperfect (CHD)
+midzeus:    {name: Midway Zeus, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # williams/midzeus: 16 games, 6 imperfect, 10 preliminary
+vegas:      {name: Midway Vegas, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # williams/vegas: 19 games, 17 good, 2 preliminary (CHD)
+midvunit:   {name: Midway V Unit, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # williams/midvunit: 23 games, all good
+seibuspi:   {name: Seibu SPI, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # seibu/seibuspi: 60 games, 2 good, 58 imperfect
+gaelco3d:   {name: Gaelco 3D, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # gaelco/gaelco3d: 20 games, 19 imperfect, 1 preliminary
+cobra:      {name: Konami Cobra, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # konami/cobra: 2 games, both preliminary (CHD)
+taitoz:     {name: Taito Z System, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # taito/taito_z: 37 games, 3 good, 34 imperfect
+taitoair:   {name: Taito Air System, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # taito/taitoair: 5 games, 2 imperfect, 3 preliminary
+namcofl:    {name: Namco FL, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # namco/namcofl: 5 games, all imperfect
+gticlub:    {name: Konami GTI Club, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # konami/gticlub: 11 games, 9 imperfect, 2 preliminary
+plygonet:   {name: Konami Polygonet, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # konami/plygonet: 2 games, both imperfect
+iteagle:    {name: Incredible Technologies Eagle, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # itech/iteagle: 20 games, all good (CHD)
+crystal:    {name: Brezzasoft Crystal System (VRender0+), extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # misc/crystal: 8 games, 4 imperfect, 4 preliminary
+gaelco4:    {name: Gaelco ATV Track board, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # gaelco/atvtrack: 6 games, all preliminary
+vp101:      {name: ICE VP101, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # ice/vp101: 5 games, all preliminary (CHD)
+mediagx:    {name: Atari Media GX, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # atari/mediagx: 2 games, both preliminary (CHD)
+
 # PC-based arcade. windowsarcadeloader dumps carry a <gameid>.windowsloader file at their root,
 # so the scanner finds them like ROMs. Other PC loaders use hand-written profiles (folders, not files).
-windows-arcade: {name: Windows arcade PCs (Type X, NESiCA, Raw Thrills, RingEdge, Nu, ALLS, Konami...), extensions: [.windowsloader], emulator: windowsarcadeloader}
+# platform: ES-DE's platform id (its scraper's), when it differs from ours.
+# theme: the ES-DE theme's art to show (its system names), when ours has none of its own.
+windows-arcade: {name: Windows Arcade (Type X, NESiCA, Raw Thrills, RingEdge, Nu, ALLS, Konami...), extensions: [.windowsloader], emulator: windowsarcadeloader, theme: pcarcade, platform: arcade}
 chihiro:    {name: Sega Chihiro, extensions: [.xbe, .iso, .chd], emulator: xbased}
 lindbergh:  {name: Sega Lindbergh, extensions: [], emulator: lindbergh-loader}
 namco-n2:   {name: Namco N2, extensions: [], emulator: wangan-arcade-loader}

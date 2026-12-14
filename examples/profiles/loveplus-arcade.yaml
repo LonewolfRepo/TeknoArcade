@@ -1,0 +1,7 @@
+# LovePlus Arcade: the one TeknoParrot Konami PC game windowsarcadeloader has no profile for.
+# spice2x's support is partial (touch works; camera and printer are not emulated yet).
+# The other Konami PC games (DDR 2013, Steel Chronicle, Road Fighters 3D, Silent Scope...) run
+# through windowsarcadeloader like any PC arcade dump.
+name: LovePlus Arcade
+system: konami-pc
+game_dir: /games/arcade/LovePlusArcade/contents

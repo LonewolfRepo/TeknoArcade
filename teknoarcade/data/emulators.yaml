@@ -7,6 +7,7 @@
 #                  its `extra_args` are appended.
 #   config:        file the launcher writes before starting. format: retroarch | kv | ini.
 #                  ini/kv files that already exist are merged into, after a one-time .orig backup.
+#   download:      official source per OS for `teknoarcade install` (see installer.py).
 #   verified:      false = args/config not yet checked against the tool's docs; launch prints a warning.
 
 retroarch:
@@ -33,6 +34,8 @@ retroarch:
     # RetroArch's keyboard defaults speed the game up on Space / hold L: easy to hit by mistake.
     input_toggle_fast_forward: "nul"
     input_hold_fast_forward: "nul"
+  download:
+    windows: {url: "https://buildbot.libretro.com/stable/{version}/windows/x86_64/RetroArch.7z", version_from: libretro/RetroArch}
   verified: true
 
 mame:
@@ -40,7 +43,12 @@ mame:
   ship: bundle
   homepage: https://www.mamedev.org
   exe: {linux: mame, windows: mame.exe}
-  args: ["{rom_name}", "-rompath", "{rom_dir}"]
+  # hiscore: high scores kept between plays (MAME's own plugin and hiscore.dat)
+  # -mouse: a panel's trackball or spinner (USB mice) drives trackball, dial and paddle games
+  args: ["{rom_name}", "-rompath", "{rom_dir}", "-skip_gameinfo", "-plugin", "hiscore", "-mouse"]
+  cwd: "{emu_dir}"    # MAME finds its plugins, hash and ini folders from here
+  download:
+    windows: {github: mamedev/mame, asset: 'mame\d+b_x64\.exe$', sfx: true}
   verified: true
 
 flycast:
@@ -49,6 +57,9 @@ flycast:
   homepage: https://github.com/flyinghead/flycast
   exe: {linux: flycast, windows: flycast.exe}
   args: ["-config", "window:fullscreen=yes", "{rom}"]
+  download:
+    linux: {github: flyinghead/flycast, asset: 'x86_64.*\.AppImage$', appimage: true}
+    windows: {github: flyinghead/flycast, asset: 'win64.*\.zip$', portable: [emu.cfg]}
   verified: true
 
 supermodel:
@@ -59,14 +70,8 @@ supermodel:
   args: ["{rom}", "-fullscreen"]
   # Supermodel reads Config/Supermodel.ini from its working directory.
   config: {file: "{emu_dir}/Config/Supermodel.ini", format: ini, section: Global}
-  # Canonical pad buttons -> Supermodel input names. {pad} and button numbers are 1-based.
-  input:
-    InputStart1: "JOY{pad}_BUTTON{start}"
-    InputCoin1: "JOY{pad}_BUTTON{back}"
-    InputPunch: "JOY{pad}_BUTTON{a}"
-    InputKick: "JOY{pad}_BUTTON{b}"
-    InputGuard: "JOY{pad}_BUTTON{x}"
-    InputEscape: "JOY{pad}_BUTTON{y}"
+  download:
+    windows: {github: trzy/Supermodel, asset: 'windows\.zip$'}
   verified: false
 
 pcsx2:
@@ -75,6 +80,9 @@ pcsx2:
   homepage: https://pcsx2.net
   exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
   args: ["-fullscreen", "-nogui", "--", "{rom}"]
+  download:
+    linux: {github: PCSX2/pcsx2, asset: 'linux-appimage-x64-Qt\.AppImage$', appimage: true}
+    windows: {github: PCSX2/pcsx2, asset: 'windows-x64-Qt\.7z$', portable: [portable.ini]}
   verified: true
 
 pcsx2x6:
@@ -83,6 +91,9 @@ pcsx2x6:
   homepage: https://github.com/PS2Homebrew-arcade/pcsx2x6
   exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
   args: ["-fullscreen", "-nogui", "--", "{rom}"]
+  download:
+    windows: {github: PS2Homebrew-arcade/pcsx2x6, asset: 'windows-x64-Qt\.7z$', portable: [portable.ini]}
+    linux: {github: PS2Homebrew-arcade/pcsx2x6, asset: 'linux-appimage-x64-Qt\.AppImage$', appimage: true}
   verified: false
 
 windowsarcadeloader:
@@ -92,6 +103,8 @@ windowsarcadeloader:
   # Linux build runs Wine/GE-Proton itself, so it is not windows_only. Windows host build is WIP.
   exe: {linux: arcade-launcher, windows: arcade-launcher.exe}
   args: ["run", "{rom}", "--root", "{emu_dir}"]
+  download:
+    windows: {github: aderumier/windowsarcadeloader, asset: 'win64\.zip$'}
   verified: true    # same command as its Batocera generator (docs/IMPLEMENTATION.md 6.4)
 
 xbased:
@@ -100,6 +113,9 @@ xbased:
   homepage: https://github.com/crazyriddler/xbased
   exe: {linux: xbased, windows: xbased.exe}
   args: ["{rom}"]
+  download:
+    windows: {github: crazyriddler/xbased, asset: 'windows-x64\.zip$'}
+    linux: {github: crazyriddler/xbased, asset: 'x86_64\.AppImage$', appimage: true}
   verified: false
 
 wangan-arcade-loader:
@@ -192,6 +208,8 @@ spice2x:
   exe: {windows: spice64.exe}
   args: []          # spice2x detects the game from its working directory
   cwd: "{game_dir}"
+  download:
+    windows: {github: spice2x/spice2x.github.io, asset: '^spice2x-[0-9-]+\.zip$'}
   verified: false
 
 openparrot:
@@ -202,4 +220,68 @@ openparrot:
   exe: {windows: OpenParrotLoader64.exe}
   args: ["OpenParrot64.dll", "{exe_path}"]
   cwd: "{game_dir}"
+  verified: false
+
+# The game menu (step 3). Found like an emulator: emulator_dirs: {es-de: ...} or <data>/emulators/es-de/.
+es-de:
+  license: MIT
+  ship: bundle
+  homepage: https://es-de.org
+  exe: {linux: es-de, windows: ES-DE.exe}
+  args: []
+  verified: true
+
+cemu:
+  license: MPL-2.0
+  ship: bundle
+  homepage: https://cemu.info
+  exe: {linux: cemu, windows: Cemu.exe}
+  args: ["-f", "-g", "{rom}"]
+  download:
+    linux: {github: cemu-project/Cemu, asset: 'x86_64\.AppImage$', appimage: true}
+    windows: {github: cemu-project/Cemu, asset: 'windows-x64\.zip$', portable: [portable]}
+  verified: true
+
+azahar:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://azahar-emu.org
+  exe: {linux: azahar, windows: azahar.exe}
+  args: ["-f", "{rom}"]
+  download:
+    linux: {github: azahar-emu/azahar, asset: '^azahar\.AppImage$', appimage: true}
+    windows: {github: azahar-emu/azahar, asset: 'windows-msvc.*\.zip$'}
+  verified: false
+
+rpcs3:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://rpcs3.net
+  exe: {linux: rpcs3, windows: rpcs3.exe}
+  args: ["--no-gui", "--fullscreen", "{rom}"]
+  download:
+    linux: {github: RPCS3/rpcs3-binaries-linux, asset: '\.AppImage$', appimage: true}
+    windows: {github: RPCS3/rpcs3-binaries-win, asset: '\.7z$'}
+  verified: false
+
+vita3k:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://vita3k.org
+  exe: {linux: Vita3K, windows: Vita3K.exe}
+  args: ["-F", "-r", "{rom}"]
+  download:
+    linux: {github: Vita3K/Vita3K, asset: '^Vita3K-x86_64\.AppImage$', appimage: true}
+    windows: {github: Vita3K/Vita3K, asset: '^windows-latest\.zip$'}
+  verified: false
+
+xemu:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://xemu.app
+  exe: {linux: xemu, windows: xemu.exe}
+  args: ["-full-screen", "-dvd_path", "{rom}"]
+  download:
+    linux: {github: xemu-project/xemu, asset: '^xemu-[0-9.]+-x86_64\.AppImage$', appimage: true}
+    windows: {github: xemu-project/xemu, asset: 'win-x86_64-release\.zip$'}
   verified: false

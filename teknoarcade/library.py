@@ -1,0 +1,268 @@
+"""The game library: the user's game folders brought into ES-DE's ROM folder, with art.
+
+Games are linked, never copied or changed: files as hard links (symbolic links across drives),
+game dumps (folders) as directory junctions. Art (covers, screenshots, title screens) comes
+from libretro's thumbnail collection, by game name, into ES-DE's downloaded_media folder.
+
+settings.yaml:
+    library:
+      folders: [C:/Users/me/Downloads/NES ROMS, D:/Arcade]
+      roms: C:/Users/me/TeknoArcade/roms         # ES-DE's ROM folder (default <data>/roms)
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from .launcher import data_home, load_data, user_settings
+
+# File types that belong to one system only; other types (.zip, .iso, .chd...) need a hint
+# from a folder name (NES ROMS, Genesis, MAME...).
+_UNIQUE = {".nes": "nes", ".sfc": "snes", ".smc": "snes", ".z64": "n64", ".n64": "n64", ".v64": "n64",
+           ".gba": "gba", ".md": "megadrive", ".gen": "megadrive", ".rvz": "gamecube", ".gcz": "gamecube",
+           ".cdi": "dreamcast", ".gdi": "dreamcast", ".xbe": "chihiro", ".sms": "mastersystem", ".gg": "gamegear",
+           ".32x": "sega32x", ".pce": "pcengine", ".gb": "gb", ".gbc": "gbc", ".nds": "nds", ".vb": "virtualboy",
+           ".ngp": "ngp", ".ngc": "ngpc", ".ws": "wswan", ".wsc": "wswanc", ".a26": "atari2600", ".a78": "atari7800",
+           ".lnx": "lynx", ".col": "colecovision", ".d64": "c64", ".adf": "amiga500", ".wbfs": "wii",
+           ".wua": "wiiu", ".rpx": "wiiu", ".3ds": "3ds", ".cci": "3ds", ".vpk": "psvita"}
+_ALIASES = [("nintendo entertainment system", "nes"), ("famicom", "nes"), ("super nintendo", "snes"),
+            ("super famicom", "snes"), ("nintendo 64", "n64"), ("game boy advance", "gba"),
+            ("mega drive", "megadrive"), ("genesis", "megadrive"), ("playstation 2", "ps2"),
+            ("ps2", "ps2"), ("playstation portable", "psp"), ("playstation", "psx"), ("ps1", "psx"), ("psx", "psx"), ("gamecube", "gamecube"),
+            ("dreamcast", "dreamcast"), ("neo geo", "neogeo"), ("master system", "mastersystem"), ("game gear", "gamegear"),
+            ("sega cd", "segacd"), ("mega cd", "segacd"), ("saturn", "saturn"), ("pc engine", "pcengine"),
+            ("turbografx", "pcengine"), ("wii u", "wiiu"), ("arcade", "mame")]
+_SKIP_DIRS = {"bepinex", "__macosx", ".git"}
+
+# libretro-thumbnails playlists per system (github.com/libretro-thumbnails, one repository each)
+LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo - Super Nintendo Entertainment System",
+            "n64": "Nintendo - Nintendo 64", "gba": "Nintendo - Game Boy Advance",
+            "megadrive": "Sega - Mega Drive - Genesis", "psx": "Sony - PlayStation", "ps2": "Sony - PlayStation 2",
+            "gamecube": "Nintendo - GameCube", "dreamcast": "Sega - Dreamcast",
+            "mastersystem": "Sega - Master System - Mark III", "gamegear": "Sega - Game Gear", "sega32x": "Sega - 32X",
+            "segacd": "Sega - Mega-CD - Sega CD", "saturn": "Sega - Saturn", "pcengine": "NEC - PC Engine - TurboGrafx 16",
+            "pcenginecd": "NEC - PC Engine CD - TurboGrafx-CD", "gb": "Nintendo - Game Boy", "gbc": "Nintendo - Game Boy Color",
+            "nds": "Nintendo - Nintendo DS", "virtualboy": "Nintendo - Virtual Boy", "ngp": "SNK - Neo Geo Pocket",
+            "ngpc": "SNK - Neo Geo Pocket Color", "wswan": "Bandai - WonderSwan", "wswanc": "Bandai - WonderSwan Color",
+            "atari2600": "Atari - 2600", "atari7800": "Atari - 7800", "lynx": "Atari - Lynx",
+            "colecovision": "Coleco - ColecoVision", "intellivision": "Mattel - Intellivision", "3do": "The 3DO Company - 3DO",
+            "psp": "Sony - PlayStation Portable", "msx": "Microsoft - MSX", "c64": "Commodore - 64", "amiga500": "Commodore - Amiga",
+            "dos": "DOS", "wii": "Nintendo - Wii", "3ds": "Nintendo - Nintendo 3DS", "ps3": "Sony - PlayStation 3",
+            "psvita": "Sony - PlayStation Vita", "xbox": "Microsoft - Xbox",
+            **{s: "MAME" for s in ("mame", "cps1", "cps2", "cps3", "neogeo", "naomi", "naomi2", "atomiswave",
+                                   "model2", "stv", "model1", "segas32", "hikaru", "namcos11", "namcos12",
+                                   "namcos21", "namcos22", "namcos23", "hornet", "viper", "konamim2", "cojag",
+                                   "harddriv", "hng64", "psikyo", "taitotz", "taitojc", "taitopjc", "taitofx1",
+                                   "taitogn", "midzeus", "vegas", "midvunit", "seibuspi", "gaelco3d", "cobra",
+                                   "taitoz", "taitoair", "namcofl", "gticlub", "plygonet", "iteagle", "crystal",
+                                   "gaelco4", "vp101", "mediagx")}}
+ART = {"covers": "Named_Boxarts", "screenshots": "Named_Snaps", "titlescreens": "Named_Titles"}
+API = "https://api.github.com/repos/libretro-thumbnails"
+RAW = "https://raw.githubusercontent.com/libretro-thumbnails"
+_REGIONS = ["USA", "World", "Europe", "Japan"]
+
+
+def settings() -> dict:
+    lib = dict(user_settings().get("library") or {})
+    lib.setdefault("folders", [])
+    lib["roms"] = Path(lib.get("roms") or data_home() / "roms")
+    return lib
+
+
+def system_for(path: Path, systems: dict) -> str | None:
+    ext = path.suffix.lower()
+    if ext in _UNIQUE:
+        return _UNIQUE[ext]
+    for parent in path.parents:
+        name = parent.name.lower()
+        tokens = set(re.split(r"[^a-z0-9]+", name))
+        for sid, system in systems.items():
+            if sid in tokens and ext in {e.lower() for e in system.get("extensions") or []}:
+                return sid
+        for alias, sid in _ALIASES:
+            if alias in name and ext in {e.lower() for e in systems[sid].get("extensions") or []}:
+                return sid
+    return None
+
+
+def find_games(folder: Path) -> list[tuple[str, Path]]:
+    """(system, file or dump folder) for every game under folder."""
+    systems = load_data("systems.yaml")
+    found, dumps = [], set()
+    for f in sorted(folder.rglob("*")):
+        if not f.is_file() or _SKIP_DIRS & {p.name.lower() for p in f.parents}:
+            continue
+        if f.suffix.lower() == ".windowsloader":  # windowsarcadeloader dump: the whole folder
+            dumps.add(f.parent)
+            found.append(("windows-arcade", f.parent))
+            continue
+        if any(d in f.parents for d in dumps):
+            continue
+        sid = system_for(f, systems)
+        if sid:
+            found.append((sid, f))
+    return found
+
+
+def _link(src: Path, dst: Path) -> str:
+    """Put src at dst without copying it. Returns how, or raises OSError."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.is_dir():
+        if sys.platform.startswith("win"):
+            import _winapi
+            _winapi.CreateJunction(str(src), str(dst))  # no admin rights needed, unlike a symlink
+            return "junction"
+        os.symlink(src, dst, target_is_directory=True)
+        return "symlink"
+    try:
+        os.link(src, dst)
+        return "hard link"
+    except OSError:
+        os.symlink(src, dst)  # another drive: needs Developer Mode on Windows
+        return "symlink"
+
+
+def sync(roms: Path | None = None, log=print) -> list[tuple[str, Path]]:
+    """Link every game of the library folders into the ROM folder; what was added."""
+    lib = settings()
+    roms, added = Path(roms or lib["roms"]), []
+    for folder in map(Path, lib["folders"]):
+        if not folder.is_dir():
+            log(f"missing folder: {folder}")
+            continue
+        for sid, src in find_games(folder):
+            dst = roms / sid / src.name
+            if dst.exists() or dst.is_symlink():
+                continue
+            try:
+                how = _link(src, dst)
+            except OSError as e:
+                log(f"could not add {src.name}: {e}")
+                continue
+            added.append((sid, dst))
+            log(f"added {sid}/{src.name} ({how})")
+    return added
+
+
+# --- art -----------------------------------------------------------------------------------------
+def _clean(name: str) -> str:
+    """libretro's thumbnail file names: these characters become _."""
+    return re.sub(r'[&*/:`<>?\\|"]', "_", name)
+
+
+def _key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"\s*[\(\[].*?[\)\]]", "", name.lower()).replace("&", "and"))
+
+
+def best_match(name: str, available: list[str]) -> str | None:
+    """The thumbnail for a game name: the same title, preferring USA, World, Europe, Japan."""
+    if name in available:
+        return name
+    key = _key(name)
+    same = [a for a in available if _key(a) == key]
+    if not same:
+        return None
+    rank = lambda a: next((n for n, r in enumerate(_REGIONS) if f"({r}" in a or f", {r}" in a), len(_REGIONS))
+    return min(same, key=lambda a: (rank(a), len(a)))
+
+
+def _get(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "TeknoArcade"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read()
+
+
+_listings: dict[str, list[str]] = {}
+
+
+def _repo(playlist: str) -> str:
+    return playlist.replace(" ", "_")
+
+
+def listing(playlist: str, kind: str) -> list[str]:
+    """Names (without .png) in one libretro thumbnail folder, from its GitHub repository."""
+    key = f"{playlist}/{kind}"
+    if key not in _listings:
+        root = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/master"))
+        sha = next((t["sha"] for t in root["tree"] if t["path"] == kind), None)
+        tree = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/{sha}"))["tree"] if sha else []
+        _listings[key] = [t["path"][:-4] for t in tree if t["path"].endswith(".png")]
+    return _listings[key]
+
+
+def image(playlist: str, kind: str, name: str) -> bytes:
+    data = _get(f"{RAW}/{_repo(playlist)}/master/{kind}/{urllib.parse.quote(name)}.png")
+    if not data.startswith(b"\x89PNG") and len(data) < 512:  # a git symlink: its text is the real file name
+        target = data.decode("utf-8", "replace").strip()
+        data = _get(f"{RAW}/{_repo(playlist)}/master/{kind}/{urllib.parse.quote(target)}")
+    return data
+
+
+def mame_titles(names: list[str]) -> dict[str, str]:
+    """Arcade ROM set names (sf2) -> their titles, from MAME if it is installed."""
+    from .launcher import LaunchError, find_exe, host_os
+    try:
+        exe = find_exe("mame", load_data("emulators.yaml")["mame"], host_os())
+        out = subprocess.run([str(exe), "-listfull", *names], capture_output=True, text=True, timeout=60).stdout
+    except (LaunchError, OSError, subprocess.SubprocessError):
+        return {}
+    return {m.group(1): m.group(2) for m in re.finditer(r'^(\S+)\s+"(.*)"$', out, re.M)}
+
+
+def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=print) -> int:
+    """Download missing covers, screenshots and title screens; how many images were saved.
+    names: file stem -> game title where the file name is not the title (arcade sets)."""
+    misses_file = data_home() / "art-misses.json"
+    misses = set(json.loads(misses_file.read_text())) if misses_file.exists() else set()
+    saved = 0
+    for sid, playlist in LIBRETRO.items():
+        folder = roms / sid
+        if not folder.is_dir():
+            continue
+        games = [f for f in sorted(folder.rglob("*")) if f.is_file() and not f.name.startswith(".")]
+        if playlist == "MAME":
+            names = {**mame_titles([g.stem for g in games]), **(names or {})}
+        for game in games:
+            rel = game.relative_to(folder).with_suffix(".png")
+            title = _clean((names or {}).get(game.stem, game.stem))
+            for media_kind, kind in ART.items():
+                target = media / sid / media_kind / rel
+                tag = f"{sid}/{media_kind}/{rel.as_posix()}"
+                if target.exists() or tag in misses:
+                    continue
+                try:
+                    match = best_match(title, listing(playlist, kind))
+                    if match is None:
+                        misses.add(tag)
+                        continue
+                    data = image(playlist, kind, match)
+                except OSError as e:
+                    log(f"art: {e}")
+                    return saved  # offline: try again next time
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+                saved += 1
+            log(f"art: {sid}/{game.name}")
+    misses_file.parent.mkdir(parents=True, exist_ok=True)
+    misses_file.write_text(json.dumps(sorted(misses)))
+    return saved
+
+
+def add_folder(folder: str | Path) -> None:
+    import yaml
+    path = data_home() / "settings.yaml"
+    data = user_settings()
+    lib = data.setdefault("library", {})
+    folders = lib.setdefault("folders", [])
+    folder = str(Path(folder).resolve())
+    if folder not in folders:
+        folders.append(folder)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")

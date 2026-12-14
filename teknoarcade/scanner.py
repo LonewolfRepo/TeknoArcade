@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from .launcher import load_data
+from .launcher import LaunchError, load_data, load_profile
 
 
 def scan(root: str | Path) -> list[dict]:
@@ -23,6 +23,18 @@ def scan(root: str | Path) -> list[dict]:
                 found.append({"id": f"{system_id}-{_slug(f.stem)}", "name": f.stem,
                               "system": system_id, "rom": str(f.resolve())})
     return found
+
+
+def profile_for_file(path: str | Path, system: str | None, profiles_dir: str | Path) -> dict:
+    """A game file launched directly (from ES-DE): its saved profile if scanned, else a fresh one."""
+    path = Path(path).resolve()
+    system = system or path.parent.name
+    if system not in load_data("systems.yaml"):
+        raise LaunchError(f"unknown system {system!r}: pass --system")
+    saved = Path(profiles_dir) / f"{system}-{_slug(path.stem)}.yaml"
+    if saved.exists():
+        return load_profile(saved)
+    return {"id": f"{system}-{_slug(path.stem)}", "name": path.stem, "system": system, "rom": str(path)}
 
 
 def write_profiles(games: list[dict], profiles_dir: str | Path) -> list[Path]:
