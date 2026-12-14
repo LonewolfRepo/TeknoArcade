@@ -120,7 +120,7 @@ def _kv(key, value, quote: bool) -> str:
     return f'{key} = "{value}"' if quote else f"{key} = {value}"
 
 
-def prepare(profile: dict, os_name: str | None = None) -> Launch:
+def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) -> Launch:
     os_name = os_name or host_os()
     systems, emulators = load_data("systems.yaml"), load_data("emulators.yaml")
     system = systems.get(profile["system"])
@@ -195,10 +195,17 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         wal_layer = feedback.wal(fb)
         if panel:
             wal_layer["input"].update(controls.wal(panel)["input"])
+        if panel:
+            wal_layer["input"]["pad_layout"] = False  # our table is by panel position already: WAL must not move it
+        _deep_merge(wal_layer, user_settings().get("wal") or {})  # every game's (devices per player...)
         _deep_merge(wal_layer, profile.get("wal") or {})  # the game's own settings (game_settings.py)
         layer = work_dir / "teknoarcade.yaml"
         launch.files[str(layer)] = yaml.safe_dump(wal_layer, sort_keys=False)
         cmd += ["--profile", str(layer)]
+        if test_menu:  # the cabinet's test switch held while the game boots
+            script = work_dir / "test-menu.txt"
+            launch.files[str(script)] = "1.0 p1 test\n5.0 p1 -\n"
+            cmd += ["--input-script", str(script)]
     elif emu_id == "mame":
         cmd += feedback.mame_args(fb)
     elif emu_id == "supermodel":

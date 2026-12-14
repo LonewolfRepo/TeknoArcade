@@ -62,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     lp.add_argument("profile", help="profile file, a profile id from the profiles folder, or a game file")
     lp.add_argument("--system", help="system of a game file (default: its folder name)")
     lp.add_argument("--dry-run", action="store_true", help="print the command and config files, start nothing")
+    lp.add_argument("--test-menu", action="store_true", help="start in the cabinet's test (operator) menu")
     lp.add_argument("--show-errors", action="store_true", help="a full-screen message when the game fails (the menu's)")
     sub.add_parser("controls", help="full-screen controls screen (needs: pip install teknoarcade[ui])")
     op = sub.add_parser("outputs", help="show a game's lamps, recoil and force feedback live (MAME network outputs)")
@@ -69,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
     mp = sub.add_parser("menu", help="open the game menu (ES-DE) full screen, its systems refreshed first")
     mp.add_argument("--roms", help="the ROM folder ES-DE shows (default: settings library.roms)")
+    sub.add_parser("update", help="update TeknoArcade itself, then its emulators' cores and theme")
     ip = sub.add_parser("install", help="download missing emulators, RetroArch cores and the game-tiles theme")
     ip.add_argument("emulators", nargs="*", help="only these (default: every one with an official download)")
     lb = sub.add_parser("library", help="your game folders in the menu, with covers, screenshots and title screens")
@@ -120,6 +122,13 @@ def main(argv: list[str] | None = None) -> int:
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
+        elif args.cmd == "update":
+            import subprocess
+            repo = Path(__file__).resolve().parent.parent
+            if not (repo / ".git").exists():
+                print("installed as a package: pip install --upgrade teknoarcade", file=sys.stderr)
+                return 1
+            return subprocess.call(["git", "-C", str(repo), "pull", "--ff-only"])
         elif args.cmd == "install":
             from . import installer
             problems = installer.setup(args.emulators)
@@ -152,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
                 profile = launcher.load_profile(path)
             else:
                 profile = scanner.profile_for_file(path, args.system, profiles_dir)
-            launch = launcher.prepare(profile)
+            launch = launcher.prepare(profile, test_menu=args.test_menu)
             for w in launch.warnings:
                 print(f"warning: {w}", file=sys.stderr)
             if args.dry_run:

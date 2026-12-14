@@ -478,6 +478,9 @@ def game_settings_menu(scr):
             return
         name, path, profile = games[gi]
         opts = game_settings.options_for(profile)
+        system = launcher.load_data("systems.yaml").get(profile["system"], {})
+        if profile.get("emulator", system.get("emulator")) == "windowsarcadeloader":
+            opts = [None, *opts]  # None: the test menu action
         if not opts:
             scr.message(name, ["This game has no settings of its own here.",
                                "Its emulator's own menu has them (MAME: Tab, RetroArch: F1)."], "Game settings")
@@ -485,11 +488,19 @@ def game_settings_menu(scr):
             continue
         i = 0
         while True:
-            items = [(f"{o.label}: {o.show(o.get(profile))}", o.description) for o in opts]
+            items = [("Open the test menu", "The operator menu: coins, sound, calibration... F2 / R3 if it doesn't open")
+                     if o is None else (f"{o.label}: {o.show(o.get(profile))}", o.description) for o in opts]
             i = scr.menu(name, items, "Game settings", start=i)
             if i is None:
                 break
             o = opts[i]
+            if o is None:
+                try:
+                    launcher.run(launcher.prepare(profile, test_menu=True))
+                except launcher.LaunchError as e:
+                    scr.message("The game can't start", [str(e)], name)
+                    scr.nav()
+                continue
             value = type_text(scr, o.label, o.get(profile), name) if o.kind == "text" else o.next(o.get(profile))
             if value is not None:
                 o.set(profile, value)
@@ -554,6 +565,44 @@ def library_menu(scr):
             scr.nav()
 
 
+def open_wal_setup(scr):
+    """windowsarcadeloader's own tool: wheel calibration (all its games read wheels through it),
+    the shifter and gun mapping per game."""
+    import subprocess
+    try:
+        exe = launcher.find_exe("windowsarcadeloader", launcher.load_data("emulators.yaml")["windowsarcadeloader"],
+                                launcher.host_os())
+    except launcher.LaunchError as e:
+        scr.message("Not installed", [str(e)], "Wheel, shifter & gun setup")
+        scr.nav()
+        return
+    scr.message("Wheel, shifter & gun setup", ["Opening the setup tool:", "Wheel calibration: calibrate wheels and pedals.",
+                                               "A game's Controls: map a shifter or a gun.", "Close it to come back here."])
+    subprocess.call([str(exe), "gui", "--root", str(exe.parent)], cwd=exe.parent)
+
+
+def players_menu(scr, settings, save):
+    """Pin a device (wheel, gun, pad) to a player: windowsarcadeloader's input.devices, every game."""
+    devices = settings.setdefault("wal", {}).setdefault("input", {}).setdefault("devices", {})
+    while True:
+        names = sorted({j.get_name() for j in scr.pads.values()} | set(devices))
+        if not names:
+            scr.message("No controllers", ["Connect a wheel, gun or pad first."], "Controllers per player")
+            scr.nav()
+            return
+        show = lambda n: f"Player {devices[n]['player']}" if n in devices else "In connection order"
+        i = scr.menu("Controllers per player", [(f"{n}: {show(n)}", "Enter: next player") for n in names], "Controls")
+        if i is None:
+            return
+        n = names[i]
+        player = devices.get(n, {}).get("player", 0) + 1
+        if player > 4:
+            devices.pop(n, None)
+        else:
+            devices[n] = {**devices.get(n, {}), "player": player}
+        save()
+
+
 def first_run(size=None) -> None:
     """The first start: controller, game folder, emulators, then the menu. Each step can be skipped."""
     scr = Screen(size)
@@ -600,6 +649,8 @@ def main(size=None) -> int:
             ("Game library", "Your game folders, with box art, screenshots and title screens"),
             ("Game settings", "Free play, volume, screen, cards, linked cabinets... for one game"),
             ("Troubleshooting", "What happened the last time a game started"),
+            ("Wheel, shifter & gun setup", "Calibrate a wheel and pedals, map a shifter or a gun (PC arcade games)"),
+            ("Controllers per player", "Which wheel, gun or pad is player 1, 2, 3 or 4"),
             ("Reset to defaults", "Back to the standard arcade keys")])  # Esc / B leaves
         if choice is None:
             return 0
@@ -640,6 +691,10 @@ def main(size=None) -> int:
             scr.message("Last game start", [line[:110] for line in lines], "Troubleshooting")
             scr.nav()
         elif choice == 8:
+            open_wal_setup(scr)
+        elif choice == 9:
+            players_menu(scr, settings, save)
+        elif choice == 10:
             if scr.menu("Reset every control setting?", ["No", "Yes, reset"], "Reset") == 1:
                 settings.pop("controls", None)
                 settings.pop("emulator_controls", None)

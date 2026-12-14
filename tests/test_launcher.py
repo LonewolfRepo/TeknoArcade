@@ -20,6 +20,8 @@ def home(tmp_path, monkeypatch):
 
 
 def install(home, emu_id, exe):
+    if launcher.host_os() == "windows" and "." not in exe:
+        exe += ".exe"  # the lookup is by the host's exe name
     p = home / "emulators" / emu_id / exe
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text("")
@@ -358,3 +360,14 @@ def test_retroarch_crt_look(home):
                "settings": {"video_scale_integer": "true"}}
     cfg = next(v for k, v in launcher.prepare(profile, "linux").files.items() if k.endswith("retroarch.cfg"))
     assert f'video_shader = "{preset}"' in cfg and 'video_scale_integer = "true"' in cfg
+
+
+def test_test_menu_and_players(home):
+    install(home, "windowsarcadeloader", "arcade-launcher")
+    settings(home, {"wal": {"input": {"devices": {"Logitech G29": {"player": 2}}}}})
+    profile = {"id": "tmnt", "name": "TMNT", "system": "windows-arcade", "rom": "/g/TMNT/tmnt.windowsloader"}
+    launch = launcher.prepare(profile, "linux", test_menu=True)
+    script = launch.cmd[launch.cmd.index("--input-script") + 1]
+    assert launch.files[script].startswith("1.0 p1 test")
+    layer = yaml.safe_load(launch.files[launch.cmd[launch.cmd.index("--profile") + 1]])
+    assert layer["input"]["devices"] == {"Logitech G29": {"player": 2}} and layer["input"]["pad_layout"] is False
