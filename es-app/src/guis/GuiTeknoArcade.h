@@ -3,33 +3,104 @@
 //  TeknoArcade
 //  GuiTeknoArcade.h
 //
-//  TeknoArcade's Settings pages drawn as this menu's own lists. TeknoArcade describes each
-//  page (python -m teknoarcade settings-api, see its settings_api.py) and keeps the settings;
-//  this draws the rows, captures keys and pad inputs, and sends the changes back.
+//  TeknoArcade's Settings as full-screen pages of this menu: the list on the left, what the
+//  highlighted row does on the right (or the arcade panel, for keys), the path on top.
+//  TeknoArcade describes each page (python -m teknoarcade settings-api, see its
+//  settings_api.py) and keeps the settings; this draws them, edits them in place, captures
+//  keys and pad inputs, and sends the changes back when the page closes.
 //
 
 #ifndef ES_APP_GUIS_GUI_TEKNOARCADE_H
 #define ES_APP_GUIS_GUI_TEKNOARCADE_H
 
-#include "guis/GuiSettings.h"
+#include "GuiComponent.h"
+#include "components/ImageComponent.h"
+#include "components/TextComponent.h"
 
 #include <rapidjson/document.h>
 
-class GuiTeknoArcade : public GuiSettings
+#include <atomic>
+#include <map>
+#include <memory>
+#include <thread>
+
+#include <SDL2/SDL_joystick.h>
+
+class GuiTeknoArcade : public GuiComponent
 {
 public:
-    // Open a page (id "" is the top Settings list) on top of the current menu.
-    static void open(const std::string& page, int cursor = 0);
+    // Open a page (id "" is the top Settings page) full screen, on top of what is shown.
+    static void open(const std::string& page);
+    ~GuiTeknoArcade();
+
+    bool input(InputConfig* config, Input input) override;
+    void update(int deltaTime) override;
+    void render(const glm::mat4& parentTrans) override;
+    std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    GuiTeknoArcade(const std::string& page, const rapidjson::Value& reply, int cursor);
+    struct Row {
+        std::string id, type, label, help, icon, value, confirm, busy;
+        bool on {false};
+        std::vector<std::pair<std::string, std::string>> choices; // value, shown
+        size_t choice {0};
+        std::string startValue; // to send only what changed
+        std::vector<std::pair<std::string, std::string>> steps; // wizard: panel id, prompt
+        std::vector<std::string> items;
+        int seconds {6};
+        std::shared_ptr<TextComponent> labelText, valueText;
+        std::shared_ptr<ImageComponent> iconImage;
+    };
+    enum class Mode { LIST, CONFIRM, CAPTURE, KEEP, BUSY };
 
-    void addRows(const rapidjson::Value& rows, int cursor);
+    GuiTeknoArcade(const std::string& page);
+    void load(const rapidjson::Value& reply);
     void reload();
-    // An action, a captured key or a finished controller setup, sent as {"do": id, "value": ...}.
+    void sendChanges();
+    void showValue(Row& row);
+    void showSide();
+    void accept();
+    void change(int dir);
+    void move(int dir);
     void doAction(const std::string& id, const std::string& valueJson, const std::string& busy);
+    void startCapture(bool pads);
+    void captured(const std::string& json); // "" when skipped, by a timeout
+    void endCapture();
+    std::string currentStepPanel() const;
 
+    float mScale;
     std::string mPage;
+    std::vector<Row> mRows;
+    int mCursor;
+    int mFirst;
+    Mode mMode;
+
+    std::shared_ptr<TextComponent> mTitle, mCrumb, mSideTitle, mSideText, mSideItems, mNote;
+    std::shared_ptr<ImageComponent> mLogo, mSideIcon;
+    std::string mMessage;
+    std::map<std::string, std::string> mPanel; // panel id -> key label, for the drawn panel
+    std::map<std::string, std::shared_ptr<TextComponent>> mPanelText;
+
+    // capture (a key row, or the steps of a controller setup)
+    struct Pad {
+        SDL_Joystick* js;
+        std::vector<unsigned char> buttons, hats;
+        std::vector<int> axes;
+    };
+    std::vector<Pad> mPads;
+    bool mCapturePads;
+    int mLeft;
+    size_t mStep;
+    std::vector<std::pair<std::string, std::string>> mGot; // panel id, value json
+
+    // a long action on another thread
+    std::thread mThread;
+    std::atomic<bool> mFinished;
+    std::shared_ptr<rapidjson::Document> mReply;
+    std::shared_ptr<bool> mOk;
+
+    int mHeld; // -1 up, 1 down, 0 none: held for repeat
+    int mHeldTime;
 };
 
 #endif // ES_APP_GUIS_GUI_TEKNOARCADE_H

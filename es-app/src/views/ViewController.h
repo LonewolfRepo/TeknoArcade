@@ -95,11 +95,7 @@ public:
     }
 
     void onFileChanged(FileData* file, bool reloadGamelist);
-    void triggerGameLaunch(FileData* game)
-    {
-        mGameToLaunch = game;
-        mWindow->setBlockInput(true);
-    };
+    void triggerGameLaunch(FileData* game);
     const bool getGameLaunchTriggered() { return (mGameToLaunch != nullptr); }
 
     bool input(InputConfig* config, Input input) override;

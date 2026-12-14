@@ -19,3 +19,9 @@ Each TeknoArcade Settings row opens a native list. TeknoArcade describes the pag
 and keeps the settings; this draws switches, choices, texts and actions, captures keys
 (and, for controller setup, raw joystick buttons, hats and axes straight from SDL), and sends
 the changes back when a page closes. Long actions run on a thread behind a "please wait" box.
+
+Since then the pages are full screen (the mockup Satish approved): GuiTeknoArcade is its own
+screen, not a menu box. The Settings system's tile (and its entry) open it instead of a game
+list or a launch (ViewController::goToGamelist / triggerGameLaunch). Icons are Material Icons
+(Apache-2.0) in resources/graphics/teknoarcade; the font is Inter (OFL-1.1) in
+resources/fonts/teknoarcade.

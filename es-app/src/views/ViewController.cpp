@@ -31,6 +31,7 @@
 #include "guis/GuiApplicationUpdater.h"
 #include "guis/GuiGameImporter.h"
 #include "guis/GuiMenu.h"
+#include "guis/GuiTeknoArcade.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "guis/GuiTextEditPopup.h"
 #include "utils/LocalizationUtil.h"
@@ -732,6 +733,12 @@ void ViewController::goToPrevGamelist()
 
 void ViewController::goToGamelist(SystemData* system)
 {
+    // TeknoArcade's Settings tile: its full-screen Settings pages, not a list of entries.
+    if (system->getName() == "teknoarcade" &&
+        !Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
+        GuiTeknoArcade::open("");
+        return;
+    }
     bool wrapFirstToLast {false};
     bool wrapLastToFirst {false};
     bool slideTransitions {false};
@@ -1014,6 +1021,18 @@ void ViewController::onFileChanged(FileData* file, bool reloadGamelist)
     auto it = mGamelistViews.find(file->getSystem());
     if (it != mGamelistViews.cend())
         it->second->onFileChanged(file, reloadGamelist);
+}
+
+void ViewController::triggerGameLaunch(FileData* game)
+{
+    // TeknoArcade's Settings entry: its full-screen Settings pages, here in the menu.
+    if (game->getSourceFileData()->getSystem()->getName() == "teknoarcade" &&
+        !Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
+        GuiTeknoArcade::open("");
+        return;
+    }
+    mGameToLaunch = game;
+    mWindow->setBlockInput(true);
 }
 
 void ViewController::launch(FileData* game)
