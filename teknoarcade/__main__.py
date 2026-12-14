@@ -6,7 +6,7 @@ import shlex
 import sys
 from pathlib import Path
 
-from . import esde, launcher, scanner
+from . import esde, launcher, library, scanner
 
 
 def profile_names(profiles_dir: Path) -> dict[str, str]:
@@ -20,6 +20,17 @@ def profile_names(profiles_dir: Path) -> dict[str, str]:
         if prof.get("rom"):
             names[Path(prof["rom"]).stem] = prof["name"]
     return names
+
+
+def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool) -> None:
+    """New games from the library folders into ES-DE's ROM folder, its lists, then missing art."""
+    roms = Path(roms) if roms else library.settings()["roms"]
+    added = library.sync(roms)
+    print(f"{len(added)} new games")
+    path = esde.write(systems_file, roms, names)
+    if art:
+        saved = library.fetch_art(roms, path.parent.parent / "downloaded_media", names, log=lambda m: None)
+        print(f"{saved} new pictures")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,7 +49,13 @@ def main(argv: list[str] | None = None) -> int:
     op.add_argument("--port", type=int, help="default: settings feedback.outputs.port, else 8000")
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
     mp = sub.add_parser("menu", help="open the game menu (ES-DE) full screen, its systems refreshed first")
-    mp.add_argument("--roms", help="the ROM folder ES-DE shows (adds the TeknoArcade settings entries)")
+    mp.add_argument("--roms", help="the ROM folder ES-DE shows (default: settings library.roms)")
+    lb = sub.add_parser("library", help="your game folders in the menu, with covers, screenshots and title screens")
+    lsub = lb.add_subparsers(dest="action", required=True)
+    la = lsub.add_parser("add", help="add a game folder (games are linked, never copied or changed)")
+    la.add_argument("folder")
+    ls = lsub.add_parser("sync", help="bring new games into the menu and download missing art")
+    ls.add_argument("--no-art", action="store_true")
     ep = sub.add_parser("esde", help="write ES-DE's custom systems file so ES-DE launches games through TeknoArcade")
     ep.add_argument("--out", help=f"default: {esde.default_path()}")
     ep.add_argument("--roms", help="ES-DE's ROM folder: adds the TeknoArcade settings entries there")
@@ -72,8 +89,18 @@ def main(argv: list[str] | None = None) -> int:
             return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
         elif args.cmd == "menu":
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
-            esde.write(esde.default_path(exe), args.roms, profile_names(profiles_dir))
+            sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
+        elif args.cmd == "library":
+            if args.action == "add":
+                library.add_folder(args.folder)
+                print(f"added {args.folder}")
+            try:
+                exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+            except launcher.LaunchError:
+                exe = None
+            sync_library(esde.default_path(exe), None, profile_names(profiles_dir),
+                         art=args.action == "add" or not args.no_art)
         elif args.cmd == "esde":
             print(f"wrote {esde.write(args.out, args.roms, profile_names(profiles_dir))}")
         elif args.cmd == "launch":

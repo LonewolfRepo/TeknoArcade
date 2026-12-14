@@ -436,6 +436,64 @@ def feedback_menu(scr: Screen, settings: dict, save) -> None:
         save()
 
 
+def pick_folder(scr, crumb):
+    """Browse to a folder with the arrows; the chosen folder, or None."""
+    here = None  # None: the drives (Windows) or / and home
+    while True:
+        if here is None:
+            roots = ([Path(f"{d}:/") for d in "CDEFGHIJKLMNOPQRSTUVWXYZ" if Path(f"{d}:/").exists()]
+                     if launcher.host_os() == "windows" else [Path.home(), Path("/")])
+            dirs, items = roots, [str(r) for r in roots]
+        else:
+            try:
+                dirs = sorted((d for d in here.iterdir() if d.is_dir() and not d.name.startswith(".")),
+                              key=lambda d: d.name.lower())
+            except OSError:
+                dirs = []
+            items = [("Use this folder", str(here)), ("Up one folder", "")] + [d.name for d in dirs]
+        i = scr.menu("Choose a game folder", items, crumb)
+        if i is None:
+            return None
+        if here is None:
+            here = dirs[i]
+        elif i == 0:
+            return here
+        elif i == 1:
+            here = None if here.parent == here else here.parent
+        else:
+            here = dirs[i - 2]
+
+
+def library_menu(scr):
+    from . import esde, library
+    from .__main__ import profile_names, sync_library
+    choice = 0
+    while True:
+        folders = library.settings()["folders"]
+        choice = scr.menu("Game library", start=choice or 0, items=[
+            ("Add a game folder", "Games are linked into the menu, never copied or changed"),
+            ("Refresh games and art", "Find new games and download box art, screenshots and title screens"),
+            *[(f, "A library folder") for f in folders]])
+        if choice is None:
+            return
+        if choice == 0:
+            folder = pick_folder(scr, "Game library")
+            if folder is None:
+                continue
+            library.add_folder(folder)
+        if choice in (0, 1):
+            scr.message("Updating the library", ["Finding games and art...", "This can take a few minutes the first time."],
+                        "Game library")
+            try:
+                exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+            except launcher.LaunchError:
+                exe = None
+            sync_library(esde.default_path(exe), None, profile_names(launcher.data_home() / "profiles"), art=True)
+            scr.message("Library updated", ["New games and art are in the menu.", "Restart the menu to see them."],
+                        "Game library")
+            scr.nav()
+
+
 def main(size=None) -> int:
     scr = Screen(size)
     settings = launcher.user_settings()
@@ -448,6 +506,7 @@ def main(size=None) -> int:
             ("Keys for one emulator", "Only that emulator's games"),
             ("Keys for one game", "Just this game"),
             ("Force feedback & outputs", "Wheel force feedback, cabinet lamps and recoil, light guns"),
+            ("Game library", "Your game folders, with box art, screenshots and title screens"),
             ("Reset to defaults", "Back to the standard arcade keys")])  # Esc / B leaves
         if choice is None:
             return 0
@@ -478,6 +537,8 @@ def main(size=None) -> int:
         elif choice == 4:
             feedback_menu(scr, settings, save)
         elif choice == 5:
+            library_menu(scr)
+        elif choice == 6:
             if scr.menu("Reset every control setting?", ["No", "Yes, reset"], "Reset") == 1:
                 settings.pop("controls", None)
                 settings.pop("emulator_controls", None)

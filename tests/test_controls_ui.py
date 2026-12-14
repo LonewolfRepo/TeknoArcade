@@ -62,3 +62,20 @@ def test_setup_saves_only_when_kept(home, monkeypatch):
     controls_ui.wizard(scr, settings, "p1")
     assert settings["controls"]["keyboard"]["p1"]["up"] == "w"
     assert yaml.safe_load((home / "settings.yaml").read_text())["controls"]["keyboard"]["p1"]["up"] == "w"
+
+
+def test_library_add_folder(home, tmp_path, monkeypatch):
+    from teknoarcade import __main__ as cli, library
+    games = tmp_path / "games"
+    (games / "NES ROMS").mkdir(parents=True)
+    monkeypatch.setattr(controls_ui.Path, "home", classmethod(lambda cls: games))
+    synced = []
+    monkeypatch.setattr(cli, "sync_library", lambda *a, **k: synced.append(k))
+    scr = controls_ui.Screen((640, 480))
+    # main: Game library; library: Add; picker: home, NES ROMS, Use this folder; message; back, back
+    answers = iter(["down"] * 5 + ["ok", "ok", "ok", "down", "down", "ok", "ok", "ok", "back", "back"])
+    monkeypatch.setattr(scr, "nav", lambda: next(answers))
+    monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
+    controls_ui.main()
+    assert library.settings()["folders"] == [str(games / "NES ROMS")]
+    assert synced == [{"art": True}]

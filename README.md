@@ -92,6 +92,18 @@ FFB Arcade Plugin and Output Blaster are not bundled: their licenses are not con
 `teknoarcade esde` writes ES-DE's `custom_systems/es_systems.xml` so that every system launches
 through `teknoarcade launch <file> --system <id>`. A game that was scanned uses its profile.
 
+## Game library with art
+
+```
+teknoarcade library add "D:/Games/NES ROMS"   # any folder; games are linked, never copied or changed
+teknoarcade library sync                       # new games into the menu, plus missing art
+```
+
+Also in the settings screen under **Game library**. Systems come from the file type or the folder
+name (`NES ROMS`, `Genesis`, `MAME`...); a folder holding a `.windowsloader` file is one PC arcade game.
+Box art, screenshots and title screens come from [libretro-thumbnails](https://thumbnails.libretro.com)
+by game name into ES-DE's `downloaded_media`. `teknoarcade menu` refreshes both before it opens.
+
 ## windowsarcadeloader on Windows (tested on TMNT)
 
 - Keep the release's `payloads` folder where `arcade-launcher.exe` expects it (`dist\payloads`).
