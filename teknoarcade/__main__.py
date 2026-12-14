@@ -61,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     ep = sub.add_parser("esde", help="write ES-DE's custom systems file so ES-DE launches games through TeknoArcade")
     ep.add_argument("--out", help=f"default: {esde.default_path()}")
     ep.add_argument("--roms", help="ES-DE's ROM folder: adds the TeknoArcade settings entries there")
+    vp = sub.add_parser("verify", help="check game files: MAME sets, windowsarcadeloader dumps, readable ROMs")
+    vp.add_argument("games", nargs="*", help="game files or profile ids (default: every game in the ROM folder)")
     args = ap.parse_args(argv)
 
     profiles_dir = launcher.data_home() / "profiles"
@@ -109,6 +111,12 @@ def main(argv: list[str] | None = None) -> int:
                 exe = None
             sync_library(esde.default_path(exe), None, profile_names(profiles_dir),
                          art=args.action == "add" or not args.no_art)
+        elif args.cmd == "verify":
+            from . import verify
+            results = verify.verify(args.games)
+            for _, line in results:
+                print(line)
+            return 0 if all(ok for ok, _ in results) else 1
         elif args.cmd == "esde":
             print(f"wrote {esde.write(args.out, args.roms, profile_names(profiles_dir))}")
         elif args.cmd == "launch":
