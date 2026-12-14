@@ -27,6 +27,27 @@ KEY_NAMES = {"lctrl": "L Ctrl", "rctrl": "R Ctrl", "lalt": "L Alt", "ralt": "R A
 SKIP_SECONDS = 6
 
 
+def _sounds() -> dict:
+    """Short navigation clicks, made here (no sound files to ship); none without audio."""
+    import array
+    import math
+    try:
+        pygame.mixer.init(22050, -16, 1)
+    except pygame.error:
+        return {}
+
+    def tone(freq, ms, volume=0.25):
+        n = int(22050 * ms / 1000)
+        samples = array.array("h", (int(32767 * volume * math.sin(2 * math.pi * freq * k / 22050) * (1 - k / n))
+                                    for k in range(n)))
+        return pygame.mixer.Sound(buffer=samples.tobytes())
+
+    try:
+        return {"move": tone(1400, 25, 0.15), "ok": tone(880, 70), "back": tone(520, 70)}
+    except pygame.error:
+        return {}
+
+
 def key_name(key: str | None) -> str:
     return KEY_NAMES.get(key, key.upper() if key else "none")
 
@@ -50,6 +71,7 @@ class Screen:
             t = y / h
             pygame.draw.line(self.bg, [int(a + (b - a) * t) for a, b in zip(TOP, BOTTOM)], (0, y), (w, y))
         self.pads = {}
+        self.sfx = _sounds()
 
     # --- input ---------------------------------------------------------------------------
     def events(self):
@@ -136,7 +158,7 @@ class Screen:
         shown = min(visible, len(items))
         box_h = int(86 * u) + shown * row + int(70 * u)
         box = pygame.Rect((w - box_w) // 2, max(int(40 * u), (h - box_h) // 2 - int(20 * u)), box_w, box_h)
-        while True:
+        def draw(i, first, hl_y):
             self.win.blit(self.bg, (0, 0))
             pygame.draw.rect(self.win, (24, 26, 34), box, border_radius=int(10 * u))
             self.text(self.f_item, title.upper(), FG, (box.centerx, box.y + int(40 * u)), "center")
@@ -144,13 +166,12 @@ class Screen:
                 self.text(self.f_small, crumb.upper(), DIM, (box.centerx, box.y - int(10 * u)), "midbottom")
             pygame.draw.line(self.win, (60, 64, 80), (box.x + int(20 * u), box.y + int(78 * u)),
                              (box.right - int(20 * u), box.y + int(78 * u)), max(1, int(2 * u)))
-            first = min(max(0, i - visible + 1), max(0, len(items) - visible))
+            hl = pygame.Rect(box.x + int(12 * u), int(hl_y), box_w - int(24 * u), row - int(4 * u))
+            pygame.draw.rect(self.win, ACCENT, hl, border_radius=int(6 * u))
             y = box.y + int(86 * u)
             for n, (name, desc) in enumerate(items[first:first + visible], first):
                 r = pygame.Rect(box.x + int(12 * u), y, box_w - int(24 * u), row - int(4 * u))
-                on = n == i
-                if on:
-                    pygame.draw.rect(self.win, ACCENT, r, border_radius=int(6 * u))
+                on = abs(r.y - hl_y) < row / 2
                 label, sep, value = name.partition(": ")
                 color = BOTTOM if on else FG
                 self.text(self.f_item, label.upper(), color, (r.x + int(22 * u), r.centery), "midleft")
@@ -159,18 +180,38 @@ class Screen:
                 elif not on:
                     self.text(self.f_item, "›", DIM, (r.right - int(22 * u), r.centery), "midright")
                 y += row
-            desc = items[i][1]
-            if desc:
-                self.text(self.f_text, desc, DIM, (box.centerx, box.bottom - int(36 * u)), "center")
+            if items[i][1]:
+                self.text(self.f_text, items[i][1], DIM, (box.centerx, box.bottom - int(36 * u)), "center")
             self.hints((("A", "Select"), ("B", "Back")))
             pygame.display.flip()
+
+        row_y = lambda i, first: box.y + int(86 * u) + (i - first) * row
+        first = min(max(0, i - visible + 1), max(0, len(items) - visible))
+        shown_y = row_y(i, first)
+        while True:
+            first = min(max(first, i - visible + 1), i)  # scroll only as far as needed
+            target = row_y(i, first)
+            # the highlight slides to its row (about 0.1 s), as Batocera's does
+            for step in range(1, 7) if shown_y != target else ():
+                t = step / 6
+                draw(i, first, shown_y + (target - shown_y) * (1 - (1 - t) ** 3))
+                pygame.time.wait(16)
+            shown_y = target
+            draw(i, first, target)
             k = self.nav()
             if k == "back":
+                self.sound("back")
                 return None
             if k == "ok":
+                self.sound("ok")
                 return i
             if k in ("up", "down"):
+                self.sound("move")
                 i = (i + (1 if k == "down" else -1)) % len(items)
+
+    def sound(self, name):
+        if self.sfx.get(name):
+            self.sfx[name].play()
 
     def hints(self, hints):
         """Pad-style help along the bottom, centered: round button glyphs with their action."""
@@ -356,6 +397,7 @@ def edit_keys(scr: Screen, layer: dict, title: str, save) -> None:
             if got and set_key(layer, player, current, got[1]):
                 save()
         else:
+            scr.sound("move")
             current = move(scr.layout(), current, k)
 
 
