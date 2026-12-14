@@ -203,3 +203,15 @@ def test_panel_to_windowsarcadeloader_layer(home):
     assert layer["keyboard"]["p3"]["KEY_I"] == "none"           # WAL's player 3 key, now player 2's B5
     assert layer["keyboard"]["p2"]["KEY_I"] == "b5"
     assert layer["gamepad"]["x"] == "b1" and layer["gamepad"]["back"] == "coin"
+
+
+def test_panel_to_mame_controller_file(home):
+    install(home, "mame", "mame")
+    launch = launcher.prepare({"id": "sf2", "name": "SF2", "system": "mame", "rom": "/roms/mame/sf2.zip"}, "linux")
+    i = launch.cmd.index("-ctrlr")
+    cfg = launch.files[str(Path(launch.cmd[launch.cmd.index("-ctrlrpath") + 1]) / "teknoarcade.cfg")]
+    assert launch.cmd[i + 1] == "teknoarcade"
+    assert '<port type="P1_BUTTON1"><newseq type="standard">KEYCODE_LCONTROL OR JOYCODE_1_BUTTON3</newseq>' in cfg
+    assert '<port type="COIN2"><newseq type="standard">KEYCODE_6</newseq>' in cfg
+    import xml.etree.ElementTree as ET
+    ET.fromstring(cfg)  # well-formed

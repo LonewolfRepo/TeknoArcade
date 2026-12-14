@@ -73,7 +73,7 @@ loader maps itself).
 `teknoarcade controls` (needs `pip install -e .[ui]`) is a full-screen, pad-driven screen: set up a
 controller by pressing each button (pads become standard SDL gamepads for every emulator), or
 change keys for all emulators, one emulator, or one game. Translated today for RetroArch (all players) and
-windowsarcadeloader (`--profile` layer); pads reach every SDL-based emulator.
+windowsarcadeloader (`--profile` layer) and MAME (a `-ctrlr` file, plus its own cfg folder so another frontend's remaps stay out); pads reach every SDL-based emulator.
 
 ## Using ES-DE as the menu
 

@@ -115,3 +115,34 @@ def wal(controls: dict) -> dict:
     for p, keys in controls["keyboard"].items():
         tables.setdefault(p, {}).update({evdev(key): panel for panel, key in keys.items() if key})
     return {"input": {"keyboard": tables, "gamepad": dict(_WAL_PAD)}}
+
+
+# MAME input ports per panel button, and its key code names.
+_MAME_PORTS = {"up": "JOYSTICK_UP", "down": "JOYSTICK_DOWN", "left": "JOYSTICK_LEFT", "right": "JOYSTICK_RIGHT",
+               **{f"b{n}": f"BUTTON{n}" for n in range(1, 9)}}
+_MAME_KEYS = {"lctrl": "LCONTROL", "rctrl": "RCONTROL", "lalt": "LALT", "ralt": "RALT", "lshift": "LSHIFT",
+              "rshift": "RSHIFT", "esc": "ESC", "kpdot": "DEL_PAD", "kpenter": "ENTER_PAD",
+              **{f"kp{d}": f"{d}_PAD" for d in range(10)}}
+# Pads by position, as MAME numbers an XInput pad's buttons: 1 A, 2 B, 3 X, 4 Y, 5 LB, 6 RB.
+# shortcut: RT/LT (B6/B8) stay keyboard-only on MAME until checked against a real pad.
+_MAME_PAD = {"b1": "BUTTON3", "b2": "BUTTON4", "b3": "BUTTON6", "b4": "BUTTON1", "b5": "BUTTON2",
+             "b7": "BUTTON5", "up": "HAT1UP", "down": "HAT1DOWN", "left": "HAT1LEFT", "right": "HAT1RIGHT"}
+
+
+def mame_ctrlr(controls: dict) -> str:
+    """A MAME controller file (-ctrlr): every player's keys plus pad N by position."""
+    ports = []
+    for p, keys in sorted(controls["keyboard"].items()):
+        n = p[1:]
+        for panel, key in keys.items():
+            if panel in ("start", "coin"):
+                port = f"START{n}" if panel == "start" else f"COIN{n}"
+            else:
+                port = f"P{n}_{_MAME_PORTS[panel]}"
+            seq = [f"KEYCODE_{_MAME_KEYS.get(key, key.upper())}"] if key else []
+            if panel in _MAME_PAD:
+                seq.append(f"JOYCODE_{n}_{_MAME_PAD[panel]}")
+            ports.append(f'      <port type="{port}"><newseq type="standard">{" OR ".join(seq) or "NONE"}</newseq></port>')
+    body = "\n".join(ports)
+    return ('<?xml version="1.0"?>\n<mameconfig version="10">\n  <system name="default">\n    <input>\n'
+            f"{body}\n    </input>\n  </system>\n</mameconfig>\n")

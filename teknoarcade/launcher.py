@@ -194,6 +194,11 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         layer = work_dir / "teknoarcade-controls.yaml"
         launch.files[str(layer)] = yaml.safe_dump(wal_layer, sort_keys=False)
         cmd += ["--profile", str(layer)]
+    if panel and emu_id == "mame":
+        ctrlr = work_dir / "ctrlr"
+        launch.files[str(ctrlr / "teknoarcade.cfg")] = controls.mame_ctrlr(panel)
+        # our controller file, and our own per-game cfg folder: another frontend's remaps stay out
+        cmd += ["-ctrlrpath", str(ctrlr), "-ctrlr", "teknoarcade", "-cfg_directory", str(work_dir / "cfg")]
     if emu.get("cwd"):
         launch.cwd = _render(emu["cwd"], ctx)
 
