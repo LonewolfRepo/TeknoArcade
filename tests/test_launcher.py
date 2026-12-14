@@ -236,7 +236,9 @@ def test_feedback_reaches_each_emulator(home):
     settings(home, {"feedback": {"outputs": {"enabled": True}, "guns": {"enabled": True}, "ffb": {"gain": 60}}})
     launch = launcher.prepare(launcher.load_profile(EXAMPLES / "initial-d-zero.yaml"), "linux")  # controls: native
     layer = yaml.safe_load(launch.files[launch.cmd[-1]])
-    assert layer["input"]["ffb"] == {"enabled": True, "gain": 60}
+    assert layer["input"]["ffb"] == {"enabled": True, "gain": 60, "invert": False, "gain_constant": 100,
+                                     "gain_spring": 100, "gain_damper": 100, "gain_vibration": 100}
+    assert layer["env"]["WAL_OUTPUTS_RECOIL_ON"] == "10"
     assert layer["input"]["guns_enabled"] is True and "keyboard" not in layer["input"]
     assert layer["env"]["WAL_OUTPUTS"] == "1"
     mame = launcher.prepare({"id": "sf2", "name": "SF2", "system": "mame", "rom": "/roms/mame/sf2.zip"}, "linux")
@@ -281,3 +283,28 @@ def test_panel_to_supermodel(home):
     assert 'InputPunch = "KEY_LEFTCTRL,JOY1_BUTTON3"' in ini
     assert 'InputKick2 = "KEY_S,JOY2_BUTTON4"' in ini
     assert 'InputStart1 = "KEY_1,JOY1_BUTTON8"' in ini and 'InputCoin2 = "KEY_6,JOY2_BUTTON7"' in ini
+
+
+def test_game_settings_reach_the_loader(home, tmp_path):
+    from teknoarcade import game_settings
+    exe = install(home, "windowsarcadeloader", "arcade-launcher")
+    sp = exe.parent / "systemprofiles" / "nesica" / "dbz.yaml"
+    sp.parent.mkdir(parents=True)
+    sp.write_text(yaml.safe_dump({"splitscreen": True, "env": {"WAL_CROSSHAIR": "1", "WAL_NESICA_CARD_ID": "70"},
+                                  "options": [{"title": "Card", "options": [
+                                      {"key": "WAL_NESICA_CARD_ID", "label": "Card number", "kind": "text"},
+                                      {"key": "WAL_FREEPLAY", "label": "Free play (game)", "kind": "bool"}]}]}))
+    profile = {"id": "windows-arcade-dbz", "name": "DBZ", "system": "windows-arcade", "rom": "/g/DBZ/dbz.windowsloader"}
+    opts = {o.path: o for o in game_settings.options_for(profile)}
+    assert opts["wal.env.WAL_CROSSHAIR"].default == "1"           # the game's default
+    assert opts["wal.env.WAL_FREEPLAY"].label == "Free play (game)"
+    assert "wal.env.WAL_SPLITSCREEN" in opts
+    card = opts["wal.env.WAL_NESICA_CARD_ID"]
+    card.set(profile, "1234")
+    opts["wal.env.WAL_FREEPLAY"].set(profile, opts["wal.env.WAL_FREEPLAY"].next("1"))
+    opts["wal.env.WAL_CROSSHAIR"].set(profile, "1")                # its default: not kept
+    assert profile["wal"]["env"] == {"WAL_NESICA_CARD_ID": "1234", "WAL_FREEPLAY": "0"}
+    launch = launcher.prepare(profile, "linux")
+    layer = yaml.safe_load(launch.files[launch.cmd[-1]])
+    assert layer["env"]["WAL_NESICA_CARD_ID"] == "1234" and layer["env"]["WAL_FREEPLAY"] == "0"
+    assert "keyboard" in layer["input"]  # merged, not replaced

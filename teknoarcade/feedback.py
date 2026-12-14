@@ -3,15 +3,18 @@ emulator that has them. settings.yaml (a game profile's `feedback` overrides):
 
     feedback:
       ffb: {enabled: true, gain: 100}          # wheels; pads get rumble
+           # also: invert, and per effect (percent of gain, 0-200): constant, spring, damper, vibration
       outputs: {enabled: false, port: 8000}    # MAME's network protocol: `teknoarcade outputs`
-      guns: {enabled: false, recoil: true}     # lightguns (and mice) as guns
+      guns: {enabled: false, recoil: true, recoil_ms: 10}  # lightguns (and mice) as guns
 
 Outputs go out on MAME's network protocol (TCP, one `name = value` line each), which the
 outputs hub, MAMEHooker and BackForceFeeder read."""
 from __future__ import annotations
 
-DEFAULT = {"ffb": {"enabled": True, "gain": 100}, "outputs": {"enabled": False, "port": 8000},
-           "guns": {"enabled": False, "recoil": True}}
+EFFECTS = ("constant", "spring", "damper", "vibration")
+DEFAULT = {"ffb": {"enabled": True, "gain": 100, "invert": False, **{e: 100 for e in EFFECTS}},
+           "outputs": {"enabled": False, "port": 8000},
+           "guns": {"enabled": False, "recoil": True, "recoil_ms": 10}}
 
 
 def resolve(profile: dict, settings: dict) -> dict:
@@ -24,11 +27,13 @@ def resolve(profile: dict, settings: dict) -> dict:
 
 def wal(fb: dict) -> dict:
     """windowsarcadeloader profile layer."""
-    return {"input": {"ffb": {"enabled": bool(fb["ffb"]["enabled"]), "gain": int(fb["ffb"]["gain"])},
+    ffb = fb["ffb"]
+    return {"input": {"ffb": {"enabled": bool(ffb["enabled"]), "gain": int(ffb["gain"]), "invert": bool(ffb["invert"]),
+                              **{f"gain_{e}": int(ffb[e]) for e in EFFECTS}},
                       "guns_enabled": bool(fb["guns"]["enabled"])},
             "env": {"WAL_OUTPUTS": "1" if fb["outputs"]["enabled"] else "0",
                     "WAL_OUTPUTS_PORT": str(fb["outputs"]["port"]),
-                    **({} if fb["guns"]["recoil"] else {"WAL_OUTPUTS_RECOIL_ON": "0"})}}
+                    "WAL_OUTPUTS_RECOIL_ON": str(int(fb["guns"]["recoil_ms"])) if fb["guns"]["recoil"] else "0"}}
 
 
 def mame_args(fb: dict) -> list[str]:

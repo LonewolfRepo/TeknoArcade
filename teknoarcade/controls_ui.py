@@ -414,11 +414,19 @@ def feedback_menu(scr: Screen, settings: dict, save) -> None:
     rows = [("ffb", "enabled", "Force feedback", "Wheels and guns that push back"),
             ("ffb", "gain", "Force feedback strength", "Enter: 25, 50, 75 or 100%"),
             ("outputs", "enabled", "Cabinet outputs", "Lamps, recoil and drive board on TCP {port}, for MAMEHooker"),
+            ("ffb", "constant", "Steering force", "Wheel push from the road and crashes, % of strength"),
+            ("ffb", "spring", "Centering spring", "Pull back to the center, % of strength"),
+            ("ffb", "damper", "Damper", "Heavy steering, % of strength"),
+            ("ffb", "vibration", "Rumble", "Shaking (and pad rumble), % of strength"),
+            ("ffb", "invert", "Reverse force direction", "Turn on if the wheel pushes the wrong way"),
             ("guns", "enabled", "Light guns", "Use a light gun or the mouse as a gun"),
-            ("guns", "recoil", "Gun recoil", "Recoil on guns that have it")]
+            ("guns", "recoil", "Gun recoil", "Recoil on guns that have it"),
+            ("guns", "recoil_ms", "Recoil strength", "How long each recoil kick lasts")]
+    steps = {"gain": GAINS, "recoil_ms": [5, 10, 20, 40], **{e: [0, 50, 100, 150, 200] for e in feedback.EFFECTS}}
+    unit = lambda k: " ms" if k == "recoil_ms" else "%"
     i = 0
     while True:
-        items = [(f"{name}: {fb[g][k]}%" if k == "gain" else f"{name}: {onoff(fb[g][k])}", desc.format(**fb[g]))
+        items = [(f"{name}: {fb[g][k]}{unit(k)}" if k in steps else f"{name}: {onoff(fb[g][k])}", desc.format(**fb[g]))
                  for g, k, name, desc in rows]
         items.append(("Watch outputs live", "Start a game, then see its lamps, recoil and force feedback here"))
         i = scr.menu("Force feedback & outputs", items, "Controls", start=i)
@@ -429,11 +437,63 @@ def feedback_menu(scr: Screen, settings: dict, save) -> None:
             outputs.view(outputs.Hub(port=int(fb["outputs"]["port"])).start(), screen=scr)
             continue
         g, k = rows[i][:2]
-        if k == "gain":  # a hand-set value outside the steps goes to 100%
-            fb[g][k] = GAINS[(GAINS.index(fb[g][k]) + 1) % len(GAINS)] if fb[g][k] in GAINS else GAINS[-1]
+        if k in steps:  # a hand-set value outside the steps goes back to the first
+            st = steps[k]
+            fb[g][k] = st[(st.index(fb[g][k]) + 1) % len(st)] if fb[g][k] in st else st[0]
         else:
             fb[g][k] = not fb[g][k]
         save()
+
+
+def type_text(scr, title, value, crumb):
+    """Typed text (keyboard): Enter keeps it, Esc cancels (None)."""
+    value = str(value or "")
+    while True:
+        scr.message(title, [value + "_", "Type, then Enter. Esc cancels."], crumb)
+        for e in scr.events():
+            if e.type != pygame.KEYDOWN:
+                continue
+            if e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                return value
+            if e.key == pygame.K_ESCAPE:
+                return None
+            if e.key == pygame.K_BACKSPACE:
+                value = value[:-1]
+            elif e.unicode and e.unicode.isprintable():
+                value += e.unicode
+        pygame.time.wait(10)
+
+
+def game_settings_menu(scr):
+    from . import game_settings, library
+    games = game_settings.games(library.settings()["roms"])
+    if not games:
+        scr.message("No games yet", ["Add a game folder under Game library first."], "Game settings")
+        scr.nav()
+        return
+    gi = 0
+    while True:
+        gi = scr.menu("Which game?", [g[0] for g in games], "Game settings", start=gi or 0)
+        if gi is None:
+            return
+        name, path, profile = games[gi]
+        opts = game_settings.options_for(profile)
+        if not opts:
+            scr.message(name, ["This game has no settings of its own here.",
+                               "Its emulator's own menu has them (MAME: Tab, RetroArch: F1)."], "Game settings")
+            scr.nav()
+            continue
+        i = 0
+        while True:
+            items = [(f"{o.label}: {o.show(o.get(profile))}", o.description) for o in opts]
+            i = scr.menu(name, items, "Game settings", start=i)
+            if i is None:
+                break
+            o = opts[i]
+            value = type_text(scr, o.label, o.get(profile), name) if o.kind == "text" else o.next(o.get(profile))
+            if value is not None:
+                o.set(profile, value)
+                game_settings.save(path, profile)
 
 
 def pick_folder(scr, crumb):
@@ -507,6 +567,7 @@ def main(size=None) -> int:
             ("Keys for one game", "Just this game"),
             ("Force feedback & outputs", "Wheel force feedback, cabinet lamps and recoil, light guns"),
             ("Game library", "Your game folders, with box art, screenshots and title screens"),
+            ("Game settings", "Free play, volume, screen, cards, linked cabinets... for one game"),
             ("Reset to defaults", "Back to the standard arcade keys")])  # Esc / B leaves
         if choice is None:
             return 0
@@ -539,6 +600,8 @@ def main(size=None) -> int:
         elif choice == 5:
             library_menu(scr)
         elif choice == 6:
+            game_settings_menu(scr)
+        elif choice == 7:
             if scr.menu("Reset every control setting?", ["No", "Yes, reset"], "Reset") == 1:
                 settings.pop("controls", None)
                 settings.pop("emulator_controls", None)

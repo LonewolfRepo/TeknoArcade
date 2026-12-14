@@ -194,6 +194,7 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         wal_layer = feedback.wal(fb)
         if panel:
             wal_layer["input"].update(controls.wal(panel)["input"])
+        _deep_merge(wal_layer, profile.get("wal") or {})  # the game's own settings (game_settings.py)
         layer = work_dir / "teknoarcade.yaml"
         launch.files[str(layer)] = yaml.safe_dump(wal_layer, sort_keys=False)
         cmd += ["--profile", str(layer)]
@@ -215,6 +216,15 @@ def prepare(profile: dict, os_name: str | None = None) -> Launch:
         launch.env["WINEPREFIX"] = str(data_home() / "wine" / profile["id"])
     launch.cmd = cmd
     return launch
+
+
+def _deep_merge(base: dict, over: dict) -> dict:
+    for k, v in over.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _deep_merge(base[k], v)
+        else:
+            base[k] = v
+    return base
 
 
 def write_files(launch: Launch) -> None:

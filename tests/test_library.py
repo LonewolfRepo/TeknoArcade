@@ -94,3 +94,13 @@ def test_more_systems_from_folder_names(tmp_path):
     make(src / "loose" / "Tetris.gb")
     found = {(s, p.name) for s, p in library.find_games(src)}
     assert found == {("psp", "Patapon.iso"), ("mastersystem", "Alex Kidd.zip"), ("dos", "Doom.zip"), ("gb", "Tetris.gb")}
+
+
+def test_game_list_for_settings(tmp_path, home):
+    from teknoarcade import game_settings
+    roms = tmp_path / "roms"
+    make(roms / "nes" / "Contra (U).zip")
+    make(roms / "windows-arcade" / "TMNT" / "tmnt.windowsloader")
+    make(home / "profiles" / "nes-contra-u.yaml", "name: Contra\nsystem: nes\nrom: x\n")
+    names = [(n, p.name) for n, p, _ in game_settings.games(roms)]
+    assert names == [("Contra", "nes-contra-u.yaml"), ("TMNT", "windows-arcade-tmnt.yaml")]
