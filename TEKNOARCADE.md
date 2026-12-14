@@ -11,3 +11,11 @@ This is ES-DE 3.5.0 (MIT, https://es-de.org) with TeknoArcade's changes, used as
 
 Files changed: es-app/src/guis/GuiMenu.{h,cpp}, es-core/src/Settings.cpp, es-core/src/renderers/Renderer.cpp,
 es-app/src/main.cpp. Windows build: .github/workflows/windows.yml (a portable zip artifact).
+
+## Settings pages drawn here (GuiTeknoArcade)
+
+Each TeknoArcade Settings row opens a native list. TeknoArcade describes the page as JSON
+(`<TeknoArcadeCommand> settings-api <request.json> <reply.json>`, files in the app data folder)
+and keeps the settings; this draws switches, choices, texts and actions, captures keys
+(and, for controller setup, raw joystick buttons, hats and axes straight from SDL), and sends
+the changes back when a page closes. Long actions run on a thread behind a "please wait" box.

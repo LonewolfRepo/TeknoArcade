@@ -35,6 +35,7 @@
 #include "guis/GuiOrphanedDataCleanup.h"
 #include "guis/GuiScraperMenu.h"
 #include "guis/GuiScreensaverOptions.h"
+#include "guis/GuiTeknoArcade.h"
 #include "guis/GuiSystemStatusOptions.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "guis/GuiTextEditPopup.h"
@@ -2778,16 +2779,8 @@ void GuiMenu::addTeknoArcadeEntry(const std::string& name,
 
 void GuiMenu::openTeknoArcadePage(const std::string& page)
 {
-    // Like a game launch: TeknoArcade's full-screen page runs while the menu waits for it.
-    const std::string command {Settings::getInstance()->getString("TeknoArcadeCommand") +
-                               " settings --page " + page};
-    LOG(LogInfo) << "TeknoArcade: " << command;
-#if defined(_WIN64)
-    Utils::Platform::launchGameWindows(Utils::String::stringToWideString(command), L"", false,
-                                       true);
-#else
-    Utils::Platform::launchGameUnix(command, "", false);
-#endif
+    // TeknoArcade's page, drawn here as one of this menu's own lists.
+    GuiTeknoArcade::open(page);
 }
 
 void GuiMenu::openMenuSettings()
