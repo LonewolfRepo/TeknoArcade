@@ -125,8 +125,14 @@ _MAME_KEYS = {"lctrl": "LCONTROL", "rctrl": "RCONTROL", "lalt": "LALT", "ralt": 
               **{f"kp{d}": f"{d}_PAD" for d in range(10)}}
 # Pads by position, as MAME numbers an XInput pad's buttons: 1 A, 2 B, 3 X, 4 Y, 5 LB, 6 RB.
 # shortcut: RT/LT (B6/B8) stay keyboard-only on MAME until checked against a real pad.
+# shortcut: START/SELECT are the XInput names (Windows' default joystick provider); SDL builds
+# (Linux) name them BUTTON8/BUTTON7, check there when a Linux cabinet is tested.
 _MAME_PAD = {"b1": "BUTTON3", "b2": "BUTTON4", "b3": "BUTTON6", "b4": "BUTTON1", "b5": "BUTTON2",
-             "b7": "BUTTON5", "up": "HAT1UP", "down": "HAT1DOWN", "left": "HAT1LEFT", "right": "HAT1RIGHT"}
+             "b7": "BUTTON5", "up": "HAT1UP", "down": "HAT1DOWN", "left": "HAT1LEFT", "right": "HAT1RIGHT",
+             "start": "START", "coin": "SELECT"}
+# MAME's own menu (DIP switches, cheats, BIOS...) and exit from player 1's pad, as Batocera: Coin + B7 / Coin + Start.
+_MAME_UI = {"UI_CONFIGURE": "KEYCODE_TAB OR JOYCODE_1_SELECT JOYCODE_1_BUTTON5",
+            "UI_CANCEL": "KEYCODE_ESC OR JOYCODE_1_SELECT JOYCODE_1_START"}
 
 
 def mame_ctrlr(controls: dict) -> str:
@@ -143,6 +149,8 @@ def mame_ctrlr(controls: dict) -> str:
             if panel in _MAME_PAD:
                 seq.append(f"JOYCODE_{n}_{_MAME_PAD[panel]}")
             ports.append(f'      <port type="{port}"><newseq type="standard">{" OR ".join(seq) or "NONE"}</newseq></port>')
+    if controls["pads"]:
+        ports += [f'      <port type="{t}"><newseq type="standard">{seq}</newseq></port>' for t, seq in _MAME_UI.items()]
     body = "\n".join(ports)
     return ('<?xml version="1.0"?>\n<mameconfig version="10">\n  <system name="default">\n    <input>\n'
             f"{body}\n    </input>\n  </system>\n</mameconfig>\n")

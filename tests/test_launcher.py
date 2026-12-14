@@ -225,7 +225,8 @@ def test_panel_to_mame_controller_file(home):
     cfg = launch.files[str(Path(launch.cmd[launch.cmd.index("-ctrlrpath") + 1]) / "teknoarcade.cfg")]
     assert launch.cmd[i + 1] == "teknoarcade"
     assert '<port type="P1_BUTTON1"><newseq type="standard">KEYCODE_LCONTROL OR JOYCODE_1_BUTTON3</newseq>' in cfg
-    assert '<port type="COIN2"><newseq type="standard">KEYCODE_6</newseq>' in cfg
+    assert '<port type="COIN2"><newseq type="standard">KEYCODE_6 OR JOYCODE_2_SELECT</newseq>' in cfg
+    assert "UI_CONFIGURE" not in cfg  # pads only: a keyboard has Tab
     import xml.etree.ElementTree as ET
     ET.fromstring(cfg)  # well-formed
 
