@@ -1,0 +1,114 @@
+from pathlib import Path
+
+import pytest
+
+from teknoarcade import library
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PATH", "")
+    return tmp_path / "home"
+
+
+def make(path: Path, text="x"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
+
+
+def test_find_games(tmp_path):
+    src = tmp_path / "games"
+    make(src / "NES ROMS" / "Super Mario Bros.zip")
+    make(src / "loose" / "Zelda.nes")
+    make(src / "loose" / "readme.txt")
+    make(src / "MAME" / "sf2.zip")
+    make(src / "TMNT" / "tmnt.windowsloader")
+    make(src / "TMNT" / "Data" / "level.zip")       # part of the dump, not a game
+    make(src / "TMNT" / "BepInEx" / "plugin.zip")
+    found = {(s, p.relative_to(src).as_posix()) for s, p in library.find_games(src)}
+    assert found == {("nes", "NES ROMS/Super Mario Bros.zip"), ("nes", "loose/Zelda.nes"),
+                     ("mame", "MAME/sf2.zip"), ("windows-arcade", "TMNT")}
+
+
+def test_best_match():
+    names = ["Super Mario Bros. (Japan)", "Super Mario Bros. (World)", "Super Mario Bros. 3 (USA)"]
+    assert library.best_match("Super Mario Bros.", names) == "Super Mario Bros. (World)"
+    assert library.best_match("Super Mario Bros. 3 (USA) [!]", names) == "Super Mario Bros. 3 (USA)"
+    assert library.best_match("Tetris", names) is None
+    assert library._clean("Dr. Mario: A/B") == "Dr. Mario_ A_B"
+
+
+def test_sync_links_without_copying(tmp_path, home):
+    src = tmp_path / "games"
+    rom = make(src / "NES ROMS" / "Super Mario Bros.zip")
+    make(src / "TMNT" / "tmnt.windowsloader")
+    roms = tmp_path / "roms"
+    library.add_folder(src)
+    library.add_folder(src)  # once only
+    assert library.settings()["folders"] == [str(src.resolve())]
+    added = library.sync(roms, log=lambda m: None)
+    assert {(s, p.name) for s, p in added} == {("nes", "Super Mario Bros.zip"), ("windows-arcade", "TMNT")}
+    linked = roms / "nes" / "Super Mario Bros.zip"
+    assert linked.read_text() == "x" and linked.stat().st_ino == rom.stat().st_ino
+    assert (roms / "windows-arcade" / "TMNT" / "tmnt.windowsloader").exists()
+    assert library.sync(roms, log=lambda m: None) == []  # nothing new
+
+
+def test_fetch_art(tmp_path, home, monkeypatch):
+    roms, media = tmp_path / "roms", tmp_path / "media"
+    make(roms / "nes" / "Super Mario Bros.zip")
+    make(roms / "nes" / "Unknown Game.nes")
+    monkeypatch.setattr(library, "listing", lambda playlist, kind: ["Super Mario Bros. (World)"])
+    monkeypatch.setattr(library, "_get", lambda url: b"\x89PNG" + url.encode())
+    assert library.fetch_art(roms, media, log=lambda m: None) == 3
+    cover = media / "nes" / "covers" / "Super Mario Bros.png"
+    assert cover.read_bytes().decode("latin1").endswith("Named_Boxarts/Super%20Mario%20Bros.%20%28World%29.png")
+    assert library.fetch_art(roms, media, log=lambda m: None) == 0  # misses remembered, hits kept
+
+
+def test_listing_and_symlinked_image(monkeypatch):
+    pages = {
+        f"{library.API}/Nintendo_-_Nintendo_Entertainment_System/git/trees/master":
+            '{"tree": [{"path": "Named_Boxarts", "sha": "abc"}]}',
+        f"{library.API}/Nintendo_-_Nintendo_Entertainment_System/git/trees/abc":
+            '{"tree": [{"path": "Contra (USA).png"}, {"path": "Contra (Japan).png"}, {"path": "notes.txt"}]}',
+        f"{library.RAW}/Nintendo_-_Nintendo_Entertainment_System/master/Named_Boxarts/Contra%20%28Japan%29.png":
+            "Contra (USA).png",
+        f"{library.RAW}/Nintendo_-_Nintendo_Entertainment_System/master/Named_Boxarts/Contra%20%28USA%29.png":
+            "\x89PNG...",
+    }
+    monkeypatch.setattr(library, "_get", lambda url: pages[url].encode())
+    nes = library.LIBRETRO["nes"]
+    assert library.listing(nes, "Named_Boxarts") == ["Contra (USA)", "Contra (Japan)"]
+    assert library.image(nes, "Named_Boxarts", "Contra (Japan)") == "\x89PNG...".encode()
+
+
+def test_more_systems_from_folder_names(tmp_path):
+    src = tmp_path / "games"
+    make(src / "PlayStation Portable" / "Patapon.iso")
+    make(src / "Master System" / "Alex Kidd.zip")
+    make(src / "DOS" / "Doom.zip")
+    make(src / "Dark Shadows" / "x.zip")  # not DOS
+    make(src / "loose" / "Tetris.gb")
+    found = {(s, p.name) for s, p in library.find_games(src)}
+    assert found == {("psp", "Patapon.iso"), ("mastersystem", "Alex Kidd.zip"), ("dos", "Doom.zip"), ("gb", "Tetris.gb")}
+
+
+def test_game_list_for_settings(tmp_path, home):
+    from teknoarcade import game_settings
+    roms = tmp_path / "roms"
+    make(roms / "nes" / "Contra (U).zip")
+    make(roms / "windows-arcade" / "TMNT" / "tmnt.windowsloader")
+    make(home / "profiles" / "nes-contra-u.yaml", "name: Contra\nsystem: nes\nrom: x\n")
+    names = [(n, p.name) for n, p, _ in game_settings.games(roms)]
+    assert names == [("Contra", "nes-contra-u.yaml"), ("TMNT", "windows-arcade-tmnt.yaml")]
+
+
+def test_game_list_one_entry_per_file(tmp_path, home):
+    from teknoarcade import game_settings
+    rom = make(tmp_path / "roms" / "nes" / "Mario.zip")
+    for name in ("a-mario", "nes-mario"):
+        make(home / "profiles" / f"{name}.yaml", f"name: {name}\nsystem: nes\nrom: {rom}\n")
+    assert [n for n, _, _ in game_settings.games(tmp_path / "roms")] == ["a-mario"]

@@ -1,0 +1,5 @@
+name: OutRun 2 SP SDX
+system: lindbergh
+game_dir: /games/arcade/OutRun 2 SP SDX
+settings:
+  FULLSCREEN: 1

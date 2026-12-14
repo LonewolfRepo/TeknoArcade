@@ -1,0 +1,287 @@
+# Emulator / loader manifest.
+#   ship:          bundle = we may redistribute it; user-download = user installs it from `homepage`.
+#   windows_only:  on Linux the command is run through Wine, one prefix per game.
+#   exe:           binary name per OS, looked up in <data>/emulators/<id>/ then on PATH.
+#   args:          command-line template. Placeholders: {rom} {rom_name} {rom_dir} {game_dir}
+#                  {exe_path} {core_path} {config} {work_dir} {emu_dir} {data_home}. A profile's `args` replaces these,
+#                  its `extra_args` are appended.
+#   config:        file the launcher writes before starting. format: retroarch | kv | ini.
+#                  ini/kv files that already exist are merged into, after a one-time .orig backup.
+#   download:      official source per OS for `teknoarcade install` (see installer.py).
+#   verified:      false = args/config not yet checked against the tool's docs; launch prints a warning.
+
+retroarch:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://www.retroarch.com
+  exe: {linux: retroarch, windows: retroarch.exe}
+  # Our own config file (-c), not the install's retroarch.cfg: another frontend's input binds
+  # and per-core remaps must not leak in. Pads then use RetroArch's own autoconfig profiles.
+  args: ["-f", "-c", "{config}", "-L", "{core_path}", "{rom}"]
+  config: {file: "{work_dir}/retroarch.cfg", format: retroarch}
+  defaults:
+    video_fullscreen: "true"
+    pause_nonactive: "false"
+    input_autodetect_enable: "true"
+    auto_remaps_enable: "false"
+    input_remapping_directory: "{work_dir}/remaps"
+    # Everything else RetroArch would read or write in the install's folders goes to ours.
+    cheat_database_path: "{data_home}/cheats"
+    savefile_directory: "{data_home}/saves"
+    savestate_directory: "{data_home}/states"
+    system_directory: "{data_home}/bios"
+    config_save_on_exit: "false"
+    # RetroArch's keyboard defaults speed the game up on Space / hold L: easy to hit by mistake.
+    input_toggle_fast_forward: "nul"
+    input_hold_fast_forward: "nul"
+  download:
+    windows: {url: "https://buildbot.libretro.com/stable/{version}/windows/x86_64/RetroArch.7z", version_from: libretro/RetroArch}
+  verified: true
+
+mame:
+  license: GPL-2.0-or-later
+  ship: bundle
+  homepage: https://www.mamedev.org
+  exe: {linux: mame, windows: mame.exe}
+  # hiscore: high scores kept between plays (MAME's own plugin and hiscore.dat)
+  # -mouse: a panel's trackball or spinner (USB mice) drives trackball, dial and paddle games
+  args: ["{rom_name}", "-rompath", "{rom_dir}", "-skip_gameinfo", "-plugin", "hiscore", "-mouse"]
+  cwd: "{emu_dir}"    # MAME finds its plugins, hash and ini folders from here
+  download:
+    windows: {github: mamedev/mame, asset: 'mame\d+b_x64\.exe$', sfx: true}
+  verified: true
+
+flycast:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://github.com/flyinghead/flycast
+  exe: {linux: flycast, windows: flycast.exe}
+  args: ["-config", "window:fullscreen=yes", "{rom}"]
+  download:
+    linux: {github: flyinghead/flycast, asset: 'x86_64.*\.AppImage$', appimage: true}
+    windows: {github: flyinghead/flycast, asset: 'win64.*\.zip$', portable: [emu.cfg]}
+  verified: true
+
+supermodel:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://www.supermodel3.com
+  exe: {linux: supermodel, windows: Supermodel.exe}
+  args: ["{rom}", "-fullscreen"]
+  # Supermodel reads Config/Supermodel.ini from its working directory.
+  config: {file: "{emu_dir}/Config/Supermodel.ini", format: ini, section: Global}
+  download:
+    windows: {github: trzy/Supermodel, asset: 'windows\.zip$'}
+  verified: false
+
+pcsx2:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://pcsx2.net
+  exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
+  args: ["-fullscreen", "-nogui", "--", "{rom}"]
+  download:
+    linux: {github: PCSX2/pcsx2, asset: 'linux-appimage-x64-Qt\.AppImage$', appimage: true}
+    windows: {github: PCSX2/pcsx2, asset: 'windows-x64-Qt\.7z$', portable: [portable.ini]}
+  verified: true
+
+pcsx2x6:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://github.com/PS2Homebrew-arcade/pcsx2x6
+  exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
+  args: ["-fullscreen", "-nogui", "--", "{rom}"]
+  download:
+    windows: {github: PS2Homebrew-arcade/pcsx2x6, asset: 'windows-x64-Qt\.7z$', portable: [portable.ini]}
+    linux: {github: PS2Homebrew-arcade/pcsx2x6, asset: 'linux-appimage-x64-Qt\.AppImage$', appimage: true}
+  verified: false
+
+windowsarcadeloader:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://github.com/aderumier/windowsarcadeloader
+  # Linux build runs Wine/GE-Proton itself, so it is not windows_only. Windows host build is WIP.
+  exe: {linux: arcade-launcher, windows: arcade-launcher.exe}
+  args: ["run", "{rom}", "--root", "{emu_dir}"]
+  download:
+    windows: {github: aderumier/windowsarcadeloader, asset: 'win64\.zip$'}
+  verified: true    # same command as its Batocera generator (docs/IMPLEMENTATION.md 6.4)
+
+xbased:
+  license: GPL-3.0-or-later
+  ship: bundle
+  homepage: https://github.com/crazyriddler/xbased
+  exe: {linux: xbased, windows: xbased.exe}
+  args: ["{rom}"]
+  download:
+    windows: {github: crazyriddler/xbased, asset: 'windows-x64\.zip$'}
+    linux: {github: crazyriddler/xbased, asset: 'x86_64\.AppImage$', appimage: true}
+  verified: false
+
+wangan-arcade-loader:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://github.com/vixen256/WanganArcadeLoader0.5
+  platforms: [linux]
+  exe: {linux: wangan-arcade-loader}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+dolphin:
+  license: GPL-2.0-or-later
+  ship: bundle
+  homepage: https://dolphin-emu.org
+  exe: {linux: dolphin-emu, windows: Dolphin.exe}
+  args: ["-b", "-e", "{rom}"]
+  verified: true
+
+lindbergh-loader:
+  license: CC-BY-NC-SA-4.0    # free redistribution only, unmodified, with its license
+  ship: bundle
+  homepage: https://github.com/lindbergh-loader/lindbergh-loader
+  platforms: [linux]
+  exe: {linux: lindbergh}
+  args: []
+  cwd: "{game_dir}"
+  config: {file: "{game_dir}/lindbergh.ini", format: kv}
+  verified: false
+
+segatools:
+  license: Unlicense
+  ship: bundle
+  homepage: https://github.com/djhackersdev/segatools
+  windows_only: true
+  exe: {windows: inject.exe}
+  # Each game needs its own hook DLL and exe, so profiles supply args, e.g.
+  # ["-d", "-k", "idzhook.dll", "amdaemon.exe"]
+  args: []
+  cwd: "{game_dir}"
+  config: {file: "{game_dir}/segatools.ini", format: ini}
+  verified: false
+
+micetools:
+  license: unknown (source availability to verify)
+  ship: user-download
+  homepage: ""
+  windows_only: true
+  exe: {windows: micetools.exe}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+rconfig:
+  license: closed freeware
+  ship: user-download
+  homepage: ""
+  windows_only: true
+  exe: {windows: RConfig.exe}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+jconfig:
+  license: closed freeware
+  ship: user-download
+  homepage: ""
+  windows_only: true
+  exe: {windows: JConfig.exe}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+gameloader-rh:
+  license: closed freeware
+  ship: user-download
+  homepage: https://forums.launchbox-app.com/topic/92562-gameloader-all-hr
+  windows_only: true
+  exe: {windows: GameLoaderAllRH.exe}
+  args: ["{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+spice2x:
+  license: GPL-3.0
+  ship: bundle
+  homepage: https://github.com/spice2x/spice2x.github.io
+  windows_only: true
+  exe: {windows: spice64.exe}
+  args: []          # spice2x detects the game from its working directory
+  cwd: "{game_dir}"
+  download:
+    windows: {github: spice2x/spice2x.github.io, asset: '^spice2x-[0-9-]+\.zip$'}
+  verified: false
+
+openparrot:
+  license: see upstream (to check before bundling)
+  ship: user-download
+  homepage: https://github.com/teknogods/OpenParrot
+  windows_only: true
+  exe: {windows: OpenParrotLoader64.exe}
+  args: ["OpenParrot64.dll", "{exe_path}"]
+  cwd: "{game_dir}"
+  verified: false
+
+# The game menu (step 3). Found like an emulator: emulator_dirs: {es-de: ...} or <data>/emulators/es-de/.
+es-de:
+  license: MIT
+  ship: bundle
+  homepage: https://es-de.org
+  exe: {linux: es-de, windows: ES-DE.exe}
+  args: []
+  verified: true
+
+cemu:
+  license: MPL-2.0
+  ship: bundle
+  homepage: https://cemu.info
+  exe: {linux: cemu, windows: Cemu.exe}
+  args: ["-f", "-g", "{rom}"]
+  download:
+    linux: {github: cemu-project/Cemu, asset: 'x86_64\.AppImage$', appimage: true}
+    windows: {github: cemu-project/Cemu, asset: 'windows-x64\.zip$', portable: [portable]}
+  verified: true
+
+azahar:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://azahar-emu.org
+  exe: {linux: azahar, windows: azahar.exe}
+  args: ["-f", "{rom}"]
+  download:
+    linux: {github: azahar-emu/azahar, asset: '^azahar\.AppImage$', appimage: true}
+    windows: {github: azahar-emu/azahar, asset: 'windows-msvc.*\.zip$'}
+  verified: false
+
+rpcs3:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://rpcs3.net
+  exe: {linux: rpcs3, windows: rpcs3.exe}
+  args: ["--no-gui", "--fullscreen", "{rom}"]
+  download:
+    linux: {github: RPCS3/rpcs3-binaries-linux, asset: '\.AppImage$', appimage: true}
+    windows: {github: RPCS3/rpcs3-binaries-win, asset: '\.7z$'}
+  verified: false
+
+vita3k:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://vita3k.org
+  exe: {linux: Vita3K, windows: Vita3K.exe}
+  args: ["-F", "-r", "{rom}"]
+  download:
+    linux: {github: Vita3K/Vita3K, asset: '^Vita3K-x86_64\.AppImage$', appimage: true}
+    windows: {github: Vita3K/Vita3K, asset: '^windows-latest\.zip$'}
+  verified: false
+
+xemu:
+  license: GPL-2.0
+  ship: bundle
+  homepage: https://xemu.app
+  exe: {linux: xemu, windows: xemu.exe}
+  args: ["-full-screen", "-dvd_path", "{rom}"]
+  download:
+    linux: {github: xemu-project/xemu, asset: '^xemu-[0-9.]+-x86_64\.AppImage$', appimage: true}
+    windows: {github: xemu-project/xemu, asset: 'win-x86_64-release\.zip$'}
+  verified: false

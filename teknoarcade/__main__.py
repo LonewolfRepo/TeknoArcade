@@ -1,0 +1,200 @@
+"""teknoarcade command line: scan a library, list games and emulators, launch a game."""
+from __future__ import annotations
+
+import argparse
+import shlex
+import sys
+import textwrap
+import time
+from pathlib import Path
+
+from . import esde, launcher, library, scanner
+
+
+def profile_names(profiles_dir: Path) -> dict[str, str]:
+    """Game file stem -> the name its profile gives, for ES-DE's list."""
+    names = {}
+    for p in profiles_dir.glob("*.yaml"):
+        try:
+            prof = launcher.load_profile(p)
+        except (launcher.LaunchError, OSError, ValueError):
+            continue
+        if prof.get("rom"):
+            names[Path(prof["rom"]).stem] = prof["name"]
+    return names
+
+
+def show_error(title: str, log: Path | None, reason: str = "") -> None:
+    """Full screen, so a failure started from the menu isn't a silent flash back to it."""
+    lines = [reason] if reason else []
+    if log and log.exists():
+        lines += log.read_text(encoding="utf-8", errors="replace").splitlines()[-8:]
+    print(f"{title}: " + " | ".join(lines), file=sys.stderr)
+    try:
+        from . import controls_ui
+    except ImportError:
+        return  # no pygame: the message above is all
+    scr = controls_ui.Screen()
+    scr.message(title, [*(textwrap.shorten(line, 110) for line in lines),
+                        "", "Press any button to go back. Settings > Troubleshooting has the details."])
+    scr.nav()
+
+
+def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool) -> None:
+    """New games from the library folders into ES-DE's ROM folder, its lists, then missing art."""
+    roms = Path(roms) if roms else library.settings()["roms"]
+    added = library.sync(roms)
+    print(f"{len(added)} new games")
+    path = esde.write(systems_file, roms, names)
+    if art:
+        saved = library.fetch_art(roms, path.parent.parent / "downloaded_media", names, log=lambda m: None)
+        print(f"{saved} new pictures")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="teknoarcade")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("scan", help="find games under a Batocera-style roms folder and write profiles")
+    s.add_argument("root")
+    sub.add_parser("list", help="list game profiles")
+    sub.add_parser("emulators", help="list emulators, their license and whether they are installed")
+    lp = sub.add_parser("launch", help="start a game from its profile")
+    lp.add_argument("profile", help="profile file, a profile id from the profiles folder, or a game file")
+    lp.add_argument("--system", help="system of a game file (default: its folder name)")
+    lp.add_argument("--dry-run", action="store_true", help="print the command and config files, start nothing")
+    lp.add_argument("--test-menu", action="store_true", help="start in the cabinet's test (operator) menu")
+    lp.add_argument("--show-errors", action="store_true", help="a full-screen message when the game fails (the menu's)")
+    sub.add_parser("controls", help="full-screen controls screen (needs: pip install teknoarcade[ui])")
+    op = sub.add_parser("outputs", help="show a game's lamps, recoil and force feedback live (MAME network outputs)")
+    op.add_argument("--port", type=int, help="default: settings feedback.outputs.port, else 8000")
+    op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
+    mp = sub.add_parser("menu", help="open the game menu (ES-DE) full screen, its systems refreshed first")
+    mp.add_argument("--roms", help="the ROM folder ES-DE shows (default: settings library.roms)")
+    sub.add_parser("update", help="update TeknoArcade itself (git pull)")
+    ip = sub.add_parser("install", help="download missing emulators, RetroArch cores and the game-tiles theme")
+    ip.add_argument("emulators", nargs="*", help="only these (default: every one with an official download)")
+    lb = sub.add_parser("library", help="your game folders in the menu, with covers, screenshots and title screens")
+    lsub = lb.add_subparsers(dest="action", required=True)
+    la = lsub.add_parser("add", help="add a game folder (games are linked, never copied or changed)")
+    la.add_argument("folder")
+    ls = lsub.add_parser("sync", help="bring new games into the menu and download missing art")
+    ls.add_argument("--no-art", action="store_true")
+    ep = sub.add_parser("esde", help="write ES-DE's custom systems file so ES-DE launches games through TeknoArcade")
+    ep.add_argument("--out", help=f"default: {esde.default_path()}")
+    ep.add_argument("--roms", help="ES-DE's ROM folder: adds the TeknoArcade settings entries there")
+    vp = sub.add_parser("verify", help="check game files: MAME sets, windowsarcadeloader dumps, readable ROMs")
+    vp.add_argument("games", nargs="*", help="game files or profile ids (default: every game in the ROM folder)")
+    args = ap.parse_args(argv)
+
+    profiles_dir = launcher.data_home() / "profiles"
+    try:
+        if args.cmd == "scan":
+            games = scanner.scan(args.root)
+            written = scanner.write_profiles(games, profiles_dir)
+            print(f"found {len(games)} games, wrote {len(written)} new profiles to {profiles_dir}")
+        elif args.cmd == "list":
+            for p in sorted(profiles_dir.glob("*.yaml")):
+                prof = launcher.load_profile(p)
+                print(f"{p.stem:40} {prof['system']:14} {prof['name']}")
+        elif args.cmd == "emulators":
+            os_name = launcher.host_os()
+            for emu_id, emu in launcher.load_data("emulators.yaml").items():
+                try:
+                    status = str(launcher.find_exe(emu_id, emu, os_name))
+                except launcher.LaunchError:
+                    status = "not installed"
+                print(f"{emu_id:22} {emu['ship']:14} {emu['license'][:28]:30} {status}")
+        elif args.cmd == "controls":
+            from . import controls_ui
+            return controls_ui.main()
+        elif args.cmd == "outputs":
+            from . import feedback, outputs
+            port = args.port or feedback.resolve({}, launcher.user_settings())["outputs"]["port"]
+            sink = outputs.serial_sink(args.serial) if args.serial else None
+            return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
+        elif args.cmd == "menu":
+            if not launcher.user_settings().get("setup_done"):
+                try:
+                    from . import controls_ui
+                    controls_ui.first_run()
+                except ImportError:
+                    pass  # no pygame: straight to the menu
+            exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+            sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
+            return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
+        elif args.cmd == "update":
+            import subprocess
+            repo = Path(__file__).resolve().parent.parent
+            if not (repo / ".git").exists():
+                print("installed as a package: pip install --upgrade teknoarcade", file=sys.stderr)
+                return 1
+            return subprocess.call(["git", "-C", str(repo), "pull", "--ff-only"])
+        elif args.cmd == "install":
+            from . import installer
+            problems = installer.setup(args.emulators)
+            for p in problems:
+                print(f"not installed: {p}", file=sys.stderr)
+            return 1 if problems else 0
+        elif args.cmd == "library":
+            if args.action == "add":
+                library.add_folder(args.folder)
+                print(f"added {args.folder}")
+            try:
+                exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+            except launcher.LaunchError:
+                exe = None
+            sync_library(esde.default_path(exe), None, profile_names(profiles_dir),
+                         art=args.action == "add" or not args.no_art)
+        elif args.cmd == "verify":
+            from . import verify
+            results = verify.verify(args.games)
+            for _, line in results:
+                print(line)
+            return 0 if all(ok for ok, _ in results) else 1
+        elif args.cmd == "esde":
+            print(f"wrote {esde.write(args.out, args.roms, profile_names(profiles_dir))}")
+        elif args.cmd == "launch":
+            path = Path(args.profile)
+            if path.suffix.lower() in (".yaml", ".yml") or not path.exists():
+                if not path.exists():
+                    path = profiles_dir / f"{args.profile}.yaml"
+                profile = launcher.load_profile(path)
+            else:
+                profile = scanner.profile_for_file(path, args.system, profiles_dir)
+            launch = launcher.prepare(profile, test_menu=args.test_menu)
+            for w in launch.warnings:
+                print(f"warning: {w}", file=sys.stderr)
+            if args.dry_run:
+                print("cwd:", launch.cwd or ".")
+                for k, v in launch.env.items():
+                    print(f"env: {k}={v}")
+                print("cmd:", shlex.join(launch.cmd))
+                for f, content in launch.files.items():
+                    print(f"--- {f}\n{content}", end="")
+                return 0
+            started = time.monotonic()
+            presence = None
+            client_id = (launcher.user_settings().get("discord") or {}).get("client_id")
+            if client_id:
+                from .discord import Presence
+                presence = Presence(client_id)
+                system = launcher.load_data("systems.yaml").get(profile["system"], {})
+                presence.set(profile["name"], system.get("name", profile["system"]))
+            try:
+                code = launcher.run(launch)
+            finally:
+                if presence:
+                    presence.close()
+            if code and time.monotonic() - started < 10 and args.show_errors:  # it never really started
+                show_error(f"{profile['name']} did not start", launcher.log_path())
+            return code
+    except launcher.LaunchError as e:
+        print(f"error: {e}", file=sys.stderr)
+        if args.cmd == "launch" and args.show_errors:
+            show_error("The game can't start", None, str(e))
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

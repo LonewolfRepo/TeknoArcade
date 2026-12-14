@@ -1,0 +1,325 @@
+"""Turn a game profile into a ready-to-run emulator command."""
+from __future__ import annotations
+
+import configparser
+import os
+import shutil
+import subprocess
+import sys
+from io import StringIO
+from dataclasses import dataclass, field
+from importlib import resources
+from pathlib import Path
+
+import yaml
+
+from . import controls, feedback
+
+class LaunchError(Exception):
+    pass
+
+
+@dataclass
+class Launch:
+    cmd: list[str]
+    cwd: str | None
+    env: dict[str, str]
+    files: dict[str, str] = field(default_factory=dict)  # path -> full new content
+    warnings: list[str] = field(default_factory=list)
+
+
+def host_os() -> str:
+    return "windows" if sys.platform.startswith("win") else "linux"
+
+
+def data_home() -> Path:
+    if os.environ.get("TEKNOARCADE_HOME"):
+        return Path(os.environ["TEKNOARCADE_HOME"])
+    if host_os() == "windows":
+        return Path(os.environ.get("APPDATA", Path.home())) / "TeknoArcade"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "teknoarcade"
+
+
+def user_settings() -> dict:
+    path = data_home() / "settings.yaml"
+    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
+
+
+def load_data(name: str) -> dict:
+    return yaml.safe_load(resources.files("teknoarcade").joinpath("data", name).read_text())
+
+
+def load_profile(path: str | Path) -> dict:
+    profile = yaml.safe_load(Path(path).read_text()) or {}
+    for key in ("name", "system"):
+        if key not in profile:
+            raise LaunchError(f"{path}: profile is missing '{key}'")
+    profile.setdefault("id", Path(path).stem)
+    return profile
+
+
+def find_exe(emu_id: str, emu: dict, os_name: str) -> Path:
+    exe = emu.get("exe", {}).get("windows" if emu.get("windows_only") else os_name)
+    if not exe:
+        raise LaunchError(f"{emu_id} does not run on {os_name}")
+    local = data_home() / "emulators" / emu_id / exe
+    # An emulator the user already has elsewhere, named in <data>/settings.yaml under emulator_dirs.
+    own = user_settings().get("emulator_dirs", {}).get(emu_id)
+    for candidate in ([Path(own) / exe] if own else []) + [local]:
+        if candidate.exists():
+            return candidate
+    found = shutil.which(exe)
+    if found:
+        return Path(found)
+    where = emu.get("homepage") or "its official source"
+    raise LaunchError(f"{emu_id} is not installed: put {exe} in {local.parent} (get it from {where})")
+
+
+def _render(value: str, ctx: dict) -> str:
+    try:
+        return value.format(**ctx)
+    except KeyError as e:
+        raise LaunchError(f"profile is missing {e} needed by '{value}'") from None
+
+
+def _merge_ini(path: Path, settings: dict, section: str | None) -> str:
+    cp = configparser.ConfigParser(interpolation=None)
+    cp.optionxform = str  # keep key case: emulators read these case-sensitively
+    if path.exists():
+        cp.read(path, encoding="utf-8")
+    for key, value in settings.items():
+        if isinstance(value, dict):  # nested = its own section
+            cp.setdefault(key, {})
+            for k, v in value.items():
+                cp[key][k] = str(v)
+        else:
+            sec = section or "General"
+            if not cp.has_section(sec):
+                cp.add_section(sec)
+            cp[sec][key] = str(value)
+    out = StringIO()
+    cp.write(out)
+    return out.getvalue()
+
+
+def _merge_kv(path: Path | None, settings: dict, quote: bool) -> str:
+    lines, seen = [], set()
+    if path and path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key = line.split("=", 1)[0].strip()
+            if "=" in line and key in settings:
+                lines.append(_kv(key, settings[key], quote))
+                seen.add(key)
+            else:
+                lines.append(line)
+    lines += [_kv(k, v, quote) for k, v in settings.items() if k not in seen]
+    return "\n".join(lines) + "\n"
+
+
+def _kv(key, value, quote: bool) -> str:
+    return f'{key} = "{value}"' if quote else f"{key} = {value}"
+
+
+def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) -> Launch:
+    os_name = os_name or host_os()
+    systems, emulators = load_data("systems.yaml"), load_data("emulators.yaml")
+    system = systems.get(profile["system"])
+    if system is None:
+        raise LaunchError(f"unknown system '{profile['system']}'")
+    emu_id = profile.get("emulator", system["emulator"])
+    emu = emulators.get(emu_id)
+    if emu is None:
+        raise LaunchError(f"unknown emulator '{emu_id}'")
+    if os_name not in emu.get("platforms", ["linux", "windows"]):
+        raise LaunchError(f"{emu_id} only runs on {', '.join(emu['platforms'])}")
+
+    exe = find_exe(emu_id, emu, os_name)
+    work_dir = data_home() / "run" / profile["id"]
+    rom = profile.get("rom", "")
+    game_dir = profile.get("game_dir") or (str(Path(rom).parent) if rom else "")
+    ctx = {
+        "rom": rom, "rom_name": Path(rom).stem, "rom_dir": str(Path(rom).parent) if rom else "",
+        "game_dir": game_dir,
+        "exe_path": str(Path(game_dir) / profile["exe"]) if profile.get("exe") else "",
+        "emu_dir": str(exe.parent), "work_dir": str(work_dir), "data_home": str(data_home()), "config": "",
+        "core_path": "",
+        **{k: str(v) for k, v in profile.get("vars", {}).items()},
+    }
+    if emu_id == "retroarch":
+        cores = profile.get("core", system.get("core"))
+        if not cores:
+            raise LaunchError(f"system '{profile['system']}' has no libretro core set")
+        cores = [cores] if isinstance(cores, str) else cores
+        ext = "dll" if os_name == "windows" else "so"
+        paths = [exe.parent / "cores" / f"{c}_libretro.{ext}" for c in cores]
+        # the first core that is installed: RetroArch exits silently when -L names a missing one
+        found = next((p for p in paths if p.exists()), None)
+        if found is None:
+            raise LaunchError(f"no {' or '.join(cores)} core in {exe.parent / 'cores'}: "
+                              "add one in RetroArch's Online Updater > Core Downloader")
+        ctx["core_path"] = str(found)
+
+    launch = Launch(cmd=[], cwd=None, env={})
+    if not emu.get("verified", False):
+        launch.warnings.append(f"{emu_id}: launch arguments are not verified yet; check them if the game fails to start")
+
+    conf = emu.get("config")
+    panel = controls.resolve(emu_id, profile, user_settings())
+    # later wins: emulator defaults, pad mapping, the user's per-emulator settings, the game's own
+    settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()},
+                **(controls.retroarch(panel) if panel and emu_id == "retroarch" else {}),
+                **(controls.supermodel(panel) if panel and emu_id == "supermodel" else {}),
+                **(_crt(exe.parent) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("crt") else {}),
+                **(_bezel(launch, profile, work_dir) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("bezel") else {}),
+                **({"apply_cheats_after_load": "true", "cheat_database_path": str(data_home() / "cheats")}
+                   if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("cheats") else {}),
+                **user_settings().get("emulator_settings", {}).get(emu_id, {}),
+                **profile.get("settings", {})}
+    if conf:
+        path = Path(_render(conf["file"], ctx))
+        ctx["config"] = str(path)
+        fmt = conf["format"]
+        if fmt == "ini":
+            launch.files[str(path)] = _merge_ini(path, settings, conf.get("section"))
+        elif fmt in ("kv", "retroarch"):
+            # retroarch's append file is ours alone, so it is rebuilt, never merged
+            launch.files[str(path)] = _merge_kv(path if fmt == "kv" else None, settings, quote=fmt == "retroarch")
+        else:
+            raise LaunchError(f"{emu_id}: unknown config format '{fmt}'")
+    elif profile.get("settings"):
+        launch.warnings.append(f"{emu_id}: has no config file, so profile settings are ignored")
+
+    args = profile.get("args", emu.get("args", []))
+    cmd = [str(exe)] + [_render(a, ctx) for a in args] + [_render(a, ctx) for a in profile.get("extra_args", [])]
+    if panel and panel["pads"]:
+        launch.env["SDL_GAMECONTROLLERCONFIG"] = controls.sdl_mappings(panel["pads"])
+    fb = feedback.resolve(profile, user_settings())
+    if emu_id == "windowsarcadeloader":
+        wal_layer = feedback.wal(fb)
+        if panel:
+            wal_layer["input"].update(controls.wal(panel)["input"])
+        if panel:
+            wal_layer["input"]["pad_layout"] = False  # our table is by panel position already: WAL must not move it
+        _deep_merge(wal_layer, user_settings().get("wal") or {})  # every game's (devices per player...)
+        _deep_merge(wal_layer, profile.get("wal") or {})  # the game's own settings (game_settings.py)
+        layer = work_dir / "teknoarcade.yaml"
+        launch.files[str(layer)] = yaml.safe_dump(wal_layer, sort_keys=False)
+        cmd += ["--profile", str(layer)]
+        if test_menu:  # the cabinet's test switch held while the game boots
+            script = work_dir / "test-menu.txt"
+            launch.files[str(script)] = "1.0 p1 test\n5.0 p1 -\n"
+            cmd += ["--input-script", str(script)]
+    elif emu_id == "mame":
+        cmd += feedback.mame_args(fb)
+    elif emu_id == "supermodel":
+        cmd += feedback.supermodel_args(fb)
+    if emu_id == "mame":
+        # our own per-game cfg folder: another frontend's remaps stay out; DIP switches go in it
+        cfg = work_dir / "cfg"
+        cmd += ["-cfg_directory", str(cfg)]
+        if (profile.get("mame") or {}).get("cheats"):
+            cmd += ["-cheat"]
+        dips = (profile.get("mame") or {}).get("dips")
+        if dips:
+            from .game_settings import mame_cfg
+            path = cfg / f"{ctx['rom_name']}.cfg"
+            launch.files[str(path)] = mame_cfg(path, ctx["rom_name"], dips)
+    if panel and emu_id == "flycast" and profile["system"] in ("naomi", "naomi2", "atomiswave"):
+        if not (exe.parent / "emu.cfg").exists():  # empty emu.cfg beside it: Flycast reads mappings/ there
+            launch.files[str(exe.parent / "emu.cfg")] = ""
+        for name, text in controls.flycast(panel).items():
+            launch.files[str(exe.parent / "mappings" / name)] = text  # Flycast's own folder (portable)
+    if panel and emu_id == "mame":
+        ctrlr = work_dir / "ctrlr"
+        launch.files[str(ctrlr / "teknoarcade.cfg")] = controls.mame_ctrlr(panel)
+        cmd += ["-ctrlrpath", str(ctrlr), "-ctrlr", "teknoarcade"]
+    if emu.get("cwd"):
+        launch.cwd = _render(emu["cwd"], ctx)
+
+    if emu.get("windows_only") and os_name != "windows":
+        wine = os.environ.get("TEKNOARCADE_WINE") or shutil.which("wine") or "wine"
+        cmd = [wine] + cmd
+        launch.env["WINEPREFIX"] = str(data_home() / "wine" / profile["id"])
+    launch.cmd = cmd
+    return launch
+
+
+def default_bezel(path: Path, w: int = 1920, h: int = 1080) -> Path:
+    """Our own plain bezel (a dark frame around a 4:3 window), drawn once; no artwork to license."""
+    import struct
+    import zlib
+    if path.exists():
+        return path
+    side = (w - h * 4 // 3) // 2
+    rows = bytearray()
+    for y in range(h):
+        shade = 18 + 22 * y // h
+        dark, edge = bytes((shade, shade, shade + 6, 255)), bytes((70, 70, 80, 255))
+        rows += b"\0" + dark * (side - 3) + edge * 3 + bytes(4) * (w - 2 * side) + edge * 3 + dark * (side - 3)
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + \
+        chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png)
+    return path
+
+
+def _bezel(launch: "Launch", profile: dict, work_dir: Path) -> dict:
+    """A RetroArch overlay: the user's bezels/<system>/<game>.png or <system>.png, else ours."""
+    folder = data_home() / "bezels"
+    stem = Path(profile.get("rom", "")).stem
+    image = next((p for p in (folder / profile["system"] / f"{stem}.png", folder / f"{profile['system']}.png")
+                  if p.exists()), None) or default_bezel(folder / "_default.png")
+    cfg = work_dir / "bezel.cfg"
+    launch.files[str(cfg)] = (f'overlays = 1\noverlay0_overlay = "{image.as_posix()}"\n'
+                              'overlay0_full_screen = true\noverlay0_descs = 0\n')
+    return {"input_overlay_enable": "true", "input_overlay": str(cfg), "input_overlay_opacity": "1.000000",
+            "input_overlay_hide_in_menu": "true"}
+
+
+def _crt(ra_dir: Path) -> dict:
+    """A CRT shader from the RetroArch install's own shaders (slang for Vulkan/D3D, else GLSL)."""
+    for preset in ("shaders_slang/crt/crt-easymode.slangp", "shaders_glsl/crt/crt-easymode.glslp"):
+        if (ra_dir / "shaders" / preset).exists():
+            return {"video_shader_enable": "true", "video_shader": str(ra_dir / "shaders" / preset)}
+    return {}
+
+
+def _deep_merge(base: dict, over: dict) -> dict:
+    for k, v in over.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _deep_merge(base[k], v)
+        else:
+            base[k] = v
+    return base
+
+
+def write_files(launch: Launch) -> None:
+    for path, content in launch.files.items():
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        backup = p.with_name(p.name + ".orig")
+        if p.exists() and not backup.exists():
+            shutil.copy2(p, backup)  # keep the user's original config once, before we first change it
+        p.write_text(content, encoding="utf-8")
+
+
+def log_path() -> Path:
+    return data_home() / "logs" / "last-launch.log"
+
+
+def run(launch: Launch) -> int:
+    """Start it; its output goes to <data>/logs/last-launch.log (the troubleshooting screen's)."""
+    write_files(launch)
+    if "WINEPREFIX" in launch.env:
+        Path(launch.env["WINEPREFIX"]).mkdir(parents=True, exist_ok=True)
+    log = log_path()
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "w", encoding="utf-8", errors="replace") as out:
+        out.write(f"cmd: {subprocess.list2cmdline(launch.cmd)}\ncwd: {launch.cwd or '.'}\n")
+        out.writelines(f"warning: {w}\n" for w in launch.warnings)
+        out.flush()
+        code = subprocess.call(launch.cmd, cwd=launch.cwd or None, env={**os.environ, **launch.env},
+                               stdout=out, stderr=subprocess.STDOUT)
+        out.write(f"exit code: {code}\n")
+    return code
