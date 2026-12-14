@@ -251,7 +251,7 @@ vita3k:
   exe: {linux: Vita3K, windows: Vita3K.exe}
   args: ["-F", "-r", "{rom}"]
   download:
-    windows: {github: Vita3K/Vita3K, asset: 'windows.*\.zip$'}
+    windows: {github: Vita3K/Vita3K, asset: '^windows-latest\.zip$'}
   verified: false
 
 xemu:
