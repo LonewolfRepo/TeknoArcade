@@ -156,7 +156,7 @@ def test_esde_systems_launch_through_teknoarcade(home, tmp_path, capsys):
 
 
 def test_launch_game_file_uses_folder_as_system(home, tmp_path, capsys):
-    install(home, "retroarch", "retroarch")
+    install(home, "retroarch", "retroarch.exe" if launcher.host_os() == "windows" else "retroarch")
     rom = tmp_path / "roms" / "nes" / "Super Mario Bros.nes"
     rom.parent.mkdir(parents=True)
     rom.write_text("")
