@@ -162,7 +162,7 @@ def test_user_emulator_settings_apply_to_every_game_and_games_override_them(tmp_
 def test_esde_systems_launch_through_teknoarcade(home, tmp_path, capsys):
     out = tmp_path / "es_systems.xml"
     assert main(["esde", "--out", str(out), "--roms", str(tmp_path / "roms")]) == 0
-    assert (tmp_path / "roms" / "teknoarcade" / "controls.teknoarcade").exists()
+    assert (tmp_path / "roms" / "teknoarcade" / "settings.teknoarcade").exists()
     xml = out.read_text()
     assert "<name>nes</name>" in xml and ".NES" in xml and ".nes" in xml
     assert "-m teknoarcade launch %ROM% --system windows-arcade" in xml
@@ -264,8 +264,11 @@ def test_esde_gamelists_get_readable_names_and_keep_scraped_ones(home, tmp_path)
     arcade = (appdata / "gamelists" / "windows-arcade" / "gamelist.xml").read_text()
     assert "<name>Teenage Mutant Ninja Turtles</name>" in arcade and "UnityPlayer" not in arcade
     assert "SMB (scraped)" in scraped.read_text() and scraped.read_text().count("<game>") == 1
-    assert "<name>Controls</name>" in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
-    assert (appdata / "downloaded_media" / "teknoarcade" / "covers" / "controls.png").stat().st_size > 1000
+    assert "<name>Settings</name>" in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
+    (roms / "teknoarcade" / "controls.teknoarcade").touch()  # an earlier version's entry
+    esde.write(appdata / "custom_systems" / "es_systems.xml", roms, {})
+    assert "controls" not in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
+    assert (appdata / "downloaded_media" / "teknoarcade" / "covers" / "settings.png").stat().st_size > 1000
     assert "<nogamecount>true</nogamecount>" in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
     assert "nogamecount" not in (appdata / "gamelists" / "nes" / "gamelist.xml").read_text()
 

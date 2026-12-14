@@ -64,7 +64,8 @@ def main(argv: list[str] | None = None) -> int:
     lp.add_argument("--dry-run", action="store_true", help="print the command and config files, start nothing")
     lp.add_argument("--test-menu", action="store_true", help="start in the cabinet's test (operator) menu")
     lp.add_argument("--show-errors", action="store_true", help="a full-screen message when the game fails (the menu's)")
-    sub.add_parser("controls", help="full-screen controls screen (needs: pip install teknoarcade[ui])")
+    sub.add_parser("controls", help="full-screen Settings screen (needs: pip install teknoarcade[ui])")
+    sub.add_parser("settings", help="the same Settings screen (the menu's Settings entry)")
     op = sub.add_parser("outputs", help="show a game's lamps, recoil and force feedback live (MAME network outputs)")
     op.add_argument("--port", type=int, help="default: settings feedback.outputs.port, else 8000")
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
@@ -104,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
                 except launcher.LaunchError:
                     status = "not installed"
                 print(f"{emu_id:22} {emu['ship']:14} {emu['license'][:28]:30} {status}")
-        elif args.cmd == "controls":
+        elif args.cmd in ("controls", "settings"):
             from . import controls_ui
             return controls_ui.main()
         elif args.cmd == "outputs":

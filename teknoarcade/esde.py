@@ -42,8 +42,7 @@ def systems_xml(python: str = sys.executable) -> str:
     return '<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
-SETTINGS = {"controls": ("Controls", "Buttons, keys and arcade panels for every emulator"),
-            "outputs": ("Outputs", "See a game's lamps, recoil and force feedback live")}
+SETTINGS = {"settings": ("Settings", "Controls, force feedback, games, emulators, updates: everything in one list")}
 
 
 def nice_name(stem: str) -> str:
@@ -65,6 +64,10 @@ def write_gamelists(appdata: Path, roms: Path, names: dict[str, str]) -> None:
         for g in list(root.iter("game")):
             if Path(g.findtext("path") or "").suffix.lower() not in ok and {c.tag for c in g} <= {"path", "name"}:
                 root.remove(g)
+        if system_dir.name == "teknoarcade":  # our own entries: drop ones whose screen is gone
+            for g in list(root.iter("game")):
+                if not (system_dir / (g.findtext("path") or "")).exists():
+                    root.remove(g)
         entries = {g.findtext("path"): g for g in root.iter("game")}
         for f in sorted(system_dir.rglob("*")):
             if not f.is_file() or f.suffix.lower() not in ok:
@@ -92,13 +95,13 @@ def write(path: str | Path | None = None, roms: str | Path | None = None, names:
     path.write_text(systems_xml(), encoding="utf-8")
     if roms:  # the settings entries ES-DE lists: %BASENAME% is the teknoarcade command
         (Path(roms) / "teknoarcade").mkdir(parents=True, exist_ok=True)
-        for screen in ("controls", "outputs"):
-            (Path(roms) / "teknoarcade" / f"{screen}.teknoarcade").touch()
+        for old in ("controls", "outputs"):  # earlier versions' entries, now rows of Settings
+            (Path(roms) / "teknoarcade" / f"{old}.teknoarcade").unlink(missing_ok=True)
+        (Path(roms) / "teknoarcade" / "settings.teknoarcade").touch()
         write_gamelists(path.parent.parent, Path(roms), names or {})  # custom_systems' parent: ES-DE's data
         covers = path.parent.parent / "downloaded_media" / "teknoarcade" / "covers"
         covers.mkdir(parents=True, exist_ok=True)
-        for screen in ("controls", "outputs"):  # an icon per settings tile, so the name needn't fit in it
-            (covers / f"{screen}.png").write_bytes((Path(__file__).parent / "data" / "brand" / f"{screen}.png").read_bytes())
+        (covers / "settings.png").write_bytes((Path(__file__).parent / "data" / "brand" / "settings.png").read_bytes())
     return path
 
 

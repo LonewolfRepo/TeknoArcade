@@ -58,7 +58,7 @@ class Screen:
         pygame.joystick.init()
         flags = pygame.FULLSCREEN if size is None else 0
         self.win = pygame.display.set_mode(size or (0, 0), flags)
-        pygame.display.set_caption("TeknoArcade controls")
+        pygame.display.set_caption("TeknoArcade settings")
         w, h = self.win.get_size()
         self.u = min(w / 1280, h / 720)  # layout unit: sizes are designed for 1280x720
         fonts = "segoeui,helveticaneue,helvetica,arial,dejavusans"
@@ -66,6 +66,8 @@ class Screen:
         self.f_item = pygame.font.SysFont(fonts, int(28 * self.u), bold=True)
         self.f_text = pygame.font.SysFont(fonts, int(21 * self.u))
         self.f_small = pygame.font.SysFont(fonts, int(17 * self.u), bold=True)
+        icons = Path(__file__).parent / "data" / "fonts" / "MaterialIcons-Regular.ttf"  # Apache-2.0
+        self.f_icon = pygame.font.Font(str(icons), int(30 * self.u)) if icons.exists() else None
         self.bg = pygame.Surface((w, h))
         for y in range(h):  # vertical gradient, drawn once
             t = y / h
@@ -150,6 +152,8 @@ class Screen:
         ("title", "description"); "Name: value" shows the value on the right), the selected
         item's description under the rows. Index of the chosen item, or None for back."""
         items = [(x, "") if isinstance(x, str) else x for x in items]
+        icons = [x[2] if len(x) > 2 else None for x in items]
+        items = [x[:2] for x in items]
         i, u = start, self.u
         w, h = self.win.get_size()
         row = int(54 * u)
@@ -174,7 +178,11 @@ class Screen:
                 on = abs(r.y - hl_y) < row / 2
                 label, sep, value = name.partition(": ")
                 color = BOTTOM if on else FG
-                self.text(self.f_item, label.upper(), color, (r.x + int(22 * u), r.centery), "midleft")
+                x = r.x + int(22 * u)
+                if icons[n] and self.f_icon:
+                    self.text(self.f_icon, chr(ICONS[icons[n]]), color, (x, r.centery), "midleft")
+                    x += int(46 * u)
+                self.text(self.f_item, label.upper(), color, (x, r.centery), "midleft")
                 if sep:
                     self.text(self.f_item, value.upper(), color, (r.right - int(22 * u), r.centery), "midright")
                 elif not on:
@@ -634,35 +642,32 @@ def first_run(size=None) -> None:
     save_yaml(settings_path(), settings)
 
 
+# Material Icons code points (data/fonts): the small picture left of a Settings row
+ICONS = {"controls": 0xea28, "keyboard": 0xe312, "tune": 0xe429, "bolt": 0xea0b, "library": 0xe413,
+         "players": 0xe7fb, "wheel": 0xea2d, "lan": 0xeb2f, "update": 0xe62a, "reset": 0xf053,
+         "help": 0xe868, "download": 0xf090, "apps": 0xe5c3}
+
+
 def update_label() -> str:
     from .installer import update_available
     repo = Path(__file__).resolve().parent.parent
     return "Update available!" if (repo / ".git").exists() and update_available(repo) else "Update TeknoArcade"
 
 
-def main(size=None) -> int:
-    scr = Screen(size)
-    settings = launcher.user_settings()
-    save = lambda: save_yaml(settings_path(), settings)
-    update = update_label()  # once: it asks GitHub
+def controls_menu(scr, settings, save) -> None:
+    """Everything about buttons: one controller, keys per emulator or game, who is which player."""
     choice = 0
     while True:
-        choice = scr.menu("Controls", start=choice or 0, items=[
-            ("Set up a controller", "Arcade panel, Arcade1Up encoder or gamepad: press each button once"),
-            ("Keys for all emulators", "One layout for every game"),
-            ("Keys for one emulator", "Only that emulator's games"),
-            ("Keys for one game", "Just this game"),
-            ("Force feedback & outputs", "Wheel force feedback, cabinet lamps and recoil, light guns"),
-            ("Game library", "Your game folders, with box art, screenshots and title screens"),
-            ("Game settings", "Free play, volume, screen, cards, linked cabinets... for one game"),
-            ("Troubleshooting", "What happened the last time a game started"),
-            ("Wheel, shifter & gun setup", "Calibrate a wheel and pedals, map a shifter or a gun (PC arcade games)"),
-            ("Controllers per player", "Which wheel, gun or pad is player 1, 2, 3 or 4"),
-            ("Linked cabinets (LAN)", "Let the emulators through the Windows firewall, for linked games"),
-            (update, "Get the newest TeknoArcade"),
-            ("Reset to defaults", "Back to the standard arcade keys")])  # Esc / B leaves
+        choice = scr.menu("Controls", start=choice or 0, crumb="Settings", items=[
+            ("Set up a controller", "Arcade panel, Arcade1Up encoder or gamepad: press each button once", "controls"),
+            ("Keys for all emulators", "One layout for every game", "keyboard"),
+            ("Keys for one emulator", "Only that emulator's games", "keyboard"),
+            ("Keys for one game", "Just this game", "keyboard"),
+            ("Controllers per player", "Which wheel, gun or pad is player 1, 2, 3 or 4", "players"),
+            ("Wheel, shifter & gun setup", "Calibrate a wheel and pedals, map a shifter or a gun (PC arcade games)", "wheel"),
+            ("Reset to defaults", "Back to the standard arcade keys", "reset")])
         if choice is None:
-            return 0
+            return
         if choice == 0:
             player = pick_player(scr, "Set up a controller")
             if player:
@@ -688,22 +693,51 @@ def main(size=None) -> int:
                     profile["controls"] = {}  # was "native": editing keys turns the layout on for it
                 edit_keys(scr, profile["controls"], paths[gi].stem, lambda: save_yaml(paths[gi], profile))
         elif choice == 4:
-            feedback_menu(scr, settings, save)
-        elif choice == 5:
-            library_menu(scr)
-        elif choice == 6:
-            game_settings_menu(scr)
-        elif choice == 7:
-            log = launcher.log_path()
-            lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[-14:] if log.exists() else \
-                ["No game has been started yet."]
-            scr.message("Last game start", [line[:110] for line in lines], "Troubleshooting")
-            scr.nav()
-        elif choice == 8:
-            open_wal_setup(scr)
-        elif choice == 9:
             players_menu(scr, settings, save)
-        elif choice == 10:
+        elif choice == 5:
+            open_wal_setup(scr)
+        elif choice == 6:
+            if scr.menu("Reset every control setting?", ["No", "Yes, reset"], "Reset") == 1:
+                settings.pop("controls", None)
+                settings.pop("emulator_controls", None)
+                save()
+
+
+def main(size=None) -> int:
+    """TeknoArcade's Settings: the one place for all of its settings, one row each."""
+    scr = Screen(size)
+    settings = launcher.user_settings()
+    save = lambda: save_yaml(settings_path(), settings)
+    update = update_label()  # once: it asks GitHub
+    choice = 0
+    while True:
+        choice = scr.menu("Settings", start=choice or 0, items=[
+            ("Controls", "Controllers, keys, wheels and guns, players", "controls"),
+            ("Force feedback & outputs", "Wheel force feedback, cabinet lamps and recoil, light guns", "bolt"),
+            ("Game library", "Your game folders, with box art, screenshots and title screens", "library"),
+            ("Game settings", "Free play, volume, screen, cheats, linked cabinets... for one game", "tune"),
+            ("Emulators", "Install the emulators that are missing, from their official sites", "download"),
+            ("Linked cabinets (LAN)", "Let the emulators through the Windows firewall, for linked games", "lan"),
+            ("Troubleshooting", "What happened the last time a game started", "help"),
+            (update, "Get the newest TeknoArcade", "update")])  # Esc / B leaves
+        if choice is None:
+            return 0
+        if choice == 0:
+            controls_menu(scr, settings, save)
+        elif choice == 1:
+            feedback_menu(scr, settings, save)
+        elif choice == 2:
+            library_menu(scr)
+        elif choice == 3:
+            game_settings_menu(scr)
+        elif choice == 4:
+            if scr.menu("Download and install the missing emulators?", ["No", "Yes, install"], "Emulators") == 1:
+                from .installer import setup
+                scr.message("Emulators", ["Downloading... this can take a few minutes."], "Emulators")
+                problems = setup(log=lambda m: None)
+                scr.message("Emulators", ["All installed."] if not problems else [p[:110] for p in problems[:12]], "Emulators")
+                scr.nav()
+        elif choice == 5:
             from .installer import allow_lan
             try:
                 done = allow_lan(log=lambda m: None)
@@ -713,15 +747,16 @@ def main(size=None) -> int:
                 lines = ["The firewall rules weren't added.", str(e)[:110]]
             scr.message("Linked cabinets", lines, "LAN")
             scr.nav()
-        elif choice == 11:
+        elif choice == 6:
+            log = launcher.log_path()
+            lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[-14:] if log.exists() else \
+                ["No game has been started yet."]
+            scr.message("Last game start", [line[:110] for line in lines], "Troubleshooting")
+            scr.nav()
+        elif choice == 7:
             import subprocess
             repo = Path(__file__).resolve().parent.parent
             ok = (repo / ".git").exists() and subprocess.call(["git", "-C", str(repo), "pull", "--ff-only"]) == 0
             scr.message("Update", ["Updated. Restart TeknoArcade to use it." if ok else
                                    "Couldn't update. Run: python -m teknoarcade update"], "Update")
             scr.nav()
-        elif choice == 12:
-            if scr.menu("Reset every control setting?", ["No", "Yes, reset"], "Reset") == 1:
-                settings.pop("controls", None)
-                settings.pop("emulator_controls", None)
-                save()
