@@ -141,16 +141,24 @@ def retitle(title: str = "TeknoArcade", wait: float = 30.0) -> None:
 
 
 def collections(settings_file: Path, wanted=("all", "favorites")) -> bool:
-    """Turn on ES-DE's own All games and Favorites collections (every system's games in one list);
-    collections the user switched on stay. True if changed."""
+    """Turn on ES-DE's own All games and Favorites collections (every system's games in one list) and
+    start on All games; collections and a start system the user picked stay. True if changed."""
     import re
     text = settings_file.read_text(encoding="utf-8") if settings_file.exists() else ""
     m = re.search(r'<string name="CollectionSystemsAuto" value="([^"]*)"\s*/>', text)
     have = [c for c in (m.group(1).split(",") if m else []) if c]
-    if all(w in have for w in wanted):
+    start = re.search(r'<string name="StartupSystem" value="([^"]*)"\s*/>', text)
+    if not start or not start.group(1):  # open on All games, unless the user picked a system
+        line = '<string name="StartupSystem" value="all" />'
+        text = text.replace(start.group(0), line) if start else text + line + "\n"
+        # on the systems screen with All games highlighted, not inside a system's list
+        text, n = re.subn(r'<string name="StartupView" value="[^"]*"\s*/>', '<string name="StartupView" value="system" />', text)
+        text += "" if n else '<string name="StartupView" value="system" />\n'
+    elif all(w in have for w in wanted):
         return False
-    line = f'<string name="CollectionSystemsAuto" value="{",".join(have + [w for w in wanted if w not in have])}" />'
-    text = text.replace(m.group(0), line) if m else text + line + "\n"
+    if not all(w in have for w in wanted):
+        line = f'<string name="CollectionSystemsAuto" value="{",".join(have + [w for w in wanted if w not in have])}" />'
+        text = text.replace(m.group(0), line) if m else text + line + "\n"
     settings_file.parent.mkdir(parents=True, exist_ok=True)
     settings_file.write_text(text, encoding="utf-8")
     return True

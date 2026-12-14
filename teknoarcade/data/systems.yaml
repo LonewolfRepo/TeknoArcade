@@ -100,7 +100,7 @@ mediagx:    {name: Atari Media GX, extensions: [.zip, .7z, .chd], emulator: mame
 # so the scanner finds them like ROMs. Other PC loaders use hand-written profiles (folders, not files).
 # platform: ES-DE's platform id (its scraper's), when it differs from ours.
 # theme: the ES-DE theme's art to show (its system names), when ours has none of its own.
-windows-arcade: {name: Windows Arcade (Type X, NESiCA, Raw Thrills, RingEdge, Nu, ALLS, Konami...), extensions: [.windowsloader], emulator: windowsarcadeloader, theme: pcarcade, platform: arcade}
+windows-arcade: {name: PC Arcade, extensions: [.windowsloader], emulator: windowsarcadeloader, theme: pcarcade, platform: arcade}
 chihiro:    {name: Sega Chihiro, extensions: [.xbe, .iso, .chd], emulator: xbased}
 lindbergh:  {name: Sega Lindbergh, extensions: [], emulator: lindbergh-loader}
 namco-n2:   {name: Namco N2, extensions: [], emulator: wangan-arcade-loader}

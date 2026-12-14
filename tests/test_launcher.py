@@ -445,7 +445,11 @@ def test_all_games_and_favorites_collections(tmp_path):
     f.write_text('<string name="CollectionSystemsAuto" value="recent" />\n<string name="Theme" value="x" />\n')
     assert esde.collections(f)
     assert '<string name="CollectionSystemsAuto" value="recent,all,favorites" />' in f.read_text()
+    assert '<string name="StartupSystem" value="all" />' in f.read_text()
+    assert '<string name="StartupView" value="system" />' in f.read_text()
     assert 'name="Theme"' in f.read_text() and not esde.collections(f)
+    f.write_text(f.read_text().replace('value="all" />', 'value="nes" />'))
+    assert not esde.collections(f) and 'value="nes"' in f.read_text()  # the user's own start system
 
 
 def test_theme_touches_stay_in_its_custom_folders(tmp_path):
