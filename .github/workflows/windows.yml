@@ -1,0 +1,41 @@
+# TeknoArcade's build of ES-DE for Windows: a portable zip as a workflow artifact.
+name: windows
+on:
+  push:
+    branches: [menu]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          sdk: 10.0.26100.0
+      - name: OpenSSL (the dependency script would open its installer and wait)
+        shell: cmd
+        run: |
+          curl -L -o ossl.exe https://slproweb.com/download/Win64OpenSSL_Light-4_0_1.exe
+          ossl.exe /verysilent /sp- /suppressmsgboxes /norestart
+          dir "C:\Program Files\OpenSSL-Win64\libcrypto-4-x64.dll"
+      - name: Dependencies
+        shell: cmd
+        run: |
+          call tools\Windows_dependencies_setup.bat
+          call tools\Windows_dependencies_build.bat
+      - name: Build
+        shell: cmd
+        run: |
+          cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release .
+          nmake
+      - name: Portable zip
+        shell: cmd
+        run: |
+          cpack -G ZIP
+          dir *.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teknoarcade-menu-windows
+          path: "*.zip"
