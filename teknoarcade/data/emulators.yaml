@@ -66,7 +66,7 @@ supermodel:
   license: GPL-3.0
   ship: bundle
   homepage: https://www.supermodel3.com
-  exe: {linux: supermodel, windows: Supermodel.exe}
+  exe: {linux: supermodel, windows: supermodel.exe}
   args: ["{rom}", "-fullscreen"]
   # Supermodel reads Config/Supermodel.ini from its working directory.
   config: {file: "{emu_dir}/Config/Supermodel.ini", format: ini, section: Global}

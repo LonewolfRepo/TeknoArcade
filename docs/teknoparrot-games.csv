@@ -30,7 +30,7 @@ name,tp_system,tp_status,route,verdict,matched_as
 3D Cosplay Mahjong,Taito NESiCAxLive,Unknown,windowsarcadeloader,runs,typex/3d-cosplay-mahjong
 "500 GP (US, 5GP3 Ver. C)",Namco Super System 23,Perfect,mame,runs,"500gp (namco/namcos23.cpp, MAME preliminary)"
 "Ace Driver (World, AD2)",Namco System 22,Perfect,mame,runs,"acedrive (namco/namcos22.cpp, MAME imperfect)"
-Ace Driver 3,Namco System 246,Perfect,pcsx2x6,board only,
+Ace Driver 3,Namco System 246,Perfect,pcsx2x6,runs?,pcsx2x6 list: Ace Driver 3 - Final Turn
 Ace Driver: Victory Lap,Namco System 22,Perfect,mame,runs?,"victlap (namco/namcos22.cpp, MAME imperfect) by base name"
 Action Deka,Konami PC Based,Unknown,windowsarcadeloader,runs,konami/action-deka
 Adventure Quiz Capcom World 2,Capcom CPS1,Perfect,mame,runs?,"cworld2j (capcom/cps1.cpp, MAME good) by base name"
@@ -40,8 +40,8 @@ Aero Fighters 2 / Sonic Wings 2,SNK Neo Geo MVS,Perfect,mame,runs,"sonicwi2 (snk
 Aero Fighters 3 / Sonic Wings 3,SNK Neo Geo MVS,Perfect,mame,runs,"sonicwi3 (snk/neogeo.cpp, MAME good)"
 Aero Fighters Special (USA),SonyZN,Perfect,mame,runs,"aerofgts (sony/zn.cpp, MAME imperfect)"
 Aero Fighters Special (VER 1.00G),TaitoGNet,Perfect,mame,runs,"aerofgtsg (sony/taitogn.cpp, MAME imperfect)"
-After Burner Climax,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-After Burner Climax (Elfloader2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
+After Burner Climax,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs,lindbergh-loader list: After Burner Climax
+After Burner Climax (Elfloader2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: After Burner Climax
 After Dark,UNIS PC Based,Perfect,windowsarcadeloader,runs,unis/after-dark
 Aggressors of Dark Kombat / Tsuukai GANGAN Koushinkyoku,SNK Neo Geo MVS,Perfect,mame,runs?,"aodk (snk/neogeo.cpp, MAME good) by base name"
 Agro,PC-based (DOS32),Perfect,retroarch (dos),board only,
@@ -150,8 +150,8 @@ Battle Climaxx!,Konami PC Based,Perfect,spice2x,board only,
 Battle Fantasia,Taito Type X2,Perfect,windowsarcadeloader,runs,typex/battle-fantasia
 Battle Gear,Taito Type Zero,Perfect,mame,runs?,"batlgear (taito/taitotz.cpp, MAME preliminary) by base name"
 Battle Gear 2,Taito Type Zero,Perfect,mame,runs?,"batlgr2 (taito/taitotz.cpp, MAME preliminary) by base name"
-Battle Gear 3,Namco System 246,Perfect,pcsx2x6,board only,
-Battle Gear 3 Tuned,Namco System 246,Perfect,pcsx2x6,board only,
+Battle Gear 3,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Battle Gear 3
+Battle Gear 3 Tuned,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Battle Gear 3: Tuned
 Battle Gear 4,Taito Type X+,Perfect,windowsarcadeloader,runs,typex/battle-gear-4
 Battle Gear 4 Tuned,Taito Type X+,Perfect,windowsarcadeloader,runs,typex/battle-gear-4-tuned
 Battle Shark,Taito Z,Perfect,mame,runs?,"bshark (taito/taito_z.cpp, MAME imperfect) by base name"
@@ -185,7 +185,7 @@ Blazing Star,SNK Neo Geo MVS,Perfect,mame,runs,"blazstar (snk/neogeo.cpp, MAME g
 Block King Ball Shooter,Type-X PC Based,Perfect,windowsarcadeloader,runs,typex/block-king-ball-shooter
 Block Pong-Pong,Sammy Atomiswave,Perfect,flycast,runs,"blokpong (sega/dc_atomiswave.cpp, MAME preliminary)"
 Bloody Roar 2 (World),SonyZN,Perfect,mame,runs,"bldyror2 (sony/zn.cpp, MAME imperfect)"
-Bloody Roar 3,Namco System 246,Perfect,pcsx2x6,board only,
+Bloody Roar 3,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Bloody Roar 3
 Blue's Journey / Raguy,SNK Neo Geo MVS,Perfect,mame,runs?,"bjourney (snk/neogeo.cpp, MAME good) by base name"
 Blue's Journey / Raguy (ALH-001),SNK Neo Geo MVS,Perfect,mame,runs,"bjourneyh (snk/neogeo.cpp, MAME good)"
 Border Break Scramble,SEGA RingEdge,Perfect,windowsarcadeloader,runs,ringedge2/border-break-scramble
@@ -215,7 +215,7 @@ Caladrius AC,SEGA RingEdge 2,Perfect,windowsarcadeloader,runs,ringedge/caladrius
 California Chase,PC-based (DOS32),Perfect,retroarch (dos),board only,
 California Speed,Atari Seattle Widget,Perfect,mame,runs?,"calspeed (williams/seattle.cpp, MAME good) by base name"
 Cannon Spike / Gun Spike,Sega NAOMI,Perfect,flycast,runs,"cspike (sega/naomi.cpp, MAME preliminary)"
-Capcom Fighting Jam,Namco System 246,Perfect,pcsx2x6,board only,
+Capcom Fighting Jam,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Capcom Fighting Jam
 Capcom Sports Club,Capcom CPS2,Perfect,mame,runs?,"csclub (capcom/cps2.cpp, MAME good) by base name"
 Capcom Sports Club (Asia 970722),Capcom CPS2,Perfect,mame,runs,"cscluba (capcom/cps2.cpp, MAME good)"
 Capcom Sports Club (Europe 970722 Phoenix Edition) (bootleg),Capcom CPS2,Perfect,mame,runs,"csclub1d (capcom/cps2.cpp, MAME good)"
@@ -276,8 +276,8 @@ Club Kart: European Session,Sega NAOMI 2,Perfect,flycast,runs,"clubkrto (sega/na
 Club Kart: European Session (Rev A),Sega NAOMI 2,Perfect,flycast,runs,"clubkrta (sega/naomi.cpp, MAME preliminary)"
 Club Kart: European Session (Rev C),Sega NAOMI 2,Perfect,flycast,runs,"clubkrtc (sega/naomi.cpp, MAME preliminary)"
 Club Kart: European Session (Rev D),Sega NAOMI 2,Perfect,flycast,runs,"clubkrt (sega/naomi.cpp, MAME preliminary)"
-Cobra The Arcade,Namco System 246,Perfect,pcsx2x6,board only,
-Cobra: The Arcade World (CBR2 Ver. B),Namco System 246,Perfect,pcsx2x6,board only,
+Cobra The Arcade,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Cobra: The Arcade
+Cobra: The Arcade World (CBR2 Ver. B),Namco System 246,Perfect,pcsx2x6,runs?,pcsx2x6 list: Cobra: The Arcade
 Code One Dispatch Ver 1.21 (UAD),Konami Viper,Perfect,mame,runs?,"code1d (konami/viper.cpp, MAME preliminary) by base name"
 Columns '97,Sega ST-V (Titan),Perfect,mame,runs?,"colmns97 (sega/stv.cpp, MAME preliminary) by base name"
 Come On Baby! 2 Winter Championship,PC,Perfect,windowsarcadeloader,runs,arcadepc/come-on-baby-2
@@ -305,7 +305,7 @@ Crazy Ride,UNIS PC Based,Perfect,windowsarcadeloader,runs,unis/crazy-ride
 Crazy Speed,UNIS PC Based,Perfect,windowsarcadeloader,runs?,unis/crazy-speed-arcade by title
 Crazy Streets - Thrill Drive 4,Konami PC-Based,Perfect,spice2x,board only,
 Crazy Taxi,Sega NAOMI,Perfect,flycast,runs,"crzytaxi (sega/naomi.cpp, MAME preliminary)"
-Crazy Taxi High Roller,Sega Chihiro,Perfect,xbased,board only,
+Crazy Taxi High Roller,Sega Chihiro,Perfect,xbased,runs,xbased list: Crazy Taxi High Roller
 Crimzon Clover for NESiCAxLive,Taito NESiCAxLive,Perfect,windowsarcadeloader,runs?,nesica/crimzon-clover by title
 "Crisis Zone (World, CSZO4 Ver. B)",Namco System 23 Evolution 2,Perfect,mame,runs,"crszone (namco/namcos23.cpp, MAME preliminary)"
 Critter Crusher,Sega ST-V (Titan),Perfect,mame,runs?,"critcrsh (sega/stv.cpp, MAME imperfect) by base name"
@@ -529,7 +529,7 @@ Evolution Soccer,Brezzasoft Crystal System,Perfect,mame,runs,"evosocc (misc/crys
 Exception for NESiCAxLive,Taito NESiCAxLive,Unknown,windowsarcadeloader,runs?,nesica/exception by title
 Extreme Hunting,Sammy Atomiswave,Perfect,flycast,runs,"xtrmhunt (sega/dc_atomiswave.cpp, MAME preliminary)"
 Extreme Hunting 2,Sammy Atomiswave,Perfect,flycast,runs,"xtrmhnt2 (sega/dc_atomiswave.cpp, MAME preliminary)"
-F-Zero AX,Sega Triforce,Perfect,dolphin,board only,
+F-Zero AX,Sega Triforce,Perfect,dolphin,runs,dolphin list: F-Zero AX
 F-Zero AX Monster Ride,Sega Triforce,Perfect,dolphin,board only,
 F1 Exhaust Note,Sega System 32 / Multi 32,Perfect,mame,runs?,"f1en (sega/segas32.cpp, MAME imperfect) by base name"
 "F1 Exhaust Note (Japan, Rev A)",Sega System 32 / Multi 32,Perfect,mame,runs,"f1enj (sega/segas32.cpp, MAME imperfect)"
@@ -549,7 +549,7 @@ Fatal Fury Special / Garou Densetsu Special,SNK Neo Geo MVS,Perfect,mame,runs?,"
 "Fatal Fury Special / Garou Densetsu Special (NGM-058 ~ NGH-058, set 2)",SNK Neo Geo MVS,Perfect,mame,runs,"fatfurspa (snk/neogeo.cpp, MAME good)"
 Fatal Fury: Wild Ambition (ver 1.14),SNK Hyper Neo Geo 64,Perfect,mame,not in MAME,
 Fate Grand Order Arcade,SEGA ALLS UX,Perfect,windowsarcadeloader,board only,
-Fate: Unlimited Codes,Namco System 246,Perfect,pcsx2x6,board only,
+Fate: Unlimited Codes,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Fate/Unlimited Codes
 "Ferrari F355 Challenge (deluxe, no link)",Sega NAOMI,Perfect,flycast,runs,"f355 (sega/naomi.cpp, MAME preliminary)"
 Ferrari F355 Challenge (private show version),Sega NAOMI,Perfect,flycast,runs,"f355p (sega/naomi.cpp, MAME preliminary)"
 "Ferrari F355 Challenge (twin/deluxe, preview)",Sega NAOMI,Perfect,flycast,runs,"f355twinp (sega/naomi.cpp, MAME preliminary)"
@@ -651,12 +651,12 @@ Gauntlet Dark Legacy,Atari Vegas / Voodoo 2,Perfect,mame,runs?,"gauntdl (william
 Gauntlet Legends,Atari Vegas / Voodoo 2,Perfect,mame,runs?,"gauntleg (williams/vegas.cpp, MAME good) by base name"
 Ge-Sen Love: Plus Pengo!,SEGA RingEdge 2,Perfect,windowsarcadeloader,runs,ringedge/ge-sen-love-plus-pengo
 GekiToride-Jong Space (10011 Ver.A),NamcoSystem10,Perfect,mame,runs,"gjspace (namco/namcos10.cpp, MAME imperfect)"
-Gekitou Pro Yakyuu,Sega Triforce,Perfect,dolphin,board only,
+Gekitou Pro Yakyuu,Sega Triforce,Perfect,dolphin,runs,dolphin list: Gekitou Pro Yakyuu
 Ghost Pilots,SNK Neo Geo MVS,Perfect,mame,runs?,"gpilots (snk/neogeo.cpp, MAME good) by base name"
 "Ghost Pilots (NGH-020, US)",SNK Neo Geo MVS,Perfect,mame,runs,"gpilotsh (snk/neogeo.cpp, MAME good)"
 Ghost Pilots (prototype),SNK Neo Geo MVS,Perfect,mame,runs,"gpilotsp (snk/neogeo.cpp, MAME good)"
-Ghost Squad Evolution,SEGA Lindbergh Red,Great,lindbergh-loader,board only,
-Ghost Squad Evolution (Elfloader2),SEGA Lindbergh Red,Great,lindbergh-loader,board only,
+Ghost Squad Evolution,SEGA Lindbergh Red,Great,lindbergh-loader,runs,lindbergh-loader list: Ghost Squad Evolution
+Ghost Squad Evolution (Elfloader2),SEGA Lindbergh Red,Great,lindbergh-loader,runs?,lindbergh-loader list: Ghost Squad Evolution
 Ghost Train,Virtuality SU2000,Perfect,mame,runs?,"m4gtrain (barcrest/mpu4empire.cpp, MAME preliminary) by base name"
 GhostBusters,ICE/RT Linux PC Based,Perfect,,not supported,
 Ghostlop (prototype),SNK Neo Geo MVS,Perfect,mame,runs,"ghostlop (snk/neogeo.cpp, MAME good)"
@@ -779,7 +779,7 @@ Hanguk Pro Yagu 98,SEGA Model 2,Perfect,mame,runs,"hpyagu98 (sega/model2.cpp, MA
 Hard Dunk,Sega System 32 / Multi 32,Perfect,mame,runs?,"harddunk (sega/segas32.cpp, MAME imperfect) by base name"
 Hard Dunk (Japan),Sega System 32 / Multi 32,Perfect,mame,runs,"harddunkj (sega/segas32.cpp, MAME imperfect)"
 Harley-Davidson and L.A. Riders (Revision B),SEGA Model 3,Perfect,supermodel,runs,"harley (sega/model3.cpp, MAME preliminary)"
-Harley-Davidson: King of the Road,Sega Lindbergh,Great,lindbergh-loader,board only,
+Harley-Davidson: King of the Road,Sega Lindbergh,Great,lindbergh-loader,runs?,lindbergh-loader list: Harley Davidson
 Hashire Patrol Car,Sega ST-V (Titan),Perfect,mame,runs?,"patocar (sega/stv.cpp, MAME imperfect) by base name"
 Haunted Museum,Taito Type X2,Perfect,windowsarcadeloader,runs,typex/haunted-museum
 Haunted Museum II,Taito Type X2,Unknown,windowsarcadeloader,runs,typex/haunted-museum-2
@@ -794,8 +794,8 @@ Homura for NESiCAxLive,Taito NESiCAxLive,Perfect,windowsarcadeloader,runs?,nesic
 Host Invaders,PC-based (DOS32),Perfect,retroarch (dos),board only,
 Hot Wheels,ADRENALINE PC Based,Perfect,windowsarcadeloader,runs?,adrenaline/hot-wheels-kings-of-the-road by title
 House of the Dead: Scarlet Dawn,SEGA ALLS,Perfect,windowsarcadeloader,runs,alls/house-of-the-dead-scarlet-dawn
-Hummer,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-Hummer Extreme Edition,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
+Hummer,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs,lindbergh-loader list: Hummer
+Hummer Extreme Edition,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: Hummer Extreme
 Huo Feng Huang (Chinese bootleg of Sangokushi II),Capcom CPS1,Perfect,mame,runs,"wofhfh (capcom/cps1.cpp, MAME good)"
 Hydro Thunder,MIDWAY PC Based,Perfect,windowsarcadeloader,runs,arcadepc/hydro-thunder
 Hydro Thunder (1.00d),Midway Quicksilver II,Perfect,mame,runs?,"hydrthnd (williams/midqslvr.cpp, MAME preliminary) by base name"
@@ -833,12 +833,12 @@ Initial D Arcade Stage Ver. 3 (Export) (GDS-0033),Sega NAOMI 2,Perfect,flycast,r
 "Initial D Arcade Stage Ver. 3 (Japan, Rev C) (GDS-0032C)",Sega NAOMI 2,Perfect,flycast,runs,"initdv3j (sega/naomi.cpp, MAME preliminary)"
 "Initial D Arcade Stage Ver. 3 Cycraft Edition (Export, Rev A) (GDS-0039A)",Sega NAOMI 2,Perfect,flycast,runs,"inidv3ca (sega/naomi.cpp, MAME preliminary)"
 "Initial D Arcade Stage Ver. 3 Cycraft Edition (Export, Rev B) (GDS-0039B)",Sega NAOMI 2,Perfect,flycast,runs,"inidv3cy (sega/naomi.cpp, MAME preliminary)"
-Initial D: Arcade Stage 4 (Export),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-Initial D: Arcade Stage 4 (Export) (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-Initial D: Arcade Stage 4 (Japanese),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-Initial D: Arcade Stage 4 (Japanese) (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-Initial D: Arcade Stage 5 (Export),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-Initial D: Arcade Stage 5 (Export) (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
+Initial D: Arcade Stage 4 (Export),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Initial D Arcade Stage 4 Rev A
+Initial D: Arcade Stage 4 (Export) (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Initial D Arcade Stage 4 Rev A
+Initial D: Arcade Stage 4 (Japanese),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Initial D Arcade Stage 4 Rev A
+Initial D: Arcade Stage 4 (Japanese) (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Initial D Arcade Stage 4 Rev A
+Initial D: Arcade Stage 5 (Export),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Initial D Arcade Stage 5 Rev A
+Initial D: Arcade Stage 5 (Export) (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Initial D Arcade Stage 5 Rev A
 Initial D: Arcade Stage 6 Double Ace,SEGA RingEdge,Perfect,windowsarcadeloader,runs?,alls/initial-d-the-arcade-season-3 by title
 Initial D: Arcade Stage 7 Double Ace Cross,SEGA RingEdge,Perfect,windowsarcadeloader,runs?,alls/initial-d-the-arcade-season-3 by title
 Initial D: Arcade Stage 8 Infinity,SEGA RingEdge,Perfect,windowsarcadeloader,runs,ringedge/initial-d-arcade-stage-8
@@ -909,7 +909,7 @@ Karous (Japan) (GDL-0040),Sega NAOMI,Perfect,flycast,runs,"karous (sega/naomi.cp
 Kasei Channel Mars TV (Japan),Sega NAOMI,Perfect,flycast,runs,"marstv (sega/naomi.cpp, MAME preliminary)"
 Kasiori,SEGA ALLS,Perfect,windowsarcadeloader,runs,apm3/kasiori
 Kemono Friends 3: Planet Tours,SEGA Nu,Perfect,windowsarcadeloader,runs,seganu/kemono-friends-3-planet-tours
-Key of Avalon,Sega Triforce,Perfect,dolphin,board only,
+Key of Avalon,Sega Triforce,Perfect,dolphin,runs,dolphin list: Key of Avalon
 Kick '4' Cash (Export),Sega NAOMI,Perfect,flycast,runs,"kick4csh (sega/naomi.cpp, MAME preliminary)"
 King of Gladiator (bootleg of The King of Fighters '97),SNK Neo Geo MVS,Perfect,mame,runs,"kog (snk/neogeo.cpp, MAME preliminary)"
 King of the Monsters,SNK Neo Geo MVS,Perfect,mame,runs?,"kotm (snk/neogeo.cpp, MAME good) by base name"
@@ -917,8 +917,8 @@ King of the Monsters (set 2),SNK Neo Geo MVS,Perfect,mame,runs,"kotmh (snk/neoge
 King of the Monsters 2 - The Next Thing,SNK Neo Geo MVS,Perfect,mame,runs?,"kotm2 (snk/neogeo.cpp, MAME good) by base name"
 King of the Monsters 2 - The Next Thing (older),SNK Neo Geo MVS,Perfect,mame,runs,"kotm2a (snk/neogeo.cpp, MAME good)"
 King of the Monsters 2 - The Next Thing (prototype),SNK Neo Geo MVS,Perfect,mame,runs,"kotm2p (snk/neogeo.cpp, MAME good)"
-Kinnikuman Muscle Grand Prix,Namco System 256,Perfect,pcsx2x6,board only,
-Kinnikuman Muscle Grand Prix 2,Namco System 256,Perfect,pcsx2x6,board only,
+Kinnikuman Muscle Grand Prix,Namco System 256,Perfect,pcsx2x6,runs,pcsx2x6 list: Kinnikuman: Muscle Grand Prix
+Kinnikuman Muscle Grand Prix 2,Namco System 256,Perfect,pcsx2x6,runs,pcsx2x6 list: Kinnikuman: Muscle Grand Prix 2
 Kizuna Encounter - Super Tag Battle / Fu'un Super Tag Battle,SNK Neo Geo MVS,Perfect,mame,runs,"kizuna (snk/neogeo.cpp, MAME good)"
 Kizuna Encounter - Super Tag Battle 4 Way Battle Version / Fu'un Super Tag Battle Special Version,SNK Neo Geo MVS,Perfect,mame,runs,"kizuna4p (snk/neogeo.cpp, MAME good)"
 Knights of the Round,Capcom CPS1,Perfect,mame,runs?,"knights (capcom/cps1.cpp, MAME good) by base name"
@@ -959,9 +959,9 @@ Left 4 Dead -Survivors-,Taito Type X3,Perfect,windowsarcadeloader,runs,nesica/le
 Legend of Success Joe / Ashita no Joe Densetsu,SNK Neo Geo MVS,Perfect,mame,runs,"legendos (snk/neogeo.cpp, MAME good)"
 Let's Go Island 3D: Lost on the Island of Tropics,SEGA RingEdge,Perfect,windowsarcadeloader,runs,ringedge/lets-go-island-3d
 Let's Go Island: Lost on the Island of Tropics,SEGA RingWide,Perfect,windowsarcadeloader,runs?,ringedge/lets-go-island-ringwide by base name
-Let's Go Jungle Special,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-Let's Go Jungle Special (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-Let's Go Jungle: Lost on the Island of Spice,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
+Let's Go Jungle Special,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs,lindbergh-loader list: Let's Go Jungle Special
+Let's Go Jungle Special (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Let's Go Jungle Special
+Let's Go Jungle: Lost on the Island of Spice,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Let's Go Jungle
 Let's Go Safari,SEGA RingWide,Perfect,windowsarcadeloader,runs,ringedge/lets-go-safari
 Lethal Enforcers 3,Konami PC Based,Unknown,windowsarcadeloader,runs,konami/lethal-enforcers-3
 "Libero Grande (World, LG2/VER.A)",System12,Perfect,mame,runs,"lbgrande (namco/namcos12.cpp, MAME imperfect)"
@@ -1006,8 +1006,8 @@ Mamoru-kun wa Norowarete Shimatta! (Japan),Sega NAOMI,Perfect,flycast,runs,"mamo
 Manx TT Superbike - DX/Twin (Revision D),SEGA Model 2,Perfect,mame,runs,"manxtt (sega/model2.cpp, MAME preliminary)"
 Mario and Sonic at the Rio 2016 Olympic Games,SEGA Nu,Perfect,windowsarcadeloader,runs,seganu/mario-and-sonic-at-rio-2016-olympic-games
 Mario and Sonic at the Tokyo 2020 Olympic Games,SEGA ALLS,Perfect,windowsarcadeloader,runs,alls/mario-and-sonic-at-tokyo-2020-olympic-games
-Mario Kart Arcade GP,Sega Triforce,Perfect,dolphin,board only,
-Mario Kart Arcade GP 2,Sega Triforce,Perfect,dolphin,board only,
+Mario Kart Arcade GP,Sega Triforce,Perfect,dolphin,runs,dolphin list: Mario Kart Arcade GP
+Mario Kart Arcade GP 2,Sega Triforce,Perfect,dolphin,runs,dolphin list: Mario Kart Arcade GP 2
 Mario Kart DX USA,Namco ES3A,Perfect,windowsarcadeloader,board only,
 Mario Kart DX USA (1.06/OF),Namco ES3A,Perfect,windowsarcadeloader,board only,
 Mario Kart: Arcade GP DX,Namco ES3A,Perfect,windowsarcadeloader,runs,namcoes3/mario-kart-arcade-gp-dx
@@ -1130,8 +1130,8 @@ Mobile Suit Gundam: Extreme Versus 2 XBoost,Namco BNA1,Perfect,windowsarcadeload
 Mobile Suit Gundam: Federation Vs. Zeon,Sega NAOMI,Perfect,flycast,runs,"gundmct (sega/naomi.cpp, MAME preliminary)"
 Mobile Suit Gundam: Federation Vs. Zeon (GDL-0001),Sega NAOMI,Perfect,flycast,runs,"gundmgd (sega/naomi.cpp, MAME preliminary)"
 "Mobile Suit Gundam: Federation Vs. Zeon DX (USA, Japan) (GDL-0006)",Sega NAOMI,Perfect,flycast,runs,"gundmxgd (sega/naomi.cpp, MAME preliminary)"
-Mobile Suit Z-Gundam: A.E.U.G. vs Titans,Namco System 246,Perfect,pcsx2x6,board only,
-Mobile Suit Z-Gundam: A.E.U.G. vs Titans DX,Namco System 246,Perfect,pcsx2x6,board only,
+Mobile Suit Z-Gundam: A.E.U.G. vs Titans,Namco System 246,Perfect,pcsx2x6,runs?,pcsx2x6 list: Mobile Suit Z Gundam: AEUG vs. Titans
+Mobile Suit Z-Gundam: A.E.U.G. vs Titans DX,Namco System 246,Perfect,pcsx2x6,runs?,pcsx2x6 list: Mobile Suit Z Gundam: AEUG vs. Titans
 Moeru Casinyo (Japan) (GDL-0013),Sega NAOMI,Perfect,flycast,runs,"moeru (sega/naomi.cpp, MAME preliminary)"
 Money Puzzle Exchanger / Money Idol Exchanger,SNK Neo Geo MVS,Perfect,mame,runs,"miexchng (snk/neogeo.cpp, MAME good)"
 Monkey Ball (GDS-0008),Sega NAOMI,Perfect,flycast,runs,"monkeyba (sega/naomi.cpp, MAME preliminary)"
@@ -1197,7 +1197,7 @@ Nerae! Super Goal,Sega ST-V (Titan),Perfect,mame,runs?,"supgoal (sega/stv.cpp, M
 NERF Arcade,Raw Thrills PC Based,Perfect,windowsarcadeloader,board only,
 Net@Select: Horse Racing - Victory Furlong,Sammy Atomiswave,Perfect,flycast,runs,"vfurlong (sega/dc_atomiswave.cpp, MAME preliminary)"
 Net@Select: Salaryman Kintaro,Sammy Atomiswave,Perfect,flycast,runs,"salmankt (sega/dc_atomiswave.cpp, MAME preliminary)"
-Netchuu! Pro Baseball 2002,Namco System 246,Perfect,pcsx2x6,board only,
+Netchuu! Pro Baseball 2002,Namco System 246,Perfect,pcsx2x6,runs?,pcsx2x6 list: Netchuu Pro Yakyuu
 New Super Mario Bros Wii Coin World,Taito Type X,Unknown,windowsarcadeloader,runs,typex/new-super-mario-bros-wii-coin-world
 NFL Blitz,Midway Seattle,Perfect,mame,runs?,"blitz (williams/seattle.cpp, MAME good) by base name"
 NFL Blitz '99,Midway Seattle,Perfect,mame,runs?,"blitz99 (williams/seattle.cpp, MAME good) by base name"
@@ -1233,7 +1233,7 @@ Offroad Thunder,MIDWAY PC Based,Perfect,windowsarcadeloader,runs,arcadepc/offroa
 Offroad Thunder,Midway Quicksilver II,Perfect,mame,runs,"offrthnd (williams/midqslvr.cpp, MAME preliminary)"
 Oinori-daimyoujin Matsuri,Sega NAOMI,Perfect,flycast,runs,"oinori (sega/naomi.cpp, MAME preliminary)"
 Olin Shotgun Experience,Virtuality SU2000,Perfect,mame,not in MAME,
-Ollie King,Sega Chihiro,Perfect,xbased,board only,
+Ollie King,Sega Chihiro,Perfect,xbased,runs,xbased list: Ollie King
 Omatsuri Yasan - Ganso Takoyaki,CAVE PC Based,Unknown,windowsarcadeloader,runs,arcadepc/omatsuri-yasan-ganso-takoyaki
 Omatsuri Yasan - Kingyo Sukui,CAVE PC Based,Unknown,windowsarcadeloader,runs,arcadepc/omatsuri-yasan-kingyo-sukui
 Operation G.H.O.S.T.,SEGA RingWide,Perfect,windowsarcadeloader,runs,ringedge/operation-ghost
@@ -1249,11 +1249,11 @@ Otenki Kororin (V2.01J 2001/07/02 10:00),TaitoGNet,Perfect,mame,runs,"otenki (so
 Othello Shiyouyo,Sega ST-V (Titan),Perfect,mame,runs?,"othellos (sega/stv.cpp, MAME imperfect) by base name"
 Otomedius,Konami PC Based,Unknown,windowsarcadeloader,runs,konami/otomedius
 Otoshu DX,SEGA ALLS,Unknown,windowsarcadeloader,runs,apm3/otoshu-dx
-OutRun 2,Sega Chihiro,Perfect,xbased,board only,
+OutRun 2,Sega Chihiro,Perfect,xbased,runs,xbased list: OutRun 2
 OutRun 2 Beta,Sega Chihiro,Perfect,xbased,board only,
-OutRun 2 SP SDX,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-OutRun 2 SP SDX (ElfLoader 2),SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-OutRun 2 Special Tours,Sega Chihiro,Perfect,xbased,board only,
+OutRun 2 SP SDX,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs,lindbergh-loader list: Outrun 2 SP SDX
+OutRun 2 SP SDX (ElfLoader 2),SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: Outrun 2 SP SDX
+OutRun 2 Special Tours,Sega Chihiro,Perfect,xbased,runs,xbased list: OutRun 2 Special Tours
 OutRunners,Sega System 32 / Multi 32,Perfect,mame,runs?,"orunners (sega/segas32.cpp, MAME imperfect) by base name"
 OutRunners (Japan),Sega System 32 / Multi 32,Perfect,mame,runs,"orunnersj (sega/segas32.cpp, MAME imperfect)"
 OutRunners (Japan) - Linked Cabinets,Sega System 32 / Multi 32,Perfect,mame,not in MAME,
@@ -1327,10 +1327,10 @@ Power Stone 2 (bootleg),Sega NAOMI,Perfect,flycast,runs,"pstone2b (sega/naomi.cp
 Powered Gear: Strategic Variant Armor Equipment (Japan 940916),Capcom CPS2,Perfect,mame,runs,"pgearr1 (capcom/cps2.cpp, MAME good)"
 Powered Gear: Strategic Variant Armor Equipment (Japan 941024),Capcom CPS2,Perfect,mame,runs,"pgear (capcom/cps2.cpp, MAME good)"
 Prehistoric Isle 2,SNK Neo Geo MVS,Perfect,mame,runs,"preisle2 (snk/neogeo.cpp, MAME good)"
-Pride GP 2003,Namco System 246,Perfect,pcsx2x6,board only,
+Pride GP 2003,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Pride GP 2003
 Primal Rage II (Test Version 0.36a),SonyZN,Perfect,mame,runs,"primrag2 (sony/zn.cpp, MAME imperfect)"
 "Prime Goal EX (Japan, PG1/VER.A)",System11,Perfect,mame,runs,"primglex (namco/namcos11.cpp, MAME imperfect)"
-Primeval Hunt,SEGA Lindbergh Red,Great,lindbergh-loader,board only,
+Primeval Hunt,SEGA Lindbergh Red,Great,lindbergh-loader,runs,lindbergh-loader list: Primeval Hunt
 Princess Clara Daisakusen,Sega ST-V (Titan),Perfect,mame,runs?,"prikura (sega/stv.cpp, MAME imperfect) by base name"
 Print Club 2,Sega ST-V (Titan),Perfect,mame,runs?,"pclub2 (sega/stv.cpp, MAME preliminary) by base name"
 Print Club 2 Vol. 3 (U 990310 V1.000),Sega ST-V (Titan),Perfect,mame,runs,"pclub2v3 (sega/stv.cpp, MAME preliminary)"
@@ -1382,7 +1382,7 @@ Puzzled / Joy Joy Kid,SNK Neo Geo MVS,Perfect,mame,runs?,"joyjoy (snk/neogeo.cpp
 Quake Arcade,PC Based,Perfect,windowsarcadeloader,runs?,arcadepc/quake-arcade-tournament-edition by title
 Quiz & Dragons: Capcom Quiz Game,Capcom CPS1,Perfect,mame,runs?,"qad (capcom/cps1.cpp, MAME good) by base name"
 Quiz & Dragons: Capcom Quiz Game (Japan Resale Ver. 940921),Capcom CPS1,Perfect,mame,runs,"qadjr (capcom/cps1.cpp, MAME good)"
-Quiz & Variety Suku Suku Inufuku 2 - More Suku Suku,Namco System 256,Perfect,pcsx2x6,board only,
+Quiz & Variety Suku Suku Inufuku 2 - More Suku Suku,Namco System 256,Perfect,pcsx2x6,runs?,pcsx2x6 list: Quiz & Variety SukuSuku Inufuku 2: More SukuSuku
 Quiz Aa! Megami-sama ~Tatakau Tsubasa to Tomoni~ (Japan),Sega NAOMI,Perfect,flycast,runs,"qmegamis (sega/naomi.cpp, MAME preliminary)"
 Quiz Daisousa Sen - The Last Count Down,SNK Neo Geo MVS,Perfect,mame,runs?,"quizdais (snk/neogeo.cpp, MAME good) by base name"
 Quiz de Idol! Hot Debut,Psikyo PS4,Perfect,mame,runs?,"hotdebut (psikyo/psikyo4.cpp, MAME good) by base name"
@@ -1393,8 +1393,8 @@ Quiz Meitantei Neo & Geo - Quiz Daisousa Sen part 2,SNK Neo Geo MVS,Perfect,mame
 Quiz Nanairo Dreams: Nijiirochou no Kiseki,Capcom CPS2,Perfect,mame,runs?,"qndream (capcom/cps2.cpp, MAME good) by base name"
 Quiz Salibtamjeong - The Last Count Down (Korean localized Quiz Daisousa Sen),SNK Neo Geo MVS,Perfect,mame,runs,"quizdaisk (snk/neogeo.cpp, MAME good)"
 Quiz Tonosama no Yabou 2: Zenkoku-ban,Capcom CPS1,Perfect,mame,runs?,"qtono2j (capcom/cps1.cpp, MAME good) by base name"
-R-Tuned : Ultimate Street Racing,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-R-Tuned : Ultimate Street Racing (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
+R-Tuned : Ultimate Street Racing,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: R-Tuned
+R-Tuned : Ultimate Street Racing (ElfLoader 2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: R-Tuned
 Rabbids Hollywood,ADRENALINE PC Based,Unknown,windowsarcadeloader,runs,adrenaline/rabbids-hollywood
 Raccoon Rampage,UNIS PC Based,Perfect,windowsarcadeloader,runs,unis/raccoon-rampage
 "Race Drivin' (cockpit, rev 5)",Atari Hard Drivin',Perfect,mame,runs,"racedriv (atari/harddriv.cpp, MAME good)"
@@ -1426,8 +1426,8 @@ Raiden IV for NESiCAxLive,Taito NESiCAxLive,Perfect,windowsarcadeloader,runs?,ne
 Rail Chase 2 (Revision A),Sega Model 2,Perfect,mame,runs,"rchase2 (sega/model2.cpp, MAME imperfect)"
 Rainbow Bombergirl,KONAMI PC Based,Perfect,windowsarcadeloader,runs,konami/rainbow-bombergirl
 Raizin Ping Pong,Taito Type Zero,Perfect,mame,runs?,"raizpin (taito/taitotz.cpp, MAME preliminary) by base name"
-Rambo,SEGA Lindbergh Red EX,Great,lindbergh-loader,board only,
-Rambo (Elfloader 2),SEGA Lindbergh Red EX,Great,lindbergh-loader,board only,
+Rambo,SEGA Lindbergh Red EX,Great,lindbergh-loader,runs,lindbergh-loader list: Rambo
+Rambo (Elfloader 2),SEGA Lindbergh Red EX,Great,lindbergh-loader,runs?,lindbergh-loader list: Rambo
 Rampage,ADRENALINE PC Based,Unknown,windowsarcadeloader,runs,adrenaline/rampage
 Ranger Mission,Sammy Atomiswave,Perfect,flycast,runs,"rangrmsn (sega/dc_atomiswave.cpp, MAME preliminary)"
 Rapid River,Namco System 22.5,Perfect,mame,runs?,"rapidrvr (namco/namcos23.cpp, MAME preliminary) by base name"
@@ -1456,7 +1456,7 @@ Rhythm Tengoku (Japan),Sega NAOMI,Perfect,flycast,runs,"rhytngk (sega/naomi.cpp,
 Ridge Racer,Namco System 22,Perfect,mame,runs?,"ridgerac (namco/namcos22.cpp, MAME imperfect) by base name"
 Ridge Racer 2,Namco System 22,Perfect,mame,runs?,"ridgera2 (namco/namcos22.cpp, MAME imperfect) by base name"
 "Ridge Racer Full Scale (World, RRF2)",Namco System 22,Perfect,mame,runs,"ridgeracf (namco/namcos22.cpp, MAME preliminary)"
-Ridge Racer V,Namco System 246,Perfect,pcsx2x6,board only,
+Ridge Racer V,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Ridge Racer V
 Riding Hero,SNK Neo Geo MVS,Perfect,mame,runs?,"ridhero (snk/neogeo.cpp, MAME good) by base name"
 Riding Hero (set 2),SNK Neo Geo MVS,Perfect,mame,runs,"ridheroh (snk/neogeo.cpp, MAME good)"
 Ring of Destruction: Slammasters II,Capcom CPS2,Perfect,mame,runs?,"ringdest (capcom/cps2.cpp, MAME good) by base name"
@@ -1535,8 +1535,8 @@ Sega Golf Club Network Pro Tour 2005,Sega Chihiro,Perfect,xbased,board only,
 Sega Golf Club Version 2006: Next Tours,Sega Chihiro,Perfect,xbased,board only,
 Sega Marine Fishing,Sega NAOMI,Perfect,flycast,runs,"smarinef (sega/naomi.cpp, MAME preliminary)"
 Sega NetMerc,Sega Model 1,Perfect,mame,runs,"netmerc (sega/model1.cpp, MAME preliminary)"
-SEGA Race TV,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-SEGA Race TV,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
+SEGA Race TV,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs,lindbergh-loader list: Sega Race TV
+SEGA Race TV,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs,lindbergh-loader list: Sega Race TV
 SEGA Racing Classic,SEGA RingWide,Perfect,windowsarcadeloader,runs,ringedge/sega-racing-classic
 Sega Rally 2: Sega Rally Championship,SEGA Model 3,Perfect,supermodel,runs,"srally2 (sega/model3.cpp, MAME preliminary)"
 SEGA Rally 3,SEGA Europa-R,Perfect,windowsarcadeloader,runs,europar/sega-rally-3
@@ -1562,7 +1562,7 @@ Sengoku / Sengoku Denshou,SNK Neo Geo MVS,Perfect,mame,runs?,"sengoku (snk/neoge
 Sengoku 2 / Sengoku Denshou 2,SNK Neo Geo MVS,Perfect,mame,runs,"sengoku2 (snk/neogeo.cpp, MAME good)"
 Sengoku 3 / Sengoku Densho 2001,SNK Neo Geo MVS,Perfect,mame,runs?,"sengoku3 (snk/neogeo.cpp, MAME good) by base name"
 Sengoku 3 / Sengoku Densho 2001 (set 2),SNK Neo Geo MVS,Perfect,mame,runs,"sengoku3a (snk/neogeo.cpp, MAME good)"
-Sengoku Basara X,Namco System 246,Perfect,pcsx2x6,board only,
+Sengoku Basara X,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Sengoku Basara X
 Senjin Aleste,SEGA ALLS,Perfect,windowsarcadeloader,board only,
 Senjou no Ookami II (Japan 900302),Capcom CPS1,Perfect,mame,runs,"mercsj (capcom/cps1.cpp, MAME good)"
 "Senko no Ronde (Japan, Rev A) (GDL-0030A)",Sega NAOMI,Perfect,flycast,runs,"senko (sega/naomi.cpp, MAME preliminary)"
@@ -1627,7 +1627,7 @@ Slashout,Sega NAOMI,Perfect,flycast,runs,"slasho (sega/naomi.cpp, MAME prelimina
 Slashout (GDS-0004),Sega NAOMI,Perfect,flycast,runs,"slashout (sega/naomi.cpp, MAME preliminary)"
 Slip Stream,Sega System 32 / Multi 32,Perfect,mame,runs?,"slipstrm (sega/segas32.cpp, MAME imperfect) by base name"
 Slip Stream (Hispanic 950515),Sega System 32 / Multi 32,Perfect,mame,runs,"slipstrmh (sega/segas32.cpp, MAME imperfect)"
-Smash Court Pro Tournament,Namco System 246,Perfect,pcsx2x6,board only,
+Smash Court Pro Tournament,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Smash Court Pro Tournament
 Smashing Drive (Spain / Portugal),Gaelco G4,Perfect,mame,runs,"smashdrvs (gaelco/atvtrack.cpp, MAME preliminary)"
 Smashing Drive (UK),Gaelco G4,Perfect,mame,runs,"smashdrvb (gaelco/atvtrack.cpp, MAME preliminary)"
 Smashing Drive (World),Gaelco G4,Perfect,mame,runs,"smashdrv (gaelco/atvtrack.cpp, MAME preliminary)"
@@ -1653,8 +1653,8 @@ Soreike! Anpanman Popcorn Koujou 2 (Rev A),Sega NAOMI,Perfect,flycast,runs,"anpa
 Soreike! Anpanman Popcorn Koujou 2 (Rev C),Sega NAOMI,Perfect,flycast,runs,"anpanman2 (sega/naomi.cpp, MAME preliminary)"
 Soukyugurentai / Terra Diver,Sega ST-V (Titan),Perfect,mame,runs?,"sokyugrt (sega/stv.cpp, MAME imperfect) by base name"
 "Soul Calibur (US, SOC13/VER.C)",System12,Perfect,mame,runs,"soulclbruc (namco/namcos12.cpp, MAME imperfect)"
-Soul Calibur II Arcade Edition,Namco System 246,Perfect,pcsx2x6,board only,
-Soul Calibur III Arcade Edition,Namco System 246,Perfect,pcsx2x6,board only,
+Soul Calibur II Arcade Edition,Namco System 246,Perfect,pcsx2x6,runs?,pcsx2x6 list: SoulCalibur II
+Soul Calibur III Arcade Edition,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Soul Calibur III: Arcade Edition
 "Soul Edge Ver. II (Asia, SO4/VER.C)",System11,Perfect,mame,runs,"souledge (namco/namcos11.cpp, MAME imperfect)"
 Soul Reverse,SEGA ALLS UX,Perfect,windowsarcadeloader,board only,
 Soul Surfer (Rev A),Sega NAOMI 2,Perfect,flycast,runs,"soulsurf (sega/naomi.cpp, MAME preliminary)"
@@ -1931,7 +1931,7 @@ Super Bubble Pop,SNK Neo Geo MVS,Perfect,mame,runs,"sbp (snk/neogeo.cpp, MAME pr
 Super Chase - Criminal Termination,Taito Super Chase,Perfect,mame,runs?,"superchs (taito/superchs.cpp, MAME imperfect) by base name"
 Super Dodge Ball / Kunio no Nekketsu Toukyuu Densetsu,SNK Neo Geo MVS,Perfect,mame,runs,"sdodgeb (snk/neogeo.cpp, MAME good)"
 Super Dragon Ball Heroes,Namco ES2,Perfect,windowsarcadeloader,runs,namcoes3/super-dragon-ball-heroes
-Super Dragon Ball Z,Namco System 256,Perfect,pcsx2x6,board only,
+Super Dragon Ball Z,Namco System 256,Perfect,pcsx2x6,runs,pcsx2x6 list: Super Dragon Ball Z
 Super Football Champ (Ver 2.5O),SonyZN,Perfect,mame,runs,"sfchamp (sony/zn.cpp, MAME imperfect)"
 Super Gem Fighter: Mini Mix,Capcom CPS2,Perfect,mame,runs?,"sgemf (capcom/cps2.cpp, MAME good) by base name"
 Super Gem Fighter: Mini Mix (Asia 970904),Capcom CPS2,Perfect,mame,runs,"sgemfa (capcom/cps2.cpp, MAME good)"
@@ -2000,19 +2000,19 @@ Susume! Taisen Puzzle-Dama (GV027 Japan 1.20),KonamiGV,Perfect,mame,runs,"susume
 Sword Art Online Deep Explorer,Namco BNA1/ES4,Perfect,windowsarcadeloader,runs,namcoes3/sword-art-online-deep-explorer
 SWP Hopper Board,Sega NAOMI,Perfect,flycast,runs,"hopper (sega/naomi.cpp, MAME preliminary)"
 Synchronica,Namco System ES3,Perfect,mame,not in MAME,
-Taiko no Tatsujin 10,Namco System 256,Perfect,pcsx2x6,board only,
-Taiko no Tatsujin 11,Namco System 256,Perfect,pcsx2x6,board only,
-Taiko no Tatsujin 12,Namco System 256,Perfect,pcsx2x6,board only,
-Taiko no Tatsujin 13,Namco System 256,Perfect,pcsx2x6,board only,
-Taiko no Tatsujin 14,Namco System 256,Perfect,pcsx2x6,board only,
+Taiko no Tatsujin 10,Namco System 256,Perfect,pcsx2x6,runs?,pcsx2x6 list: Taiko Drum Master 10
+Taiko no Tatsujin 11,Namco System 256,Perfect,pcsx2x6,runs?,pcsx2x6 list: Taiko Drum Master 11
+Taiko no Tatsujin 12,Namco System 256,Perfect,pcsx2x6,runs?,pcsx2x6 list: Taiko Drum Master 12
+Taiko no Tatsujin 13,Namco System 256,Perfect,pcsx2x6,runs?,pcsx2x6 list: Taiko Drum Master 13
+Taiko no Tatsujin 14,Namco System 256,Perfect,pcsx2x6,runs?,pcsx2x6 list: Taiko Drum Master 14
 "Taiko no Tatsujin 2 (Japan, TK21 Ver.C)",NamcoSystem10,Perfect,mame,runs,"taiko2 (namco/namcos10.cpp, MAME preliminary)"
 "Taiko no Tatsujin 3 (Japan, TK31 Ver.A)",NamcoSystem10,Perfect,mame,runs,"taiko3 (namco/namcos10.cpp, MAME preliminary)"
 "Taiko no Tatsujin 4 (Japan, TK41 Ver.A)",NamcoSystem10,Perfect,mame,runs,"taiko4 (namco/namcos10.cpp, MAME preliminary)"
 "Taiko no Tatsujin 5 (Japan, TK51 Ver.A)",NamcoSystem10,Perfect,mame,runs,"taiko5 (namco/namcos10.cpp, MAME preliminary)"
 "Taiko no Tatsujin 6 (Japan, TK61 Ver.A)",NamcoSystem10,Perfect,mame,runs,"taiko6 (namco/namcos10.cpp, MAME preliminary)"
-Taiko no Tatsujin 7,Namco System 256,Perfect,pcsx2x6,board only,
-Taiko no Tatsujin 8,Namco System 256,Perfect,pcsx2x6,board only,
-Taiko no Tatsujin 9,Namco System 256,Perfect,pcsx2x6,board only,
+Taiko no Tatsujin 7,Namco System 256,Perfect,pcsx2x6,runs?,pcsx2x6 list: Taiko Drum Master 7
+Taiko no Tatsujin 8,Namco System 256,Perfect,pcsx2x6,runs?,pcsx2x6 list: Taiko Drum Master 8
+Taiko no Tatsujin 9,Namco System 256,Perfect,pcsx2x6,runs?,pcsx2x6 list: Taiko Drum Master 9
 Taiko no Tatsujin Nijiiro Ver,Namco BNA1 LITE,Perfect,windowsarcadeloader,board only,
 "Taiko no Tatsujin RT: Nippon no Kokoro (Japan, TKN1 Ver.A)",NamcoSystem10,Perfect,mame,runs,"taikort (namco/namcos10.cpp, MAME preliminary)"
 Taiko no Tatsujin: Blue Version,Namco System 369,Perfect,rpcs3,board only,
@@ -2038,7 +2038,7 @@ Target: Terror Gold,Raw Thrills Linux PC Based,Unknown,,not supported,
 Tatacot,Sega ST-V (Titan),Perfect,mame,runs?,"tatacot (sega/stv.cpp, MAME imperfect) by base name"
 Tatsunoko vs. Capcom,Capcom System 256,Perfect,pcsx2x6,board only,
 Tech Romancer (Europe 980914),SonyZN,Perfect,mame,runs,"techromn (sony/zn.cpp, MAME imperfect)"
-Technic Beat,Namco System 246,Perfect,pcsx2x6,board only,
+Technic Beat,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Technic Beat
 Technical Bowling,Sega ST-V (Titan),Perfect,mame,runs?,"techbowl (sega/stv.cpp, MAME imperfect) by base name"
 Tecmo World Cup '98,Sega ST-V (Titan),Perfect,mame,runs?,"twcup98 (sega/stv.cpp, MAME preliminary) by base name"
 Tecmo World Cup Millennium (Japan),SonyZN,Perfect,mame,runs,"twcupmil (sony/zn.cpp, MAME imperfect)"
@@ -2048,8 +2048,8 @@ Teenage Mutant Ninja Turtles,Raw Thrills PC Based,Perfect,windowsarcadeloader,ru
 "Tekken (World, TE2/VER.C)",System11,Perfect,mame,runs,"tekken (namco/namcos11.cpp, MAME imperfect)"
 "Tekken 2 Ver.B (World, TES2/VER.D)",System11,Perfect,mame,runs,"tekken2 (namco/namcos11.cpp, MAME imperfect)"
 "Tekken 3 (World, TET2/VER.E1)",System12,Perfect,mame,runs,"tekken3 (namco/namcos12.cpp, MAME imperfect)"
-Tekken 4,Namco System 246,Great,pcsx2x6,board only,
-Tekken 5 Dark Resurrection,Namco System 256,Great,pcsx2x6,board only,
+Tekken 4,Namco System 246,Great,pcsx2x6,runs,pcsx2x6 list: TEKKEN 4
+Tekken 5 Dark Resurrection,Namco System 256,Great,pcsx2x6,runs,pcsx2x6 list: Tekken 5: Dark Resurrection
 Tekken 5.1,Namco System 256,Great,pcsx2x6,board only,
 Tekken 6,Namco System 369,Perfect,rpcs3,board only,
 Tekken 6: Bloodline Rebellion,Namco System 369,Perfect,rpcs3,board only,
@@ -2089,12 +2089,12 @@ The House of the Dead 2,Sega NAOMI,Perfect,flycast,runs,"hotd2o (sega/naomi.cpp,
 The House of the Dead 2 (Export),Sega NAOMI,Perfect,flycast,runs,"hotd2e (sega/naomi.cpp, MAME preliminary)"
 The House of the Dead 2 (prototype),Sega NAOMI,Perfect,flycast,runs,"hotd2p (sega/naomi.cpp, MAME preliminary)"
 The House of the Dead 2 (USA),Sega NAOMI,Perfect,flycast,runs,"hotd2 (sega/naomi.cpp, MAME preliminary)"
-The House of the Dead 4,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-The House of the Dead 4 (Elfloader2),SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-The House of the Dead 4 Special,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-The House of the Dead 4 Special (Elfloader2),SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-The House of the Dead EX,SEGA Lindbergh Red,Perfect,lindbergh-loader,board only,
-The House of the Dead III,Chihiro,Perfect,xbased,board only,
+The House of the Dead 4,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: The House of the Dead 4 Rev A
+The House of the Dead 4 (Elfloader2),SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: The House of the Dead 4 Rev A
+The House of the Dead 4 Special,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs,lindbergh-loader list: The House of the Dead 4 Special
+The House of the Dead 4 Special (Elfloader2),SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: The House of the Dead 4 Special
+The House of the Dead EX,SEGA Lindbergh Red,Perfect,lindbergh-loader,runs,lindbergh-loader list: The House of the Dead Ex
+The House of the Dead III,Chihiro,Perfect,xbased,runs,xbased list: The House of the Dead III
 The Irritating Maze / Ultra Denryu Iraira Bou,SNK Neo Geo MVS,Perfect,mame,runs,"irrmaze (snk/neogeo.cpp, MAME good)"
 "The J.League 1994 (Japan, Rev A)",Sega System 32 / Multi 32,Perfect,mame,runs,"jleague (sega/segas32.cpp, MAME imperfect)"
 The J.League 1994 (Japan),Sega System 32 / Multi 32,Perfect,mame,runs,"jleagueo (sega/segas32.cpp, MAME imperfect)"
@@ -2198,8 +2198,8 @@ Thrill Drive (UDE),Konami NWK-TR,Perfect,mame,runs,"thrilld (konami/nwk-tr.cpp, 
 Thrill Drive (ver GE713UFB) [Hornet],Konami Hornet,Perfect,mame,runs?,"thrilld (konami/nwk-tr.cpp, MAME preliminary) by base name"
 Thrill Drive 2 (AAA),Konami Viper,Perfect,mame,runs?,"thrild2 (konami/viper.cpp, MAME preliminary) by base name"
 "Time Crisis (World, TS2 Ver.B)",Namco Super System 22,Perfect,mame,runs,"timecris (namco/namcos22.cpp, MAME imperfect)"
-Time Crisis 3,Namco System 246,Perfect,pcsx2x6,board only,
-Time Crisis 4,Namco System Super 256,Perfect,pcsx2x6,board only,
+Time Crisis 3,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Time Crisis 3
+Time Crisis 4,Namco System Super 256,Perfect,pcsx2x6,runs,pcsx2x6 list: Time Crisis 4
 Time Crisis 5,Namco ES3X,Perfect,windowsarcadeloader,runs,namcoes3/time-crisis-5
 "Time Crisis II (US, TSS5 Ver. A)",Namco Super System 23,Perfect,mame,runs,"timecrs2v5a (namco/namcos23.cpp, MAME preliminary)"
 Tippin' Bloks',ICE/RT Linux PC Based,Perfect,,not supported,
@@ -2215,8 +2215,8 @@ Tokyo Cop,Gaelco PC Based,Perfect,windowsarcadeloader,board only,
 Tokyo Wars,Namco Super System 22,Perfect,mame,runs?,"tokyowar (namco/namcos22.cpp, MAME imperfect) by base name"
 Tomb Raider,ADRENALINE PC Based,Unknown,windowsarcadeloader,runs,adrenaline/tomb-raider
 Tondemo Crisis (Japan),SonyZN,Perfect,mame,runs,"tondemo (sony/zn.cpp, MAME imperfect)"
-Too Spicy,SEGA Lindbergh Red,Perfect,lindbergh-loader,board only,
-Too Spicy (ElfLoader 2),SEGA Lindbergh Red,Perfect,lindbergh-loader,board only,
+Too Spicy,SEGA Lindbergh Red,Perfect,lindbergh-loader,runs,lindbergh-loader list: Too Spicy
+Too Spicy (ElfLoader 2),SEGA Lindbergh Red,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Too Spicy
 Top Blade V,Brezzasoft Crystal System,Perfect,mame,runs,"topbladv (misc/crystal.cpp, MAME imperfect)"
 Top Hunter - Roddy & Cathy,SNK Neo Geo MVS,Perfect,mame,runs?,"tophuntr (snk/neogeo.cpp, MAME good) by base name"
 Top Hunter - Roddy & Cathy (NGH-046),SNK Neo Geo MVS,Perfect,mame,runs,"tophuntrh (snk/neogeo.cpp, MAME good)"
@@ -2277,7 +2277,7 @@ Vampire Hunter: Darkstalkers' Revenge (Japan 950302),Capcom CPS2,Perfect,mame,ru
 Vampire Hunter: Darkstalkers' Revenge (Japan 950307 stop version),Capcom CPS2,Perfect,mame,runs,"vhuntjr1s (capcom/cps2.cpp, MAME good)"
 Vampire Hunter: Darkstalkers' Revenge (Japan 950307),Capcom CPS2,Perfect,mame,runs,"vhuntjr1 (capcom/cps2.cpp, MAME good)"
 Vampire Hunter: Darkstalkers' Revenge (Japan 950316),Capcom CPS2,Perfect,mame,runs,"vhuntj (capcom/cps2.cpp, MAME good)"
-Vampire Night,Namco System 246,Perfect,pcsx2x6,board only,
+Vampire Night,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Vampire Night
 Vampire Savior 2: The Lord of Vampire,Capcom CPS2,Perfect,mame,runs?,"vsav2 (capcom/cps2.cpp, MAME good) by base name"
 Vampire Savior 2: The Lord of Vampire (Japan 970913 Phoenix Edition) (bootleg),Capcom CPS2,Perfect,mame,runs,"vsav2d (capcom/cps2.cpp, MAME good)"
 Vampire Savior: The Lord of Vampire,Capcom CPS2,Perfect,mame,runs?,"vsav (capcom/cps2.cpp, MAME good) by base name"
@@ -2306,7 +2306,7 @@ Virtua Athletics / Virtua Athlete (GDS-0019),Sega NAOMI,Perfect,flycast,runs,"va
 Virtua Athletics / Virtua Athlete (prototype),Sega NAOMI,Perfect,flycast,runs,"vathletep (sega/naomi.cpp, MAME preliminary)"
 Virtua Cop (Revision B),Sega Model 2,Perfect,mame,runs,"vcop (sega/model2.cpp, MAME imperfect)"
 Virtua Cop 2,Sega Model 2,Perfect,mame,runs,"vcop2 (sega/model2.cpp, MAME imperfect)"
-Virtua Cop 3,Chihiro,Perfect,xbased,board only,
+Virtua Cop 3,Chihiro,Perfect,xbased,runs,xbased list: Virtua Cop 3
 Virtua Fighter,Sega Model 1,Perfect,mame,runs,"vf (sega/model1.cpp, MAME preliminary)"
 Virtua Fighter 2 (Version 2.1),Sega Model 2,Perfect,mame,runs,"vf2 (sega/model2.cpp, MAME imperfect)"
 Virtua Fighter 3 (Revision D),SEGA Model 3,Perfect,supermodel,runs,"vf3 (sega/model3.cpp, MAME preliminary)"
@@ -2323,16 +2323,16 @@ Virtua Fighter 4: Evolution (World),Sega NAOMI 2,Perfect,flycast,runs,"vf4evoct 
 Virtua Fighter 4: Final Tuned (Rev A) (GDS-0036A),Sega NAOMI 2,Perfect,flycast,runs,"vf4tuneda (sega/naomi.cpp, MAME preliminary)"
 Virtua Fighter 4: Final Tuned (Ver. A) (GDS-0036D),Sega NAOMI 2,Perfect,flycast,runs,"vf4tunedd (sega/naomi.cpp, MAME preliminary)"
 Virtua Fighter 4: Final Tuned (Ver. B) (GDS-0036F),Sega NAOMI 2,Perfect,flycast,runs,"vf4tuned (sega/naomi.cpp, MAME preliminary)"
-Virtua Fighter 5,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-Virtua Fighter 5 (Version B),SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-Virtua Fighter 5 (Version B) (ElfLoader 2),SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-Virtua Fighter 5 (Version C),SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-Virtua Fighter 5 (Version C) ElfLoader 2,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-Virtua Fighter 5 Final Showdown,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
+Virtua Fighter 5,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs,lindbergh-loader list: Virtua Fighter 5
+Virtua Fighter 5 (Version B),SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: Virtua Fighter 5
+Virtua Fighter 5 (Version B) (ElfLoader 2),SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: Virtua Fighter 5
+Virtua Fighter 5 (Version C),SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: Virtua Fighter 5
+Virtua Fighter 5 (Version C) ElfLoader 2,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: Virtua Fighter 5
+Virtua Fighter 5 Final Showdown,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs?,lindbergh-loader list: Virtua Fighter 5 Final Showdown REV A
 Virtua Fighter 5 Final Showdown (APM3),SEGA ALLS,Unknown,windowsarcadeloader,board only,
-Virtua Fighter 5 Final Showdown (Version B),SEGA Lindbergh Silver,Perfect,lindbergh-loader,board only,
-Virtua Fighter 5 R,SEGA Lindbergh Yellow,Great,lindbergh-loader,board only,
-Virtua Fighter 5 R (Version C),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
+Virtua Fighter 5 Final Showdown (Version B),SEGA Lindbergh Silver,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Virtua Fighter 5 Final Showdown REV A
+Virtua Fighter 5 R,SEGA Lindbergh Yellow,Great,lindbergh-loader,runs,lindbergh-loader list: Virtua Fighter 5 R
+Virtua Fighter 5 R (Version C),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Virtua Fighter 5 R
 Virtua Fighter esports,SEGA ALLS,Perfect,windowsarcadeloader,runs,apm3/virtua-fighter-esports
 Virtua Fighter Kids,Sega ST-V (Titan),Perfect,mame,runs?,"vfkids (sega/stv.cpp, MAME imperfect) by base name"
 Virtua Fighter Remix,Sega ST-V (Titan),Perfect,mame,runs?,"vfremix (sega/stv.cpp, MAME preliminary) by base name"
@@ -2353,14 +2353,14 @@ Virtua Striker 2 Ver. 2000 (Rev C),Sega NAOMI,Perfect,flycast,runs,"vs2_2k (sega
 Virtua Striker 3 (GDS-0006),Sega NAOMI 2,Perfect,flycast,runs,"vstrik3 (sega/naomi.cpp, MAME preliminary)"
 "Virtua Striker 3 (World, Rev B)",Sega NAOMI 2,Perfect,flycast,runs,"vstrik3c (sega/naomi.cpp, MAME preliminary)"
 Virtua Striker 3 (World),Sega NAOMI 2,Perfect,flycast,runs,"vstrik3co (sega/naomi.cpp, MAME preliminary)"
-Virtua Striker 3 Ver. 2002,Sega Triforce,Perfect,dolphin,board only,
-Virtua Striker 4,Sega Triforce,Perfect,dolphin,board only,
+Virtua Striker 3 Ver. 2002,Sega Triforce,Perfect,dolphin,runs,dolphin list: Virtua Striker 3 Ver. 2002
+Virtua Striker 4,Sega Triforce,Perfect,dolphin,runs,dolphin list: Virtua Striker 4
 Virtua Tennis / Power Smash,Sega NAOMI,Perfect,flycast,runs,"vtennis (sega/naomi.cpp, MAME preliminary)"
 Virtua Tennis / Power Smash (GDS-0011),Sega NAOMI,Perfect,flycast,runs,"vtennisg (sega/naomi.cpp, MAME preliminary)"
 Virtua Tennis 2 / Power Smash 2 (Rev A),Sega NAOMI,Perfect,flycast,runs,"vtenis2c (sega/naomi.cpp, MAME preliminary)"
 Virtua Tennis 2 / Power Smash 2 (Rev A) (GDS-0015A),Sega NAOMI,Perfect,flycast,runs,"vtennis2 (sega/naomi.cpp, MAME preliminary)"
-Virtua Tennis 3,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
-Virtua Tennis 3 (Elfloader2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,board only,
+Virtua Tennis 3,SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs,lindbergh-loader list: Virtua Tennis 3
+Virtua Tennis 3 (Elfloader2),SEGA Lindbergh Yellow,Perfect,lindbergh-loader,runs?,lindbergh-loader list: Virtua Tennis 3
 Virtua Tennis 4,SEGA RingEdge,Perfect,windowsarcadeloader,runs,ringedge/virtua-tennis-4
 Virtual Mahjong,Sega ST-V (Titan),Perfect,mame,runs?,"vmahjong (sega/stv.cpp, MAME imperfect) by base name"
 Virtual Mahjong 2 - My Fair Lady,Sega ST-V (Titan),Perfect,mame,runs?,"myfairld (sega/stv.cpp, MAME imperfect) by base name"
@@ -2373,11 +2373,11 @@ WaiWai Drive,Sammy Atomiswave,Perfect,flycast,runs,"waidrive (sega/dc_atomiswave
 Waku Waku 7,SNK Neo Geo MVS,Perfect,mame,runs,"wakuwak7 (snk/neogeo.cpp, MAME good)"
 Waku Waku Safari,Sega ST-V (Titan),Perfect,mame,not in MAME,
 Walking Dead,RAW Thrills Linux PC Based,Perfect,,not supported,
-Wangan Midnight,Namco System 246,Perfect,pcsx2x6,board only,
-Wangan Midnight Maximum Tune (Export),Sega Chihiro,Perfect,xbased,board only,
-Wangan Midnight Maximum Tune (Japan),Sega Chihiro,Perfect,xbased,board only,
-Wangan Midnight Maximum Tune 2 (Export),Sega Chihiro,Perfect,xbased,board only,
-Wangan Midnight Maximum Tune 2 (Japan),Sega Chihiro,Perfect,xbased,board only,
+Wangan Midnight,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Wangan Midnight
+Wangan Midnight Maximum Tune (Export),Sega Chihiro,Perfect,xbased,runs?,xbased list: Wangan Midnight Maximum Tune
+Wangan Midnight Maximum Tune (Japan),Sega Chihiro,Perfect,xbased,runs?,xbased list: Wangan Midnight Maximum Tune
+Wangan Midnight Maximum Tune 2 (Export),Sega Chihiro,Perfect,xbased,runs?,xbased list: Wangan Midnight Maximum Tune 2
+Wangan Midnight Maximum Tune 2 (Japan),Sega Chihiro,Perfect,xbased,runs?,xbased list: Wangan Midnight Maximum Tune 2
 Wangan Midnight Maximum Tune 3,Namco N2,Perfect,wangan-arcade-loader,board only,
 Wangan Midnight Maximum Tune 3DX PLUS,Namco N2,Perfect,wangan-arcade-loader,board only,
 Wangan Midnight Maximum Tune 4,Namco ES1,Perfect,windowsarcadeloader,board only,
@@ -2387,7 +2387,7 @@ Wangan Midnight Maximum Tune 5DX+,Namco ES3B,Perfect,windowsarcadeloader,runs,na
 Wangan Midnight Maximum Tune 6,Namco ES3B,Perfect,windowsarcadeloader,runs,namcoes3/wangan-midnight-maximum-tune-6
 Wangan Midnight Maximum Tune 6R,Namco ES3B,Perfect,windowsarcadeloader,runs,namcoes3/wangan-midnight-maximum-tune-6r
 Wangan Midnight Maximum Tune 6RR,Namco ES3B,Perfect,windowsarcadeloader,runs,namcoes3/wangan-midnight-maximum-tune-6rr
-Wangan Midnight R,Namco System 246,Perfect,pcsx2x6,board only,
+Wangan Midnight R,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Wangan Midnight R
 War Gods (HD 11/07/1996),Midway V Unit Plus,Perfect,mame,runs?,"wargods (williams/midvunit.cpp, MAME good) by base name"
 War: Final Assault,Atari Vegas / Voodoo 2,Perfect,mame,runs?,"warfa (williams/vegas.cpp, MAME good) by base name"
 Warrior Blade - Rastan Saga Episode III,Taito Dual Screen,Perfect,mame,runs?,"warriorb (taito/warriorb.cpp, MAME good) by base name"
@@ -2499,7 +2499,7 @@ Zeneca Virtual Migraine (Zomig advert),Virtuality SU3000,Perfect,mame,not in MAM
 Zero Gunner 2,Sega NAOMI,Perfect,flycast,runs,"zerogu2 (sega/naomi.cpp, MAME preliminary)"
 Zero Hour,Virtuality SU3000,Perfect,mame,runs?,"zerohour (universal/zerohour.cpp, MAME imperfect) by base name"
 Zintrick / Oshidashi Zentrix (bootleg of CD version),SNK Neo Geo MVS,Perfect,mame,runs,"zintrckb (snk/neogeo.cpp, MAME good)"
-Zoids Infinity,Namco System 246,Perfect,pcsx2x6,board only,
+Zoids Infinity,Namco System 246,Perfect,pcsx2x6,runs,pcsx2x6 list: Zoids Infinity
 Zoids Infinity EX Plus (ver. 2.10),Namco System 256,Perfect,pcsx2x6,board only,
 Zoku Otenamihaiken (V2.05J 2003/05/12 18:00),TaitoGNet,Perfect,mame,runs,"zokuoten (sony/taitogn.cpp, MAME imperfect)"
 Zombie Revenge,Sega NAOMI,Perfect,flycast,runs,"zombrvno (sega/naomi.cpp, MAME preliminary)"
