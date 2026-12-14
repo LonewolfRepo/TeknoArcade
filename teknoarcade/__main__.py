@@ -52,6 +52,10 @@ def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool) -
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["settings-api"]:  # the menu's Settings pages (our ES-DE build): see settings_api
+        from . import settings_api
+        return settings_api.main(argv[1:])
     ap = argparse.ArgumentParser(prog="teknoarcade")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("scan", help="find games under a Batocera-style roms folder and write profiles")

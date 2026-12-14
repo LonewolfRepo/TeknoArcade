@@ -10,20 +10,15 @@ import pygame
 import yaml
 
 from . import controls, feedback, launcher
+from .controls import KEY_NAMES, LONG, key_name, save_yaml, set_key, settings_path  # noqa: F401
 
 LABEL = {"b1": "B1", "b2": "B2", "b3": "B3", "b4": "B4", "b5": "B5", "b6": "B6", "b7": "B7", "b8": "B8",
          "up": "Up", "down": "Down", "left": "Left", "right": "Right", "start": "Start", "coin": "Coin"}
-LONG = {**{f"b{n}": f"Button {n}" for n in range(1, 9)}, "up": "Stick up", "down": "Stick down",
-        "left": "Stick left", "right": "Stick right", "start": "Start", "coin": "Coin"}
 TOP, BOTTOM = (22, 26, 44), (6, 7, 12)
 CARD, CARD_HI, FG, DIM, ACCENT = (34, 39, 62), (255, 176, 32), (240, 242, 248), (140, 146, 170), (255, 176, 32)
 # arcade button caps, by position
 CAPS = {"b1": (226, 60, 60), "b2": (250, 200, 40), "b3": (60, 190, 90), "b7": (60, 130, 230),
         "b4": (226, 60, 60), "b5": (250, 200, 40), "b6": (60, 190, 90), "b8": (60, 130, 230)}
-KEY_NAMES = {"lctrl": "L Ctrl", "rctrl": "R Ctrl", "lalt": "L Alt", "ralt": "R Alt", "lshift": "L Shift",
-             "rshift": "R Shift", "space": "Space", "enter": "Enter", "esc": "Esc", "up": "Up", "down": "Down",
-             "left": "Left", "right": "Right", "kpdot": "Num .", "kpenter": "Num Enter",
-             **{f"kp{d}": f"Num {d}" for d in range(10)}}
 SKIP_SECONDS = 6
 
 
@@ -46,10 +41,6 @@ def _sounds() -> dict:
         return {"move": tone(1400, 25, 0.15), "ok": tone(880, 70), "back": tone(520, 70)}
     except pygame.error:
         return {}
-
-
-def key_name(key: str | None) -> str:
-    return KEY_NAMES.get(key, key.upper() if key else "none")
 
 
 class Screen:
@@ -318,30 +309,6 @@ def move(pos: dict, current: str, direction: str) -> str:
         if score is None or s < score:
             best, score = p, s
     return best
-
-
-# --- settings files --------------------------------------------------------------------------
-def settings_path() -> Path:
-    return launcher.data_home() / "settings.yaml"
-
-
-def save_yaml(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
-
-
-def set_key(layer: dict, player: str, panel: str, key: str) -> bool:
-    """Bind key to panel for player. A key already on another button swaps with it, so no
-    button is left without a key. Esc is never bound: it quits games."""
-    if key == "esc":
-        return False
-    table = layer.setdefault("keyboard", {}).setdefault(player, {})
-    current = {**controls.DEFAULT_KEYS.get(player, {}), **table}
-    for other, k in current.items():
-        if k == key and other != panel:
-            table[other] = current.get(panel, "")
-    table[panel] = key
-    return True
 
 
 def wizard(scr: Screen, settings: dict, player: str) -> None:

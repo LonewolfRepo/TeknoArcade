@@ -1,0 +1,404 @@
+"""TeknoArcade's Settings pages as data, for the menu (our ES-DE build) to draw as its own lists.
+
+    python -m teknoarcade settings-api <request.json> <reply.json>
+
+Request: {"page": id}, plus "set": {row id: value} (the page's changes, when it closes) or
+"do": row id with "value" (an action, a pressed key, a finished controller setup).
+Reply for a page: {"title": ..., "rows": [{"id", "type", "label", "help", ...}]}.
+Reply for "do": {"message": [lines]} (shown in a box); "back": a page id prefix closes those pages.
+Row types: page (opens its id), switch (value true/false), choice (value, choices [[value, label]]),
+text, number, action (optional confirm, busy text), key (one key), wizard (steps [[id, prompt]]: press
+each in turn, keys or pads), info (shown only), run (an outside window: windowsarcadeloader's tool, the
+outputs viewer; the menu runs `settings-api run <id>` like a game).
+Keys arrive as SDL names in lower case ("left ctrl"); pad inputs as {"guid", "name", "raw"} with raw
+like pygame's (b3, h0.1, +a0)."""
+from __future__ import annotations
+
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from . import controls, feedback, launcher
+from .controls import DEFAULT_KEYS, LONG, PANEL, PLAYERS, key_name, save_yaml, set_key, settings_path
+
+SKIP_SECONDS = 6
+# SDL key names (lower case) that differ from ours
+SDL_KEYS = {**controls.PYGAME_KEYS, "keypad enter": "kpenter", "keypad .": "kpdot",
+            **{f"keypad {d}": f"kp{d}" for d in range(10)}}
+
+
+def row(id, type, label, help="", **kw) -> dict:
+    return {"id": id, "type": type, "label": label, "help": help, **kw}
+
+
+def _settings() -> dict:
+    return launcher.user_settings()
+
+
+def _save(settings: dict) -> None:
+    save_yaml(settings_path(), settings)
+
+
+# --- pages -------------------------------------------------------------------------------------
+ROOT = [("controls", "Controls", "Controllers, keys, wheels and guns, players"),
+        ("feedback", "Force feedback & outputs", "Wheel force feedback, cabinet lamps and recoil, light guns"),
+        ("library", "Game library", "Your game folders, with box art, screenshots and title screens"),
+        ("games", "Game settings", "Free play, volume, screen, cheats, linked cabinets... for one game"),
+        ("emulators", "Emulators", "Install the emulators that are missing, from their official sites"),
+        ("lan", "Linked cabinets", "Let the emulators through the Windows firewall, for linked games"),
+        ("troubleshooting", "Troubleshooting", "What happened the last time a game started"),
+        ("update", "Update", "Get the newest TeknoArcade")]
+
+
+def page(pid: str) -> dict:
+    head, _, rest = pid.partition("/")
+    if pid == "":
+        return {"title": "Settings", "rows": [row(i, "page", n, h) for i, n, h in ROOT]}
+    if pid == "controls":
+        return {"title": "Controls", "rows": [
+            row("controls/setup", "page", "Set up a controller", "Arcade panel, Arcade1Up encoder or gamepad: press each button once"),
+            row("keys/all", "page", "Keys for all emulators", "One layout for every game"),
+            row("controls/emulators", "page", "Keys for one emulator", "Only that emulator's games"),
+            row("controls/games", "page", "Keys for one game", "Just this game"),
+            row("controls/players", "page", "Controllers per player", "Which wheel, gun or pad is player 1, 2, 3 or 4"),
+            row("wal-setup", "run", "Wheel, shifter & gun setup", "Calibrate a wheel and pedals, map a shifter or a gun (PC arcade games)"),
+            row("reset", "action", "Reset to defaults", "Back to the standard arcade keys",
+                confirm="Reset every control setting to the standard arcade keys?")]}
+    if pid == "controls/setup":
+        return {"title": "Set up a controller", "rows": [
+            row(f"p{n}", "wizard", f"Player {n}", "Press each button when asked. No such button? Wait, it skips.",
+                steps=[[p, f"PLAYER {n}: PRESS {LONG[p].upper()}"] for p in PANEL], seconds=SKIP_SECONDS)
+            for n in range(1, PLAYERS + 1)]}
+    if pid == "controls/emulators":
+        return {"title": "Keys for one emulator", "rows": [
+            row(f"keys/emu:{e}", "page", emu.get("name", e), "") for e, emu in launcher.load_data("emulators.yaml").items()]}
+    if pid == "controls/games":
+        paths = sorted((launcher.data_home() / "profiles").glob("*.yaml"))
+        return {"title": "Keys for one game", "rows": [
+            row(f"keys/game:{p.stem}", "page", p.stem.replace("-", " ").title(), "") for p in paths]
+            or [row("none", "info", "No games yet", "Add your games under Game library first")]}
+    if head == "keys":
+        layer, _, player = rest.partition("/")
+        if not player:
+            return {"title": _layer_title(layer), "rows": [
+                row(f"keys/{layer}/p{n}", "page", f"Player {n}", "Keyboard and pad" if n <= 2 else "Pad")
+                for n in range(1, PLAYERS + 1)]}
+        keys = {**DEFAULT_KEYS.get(player, {}), **(_layer(layer)[0].get("keyboard", {}).get(player) or {})}
+        return {"title": f"{_layer_title(layer)}: player {player[1:]}", "rows": [
+            row(p, "key", LONG[p], "Press A, then the new key. A key used elsewhere swaps places.",
+                value=key_name(keys.get(p)), seconds=SKIP_SECONDS) for p in PANEL]}
+    if pid == "controls/players":
+        devices = _settings().get("wal", {}).get("input", {}).get("devices", {})
+        names = sorted(set(_pads()) | set(devices))
+        choices = [["0", "In connection order"]] + [[str(n), f"Player {n}"] for n in range(1, 5)]
+        return {"title": "Controllers per player", "rows": [
+            row(n, "choice", n, "Which player this controller is, in every game",
+                value=str(devices.get(n, {}).get("player", 0)), choices=choices) for n in names]
+            or [row("none", "info", "No controllers", "Connect a wheel, gun or pad first")]}
+    if pid == "feedback":
+        fb = feedback.resolve({}, _settings())
+        rows = []
+        for g, k, name, desc in FEEDBACK_ROWS:
+            v = fb[g][k]
+            if k in STEPS:
+                unit = " ms" if k == "recoil_ms" else "%"
+                st = STEPS[k] if v in STEPS[k] else [v, *STEPS[k]]
+                rows.append(row(f"{g}.{k}", "choice", name, desc.format(**fb[g]), value=str(v),
+                                choices=[[str(s), f"{s}{unit}"] for s in st]))
+            else:
+                rows.append(row(f"{g}.{k}", "switch", name, desc.format(**fb[g]), value=bool(v)))
+        rows.append(row("outputs", "run", "Watch outputs live", "Start a game, then see its lamps, recoil and force feedback here"))
+        return {"title": "Force feedback & outputs", "rows": rows}
+    if pid == "library":
+        from . import library
+        return {"title": "Game library", "rows": [
+            row("library/browse", "page", "Add a game folder", "Games are linked into the menu, never copied or changed"),
+            row("refresh", "action", "Refresh games and art", "Find new games and download box art, screenshots and title screens",
+                busy="Finding games and art... This can take a few minutes the first time."),
+            *[row(f, "info", f, "A library folder") for f in library.settings()["folders"]]]}
+    if head == "library" and rest.startswith("browse"):
+        here = rest[len("browse/"):] if rest.startswith("browse/") else ""
+        if not here:
+            roots = [Path.home()] + ([Path(f"{d}:/") for d in "CDEFGHIJKLMNOPQRSTUVWXYZ" if Path(f"{d}:/").exists()]
+                                     if launcher.host_os() == "windows" else [Path("/")])
+            return {"title": "Choose a game folder", "rows": [row(f"library/browse/{r}", "page", str(r)) for r in roots]}
+        folder = Path(here)
+        try:
+            dirs = sorted((d for d in folder.iterdir() if d.is_dir() and not d.name.startswith(".")),
+                          key=lambda d: d.name.lower())
+        except OSError:
+            dirs = []
+        return {"title": folder.name or str(folder), "rows": [
+            row(f"use:{folder}", "action", "Use this folder", str(folder),
+                busy="Adding the folder: finding games and art... This can take a few minutes."),
+            *[row(f"library/browse/{d}", "page", d.name) for d in dirs]]}
+    if pid == "games":
+        from . import game_settings, library
+        games = game_settings.games(library.settings()["roms"])
+        return {"title": "Game settings", "rows": [row(f"games/{p.stem}", "page", n) for n, p, _ in games]
+                or [row("none", "info", "No games yet", "Add a game folder under Game library first")]}
+    if head == "games":
+        name, _, profile, opts = _game(rest)
+        rows = []
+        if _is_wal(profile):
+            rows.append(row("test-menu", "action", "Open the test menu",
+                            "The operator menu: coins, sound, calibration... F2 / R3 if it doesn't open",
+                            busy="The game is running in its test menu..."))
+        for i, o in enumerate(opts):
+            v = o.get(profile)
+            if o.kind == "bool":
+                rows.append(row(f"o{i}", "switch", o.label, o.description, value=str(v) in ("1", "True", "true")))
+            elif o.kind in ("choice", "number"):
+                vals = [str(c) for c in o.choices] if o.kind == "choice" else \
+                    [str(int(o.min + k * max(1, round((o.max - o.min) / 10)))) for k in range(11)
+                     if o.min + k * max(1, round((o.max - o.min) / 10)) <= o.max]
+                if str(v) not in vals:
+                    vals.insert(0, str(v))
+                rows.append(row(f"o{i}", "choice", o.label, o.description, value=str(v),
+                                choices=[[c, o.show(c)] for c in vals]))
+            else:
+                rows.append(row(f"o{i}", "text", o.label, o.description, value="" if v is None else str(v)))
+        return {"title": name, "rows": rows or [row("none", "info", "No settings of its own here",
+                                                     "Its emulator's own menu has them (MAME: Tab, RetroArch: F1)")]}
+    if pid == "emulators":
+        rows = [row("install", "action", "Install the missing emulators", "From each project's official site",
+                    confirm="Download and install the missing emulators?",
+                    busy="Downloading the emulators... This can take a few minutes.")]
+        os_name = launcher.host_os()
+        for e, emu in launcher.load_data("emulators.yaml").items():
+            try:
+                launcher.find_exe(e, emu, os_name)
+                state = "Installed"
+            except launcher.LaunchError:
+                state = "Not installed" if (emu.get("download") or {}).get(os_name) else "Install it yourself"
+            rows.append(row(e, "info", emu.get("name", e), state))
+        return {"title": "Emulators", "rows": rows}
+    if pid == "lan":
+        return {"title": "Linked cabinets", "rows": [
+            row("allow-lan", "action", "Let the emulators through the firewall",
+                "For linked games on several PCs. Windows asks for permission once.",
+                busy="Adding the firewall rules... Windows asks for permission.")]}
+    if pid == "troubleshooting":
+        log = launcher.log_path()
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[-14:] if log.exists() else []
+        return {"title": "Last game start", "rows": [row(f"l{i}", "info", line[:90]) for i, line in enumerate(lines)]
+                or [row("none", "info", "No game has been started yet")]}
+    if pid == "update":
+        from .installer import update_available
+        repo = Path(__file__).resolve().parent.parent
+        newer = (repo / ".git").exists() and update_available(repo)
+        return {"title": "Update", "rows": [
+            row("update", "action", "Update now" if newer else "TeknoArcade is up to date",
+                "Restart TeknoArcade after updating" if newer else "Checked on GitHub just now",
+                busy="Updating TeknoArcade...")]}
+    raise KeyError(pid)
+
+
+FEEDBACK_ROWS = [("ffb", "enabled", "Force feedback", "Wheels and guns that push back"),
+                 ("ffb", "gain", "Force feedback strength", "Of the wheel's full force"),
+                 ("outputs", "enabled", "Cabinet outputs", "Lamps, recoil and drive board on TCP {port}, for MAMEHooker"),
+                 ("ffb", "constant", "Steering force", "Wheel push from the road and crashes, % of strength"),
+                 ("ffb", "spring", "Centering spring", "Pull back to the center, % of strength"),
+                 ("ffb", "damper", "Damper", "Heavy steering, % of strength"),
+                 ("ffb", "vibration", "Rumble", "Shaking (and pad rumble), % of strength"),
+                 ("ffb", "invert", "Reverse force direction", "Turn on if the wheel pushes the wrong way"),
+                 ("guns", "enabled", "Light guns", "Use a light gun or the mouse as a gun"),
+                 ("guns", "recoil", "Gun recoil", "Recoil on guns that have it"),
+                 ("guns", "recoil_ms", "Recoil strength", "How long each recoil kick lasts")]
+STEPS = {"gain": [25, 50, 75, 100], "recoil_ms": [5, 10, 20, 40],
+         **{e: [0, 50, 100, 150, 200] for e in feedback.EFFECTS}}
+
+
+def _layer_title(layer: str) -> str:
+    kind, _, name = layer.partition(":")
+    return {"all": "All emulators", "emu": name, "game": name.replace("-", " ").title()}[kind]
+
+
+def _layer(layer: str, settings: dict | None = None):
+    """(the controls dict to change, a function that saves it)."""
+    kind, _, name = layer.partition(":")
+    if kind == "game":
+        import yaml
+        path = launcher.data_home() / "profiles" / f"{name}.yaml"
+        profile = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if not isinstance(profile.get("controls"), dict):
+            profile["controls"] = {}  # was "native": editing keys turns the layout on for it
+        return profile["controls"], lambda: save_yaml(path, profile)
+    settings = settings if settings is not None else _settings()
+    node = settings.setdefault("controls", {}) if kind == "all" else \
+        settings.setdefault("emulator_controls", {}).setdefault(name, {})
+    return node, lambda: _save(settings)
+
+
+def _pads() -> list[str]:
+    try:
+        import os
+        os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+        import pygame
+        pygame.joystick.init()
+        return [pygame.joystick.Joystick(i).get_name() for i in range(pygame.joystick.get_count())]
+    except Exception:  # no pygame (the ui extra) or no joystick support
+        return []
+
+
+def _game(stem: str):
+    from . import game_settings, library
+    for name, path, profile in game_settings.games(library.settings()["roms"]):
+        if path.stem == stem:
+            return name, path, profile, game_settings.options_for(profile)
+    raise KeyError(stem)
+
+
+def _is_wal(profile: dict) -> bool:
+    system = launcher.load_data("systems.yaml").get(profile["system"], {})
+    return profile.get("emulator", system.get("emulator")) == "windowsarcadeloader"
+
+
+def our_key(sdl_name: str) -> str:
+    name = sdl_name.lower()
+    return SDL_KEYS.get(name, name)
+
+
+# --- changes -----------------------------------------------------------------------------------
+def apply(pid: str, changes: dict) -> None:
+    """A page's switches, choices and texts, as they were when it closed."""
+    head, _, rest = pid.partition("/")
+    if pid == "feedback":
+        settings = _settings()
+        fb = settings.setdefault("feedback", {})
+        for rid, value in changes.items():
+            g, k = rid.split(".")
+            fb.setdefault(g, {})[k] = int(value) if k in STEPS else bool(value)
+        _save(settings)
+    elif pid == "controls/players":
+        settings = _settings()
+        devices = settings.setdefault("wal", {}).setdefault("input", {}).setdefault("devices", {})
+        for name, player in changes.items():
+            if int(player):
+                devices[name] = {**devices.get(name, {}), "player": int(player)}
+            else:
+                devices.pop(name, None)
+        _save(settings)
+    elif head == "games":
+        from . import game_settings
+        _, path, profile, opts = _game(rest)
+        for rid, value in changes.items():
+            o = opts[int(rid[1:])]
+            if o.kind == "bool":
+                value = ("1" if value else "0") if isinstance(o.default, str) else bool(value)
+            elif o.kind == "number" and not isinstance(o.default, str):
+                value = int(float(value))
+            elif o.kind == "choice":
+                value = next((c for c in o.choices if str(c) == str(value)), value)
+            o.set(profile, value)
+        game_settings.save(path, profile)
+    else:
+        raise KeyError(pid)
+
+
+def do(pid: str, rid: str, value=None) -> dict:
+    head, _, rest = pid.partition("/")
+    if head == "keys":
+        layer, _, player = rest.partition("/")
+        node, save = _layer(layer)
+        key = our_key(value)
+        if not set_key(node, player, rid, key):
+            return {"message": ["Esc can't be used: it leaves the game."]}
+        save()
+        return {}
+    if pid == "controls/setup":
+        settings = _settings()
+        draft = copy.deepcopy(settings.get("controls") or {})
+        got = 0
+        for panel, inp in (value or {}).items():
+            if isinstance(inp, str):
+                got += set_key(draft, rid, panel, our_key(inp))
+            elif isinstance(inp, dict):
+                pad = draft.setdefault("pads", {}).setdefault(inp["guid"], {"name": inp.get("name", ""), "map": {}})
+                pad["map"][panel] = inp["raw"]
+                got += 1
+        settings["controls"] = draft
+        _save(settings)
+        return {"message": [f"Player {rid[1:]}: {got} of {len(PANEL)} inputs set and saved."]}
+    if rid == "reset":
+        settings = _settings()
+        settings.pop("controls", None)
+        settings.pop("emulator_controls", None)
+        _save(settings)
+        return {"message": ["Controls are back to the standard arcade keys."]}
+    if rid == "refresh" or rid.startswith("use:"):
+        from . import esde, library
+        from .__main__ import profile_names, sync_library
+        if rid.startswith("use:"):
+            library.add_folder(rid[4:])
+        try:
+            exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+        except launcher.LaunchError:
+            exe = None
+        sync_library(esde.default_path(exe), None, profile_names(launcher.data_home() / "profiles"), art=True)
+        reply = {"message": ["Library updated. Restart TeknoArcade to see new games in the menu."]}
+        return {**reply, "back": "library/browse"} if rid.startswith("use:") else reply
+    if rid == "test-menu":
+        _, _, profile, _ = _game(rest)
+        try:
+            launcher.run(launcher.prepare(profile, test_menu=True))
+        except launcher.LaunchError as e:
+            return {"message": ["The game can't start.", str(e)]}
+        return {}
+    if rid == "install":
+        from .installer import setup
+        problems = setup(log=lambda m: None)
+        return {"message": ["All installed."] if not problems else [p[:110] for p in problems[:12]]}
+    if rid == "allow-lan":
+        from .installer import allow_lan
+        try:
+            done = allow_lan(log=lambda m: None)
+            return {"message": [f"Allowed: {', '.join(done)}" if done else "Nothing to do here.",
+                                "The rules are named TeknoArcade ..."]}
+        except Exception as e:  # declined the prompt, or no PowerShell
+            return {"message": ["The firewall rules weren't added.", str(e)[:110]]}
+    if rid == "update":
+        repo = Path(__file__).resolve().parent.parent
+        ok = (repo / ".git").exists() and subprocess.call(["git", "-C", str(repo), "pull", "--ff-only"],
+                                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+        return {"message": ["Updated. Restart TeknoArcade to use it." if ok else
+                            "Couldn't update. Run: python -m teknoarcade update"]}
+    raise KeyError(f"{pid} {rid}")
+
+
+def run(rid: str) -> int:
+    """An outside window, which the menu waits for like a game."""
+    if rid == "outputs":
+        from . import outputs
+        return outputs.view(outputs.Hub(port=int(feedback.resolve({}, _settings())["outputs"]["port"])).start())
+    if rid == "wal-setup":
+        exe = launcher.find_exe("windowsarcadeloader", launcher.load_data("emulators.yaml")["windowsarcadeloader"],
+                                launcher.host_os())
+        return subprocess.call([str(exe), "gui", "--root", str(exe.parent)], cwd=exe.parent)
+    raise KeyError(rid)
+
+
+def handle(request: dict) -> dict:
+    pid = request.get("page", "")
+    try:
+        if "do" in request:
+            return do(pid, request["do"], request.get("value"))
+        if request.get("set"):
+            apply(pid, request["set"])
+        return page(pid)
+    except (KeyError, launcher.LaunchError, OSError) as e:
+        return {"title": "Settings", "message": [f"Something went wrong: {e}"], "rows": []}
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["run"]:
+        try:
+            return run(argv[1])
+        except launcher.LaunchError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+    request = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
+    Path(argv[1]).write_text(json.dumps(handle(request)), encoding="utf-8")
+    return 0

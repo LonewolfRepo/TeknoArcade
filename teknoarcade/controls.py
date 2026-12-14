@@ -18,6 +18,10 @@ Changes (settings.yaml; `emulator_controls.<id>` and a profile's `controls` over
       pads: {<SDL GUID>: {name: ..., map: {b1: b2, up: h0.1, ...}}}   # from the setup screen"""
 from __future__ import annotations
 
+from pathlib import Path
+
+import yaml
+
 PLAYERS = 4
 PANEL = ["up", "down", "left", "right", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "start", "coin"]
 # Panel -> SDL GameController position (the name used in SDL mapping strings).
@@ -224,3 +228,44 @@ def flycast(controls: dict) -> dict[str, str]:
         safe = "".join("-" if c in '/\\:?*|"<>' else c for c in name)
         files[f"SDL_{safe}_arcade.cfg"] = mapping(name, [(code, _FLY_INPUTS[b]) for b, code in _FLY_PAD.items()])
     return files
+
+
+LONG = {**{f"b{n}": f"Button {n}" for n in range(1, 9)}, "up": "Stick up", "down": "Stick down",
+        "left": "Stick left", "right": "Stick right", "start": "Start", "coin": "Coin"}
+KEY_NAMES = {"lctrl": "L Ctrl", "rctrl": "R Ctrl", "lalt": "L Alt", "ralt": "R Alt", "lshift": "L Shift",
+             "rshift": "R Shift", "space": "Space", "enter": "Enter", "esc": "Esc", "up": "Up", "down": "Down",
+             "left": "Left", "right": "Right", "kpdot": "Num .", "kpenter": "Num Enter",
+             **{f"kp{d}": f"Num {d}" for d in range(10)}}
+
+
+def key_name(key: str | None) -> str:
+    return KEY_NAMES.get(key, key.upper() if key else "none")
+
+
+# --- settings files (the Settings screen and the menu's Settings pages) ---
+def settings_path() -> Path:
+    return _data_home() / "settings.yaml"
+
+
+def save_yaml(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+
+def set_key(layer: dict, player: str, panel: str, key: str) -> bool:
+    """Bind key to panel for player. A key already on another button swaps with it, so no
+    button is left without a key. Esc is never bound: it quits games."""
+    if key == "esc":
+        return False
+    table = layer.setdefault("keyboard", {}).setdefault(player, {})
+    current = {**DEFAULT_KEYS.get(player, {}), **table}
+    for other, k in current.items():
+        if k == key and other != panel:
+            table[other] = current.get(panel, "")
+    table[panel] = key
+    return True
+
+
+def _data_home() -> Path:
+    from .launcher import data_home  # launcher imports this module
+    return data_home()
