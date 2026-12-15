@@ -470,3 +470,9 @@ def test_menu_build_knows_the_settings_command(tmp_path):
     esde.set_command(f, "C:/Py/python.exe")
     esde.set_command(f, "C:/Py/python.exe")
     assert f.read_text().count("TeknoArcadeCommand") == 1 and "&quot;C:/Py/python.exe&quot; -m teknoarcade" in f.read_text()
+
+
+def test_curl_env_lets_windowsarcadeloader_download_when_revocation_servers_are_blocked(home):
+    from pathlib import Path
+    env = launcher.curl_env()
+    assert (Path(env["CURL_HOME"]) / "_curlrc").read_text() == "ssl-revoke-best-effort\n"

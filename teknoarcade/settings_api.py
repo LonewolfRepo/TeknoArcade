@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -125,13 +126,16 @@ def page(pid: str) -> dict:
             row("library/browse", "page", "Add a game folder", "Games are linked into the menu, never copied or changed"),
             row("refresh", "action", "Refresh games and art", "Find new games and download box art, screenshots and title screens",
                 busy="Finding games and art... This can take a few minutes the first time."),
-            *[row(f, "info", f, "A library folder") for f in library.settings()["folders"]]]}
+            *[row(f"remove:{f}", "action", f, "A library folder. Select it to take it out: its games leave the menu, "
+                  "the files themselves stay where they are", confirm=f"Take {f} out of the library?")
+              for f in library.settings()["folders"]]]}
     if head == "library" and rest.startswith("browse"):
         here = rest[len("browse/"):] if rest.startswith("browse/") else ""
         if not here:
             roots = [Path.home()] + ([Path(f"{d}:/") for d in "CDEFGHIJKLMNOPQRSTUVWXYZ" if Path(f"{d}:/").exists()]
                                      if launcher.host_os() == "windows" else [Path("/")])
             return {"title": "Choose a game folder", "rows": [row(f"library/browse/{r}", "page", str(r)) for r in roots]}
+        from . import library
         folder = Path(here)
         try:
             dirs = sorted((d for d in folder.iterdir() if d.is_dir() and not d.name.startswith(".")),
@@ -140,7 +144,9 @@ def page(pid: str) -> dict:
             dirs = []
         return {"title": folder.name or str(folder), "rows": [
             row(f"use:{folder}", "action", "Use this folder", str(folder),
-                busy="Adding the folder: finding games and art... This can take a few minutes."),
+                busy="Adding the folder: finding games and art... This can take a few minutes.",
+                **({"confirm": f"{folder} is a whole drive or your whole user folder: every zip and ISO in it "
+                               "would become a game. Use it anyway?"} if library.broad(folder) else {})),
             *[row(f"library/browse/{d}", "page", d.name) for d in dirs]]}
     if pid == "games":
         from . import game_settings, library
@@ -376,16 +382,22 @@ def do(pid: str, rid: str, value=None) -> dict:
         settings.pop("emulator_controls", None)
         _save(settings)
         return {"message": ["Controls are back to the standard arcade keys."]}
+    if rid.startswith("remove:"):
+        from . import library
+        n = library.remove_folder(rid[7:])
+        return {"message": [f"Taken out of the library ({n} games left the menu). Restart TeknoArcade to see it."]}
     if rid == "refresh" or rid.startswith("use:"):
         from . import esde, library
         from .__main__ import profile_names, sync_library
+        only = None
         if rid.startswith("use:"):
             library.add_folder(rid[4:])
+            only = str(Path(rid[4:]).resolve())  # the new folder only: the others were scanned when added
         try:
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
         except launcher.LaunchError:
             exe = None
-        sync_library(esde.default_path(exe), None, profile_names(launcher.data_home() / "profiles"), art=True)
+        sync_library(esde.default_path(exe), None, profile_names(launcher.data_home() / "profiles"), art=True, only=only)
         reply = {"message": ["Library updated. Restart TeknoArcade to see new games in the menu."]}
         return {**reply, "back": "library/browse"} if rid.startswith("use:") else reply
     if rid == "test-menu":
@@ -424,7 +436,7 @@ def run(rid: str) -> int:
     if rid == "wal-setup":
         exe = launcher.find_exe("windowsarcadeloader", launcher.load_data("emulators.yaml")["windowsarcadeloader"],
                                 launcher.host_os())
-        return subprocess.call([str(exe), "gui", "--root", str(exe.parent)], cwd=exe.parent)
+        return subprocess.call([str(exe), "gui", "--root", str(exe.parent)], cwd=exe.parent, env={**os.environ, **launcher.curl_env()})
     raise KeyError(rid)
 
 
@@ -444,7 +456,7 @@ def icon(r: dict) -> str:
     rid = r["id"]
     if rid in ICONS:
         return ICONS[rid]
-    for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "create_new_folder"),
+    for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "create_new_folder"), ("remove:", "folder"),
                          ("games/", "videogame_asset")):
         if rid.startswith(prefix):
             return name

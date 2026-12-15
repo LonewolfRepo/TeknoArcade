@@ -54,6 +54,12 @@ def test_sync_links_without_copying(tmp_path, home):
     assert linked.read_text() == "x" and linked.stat().st_ino == rom.stat().st_ino
     assert (roms / "windows-arcade" / "TMNT" / "tmnt.windowsloader").exists()
     assert library.sync(roms, log=lambda m: None) == []  # nothing new
+    other = make(roms / "nes" / "Mine.zip")  # a game put there by hand stays
+    assert library.remove_folder(str(src.resolve()), roms, log=print) == 2
+    assert not linked.exists() and not (roms / "windows-arcade" / "TMNT").exists()
+    assert rom.read_text() == "x" and (src / "TMNT" / "tmnt.windowsloader").exists() and other.exists()
+    assert library.settings()["folders"] == []
+    assert library.broad(Path.home()) and library.broad(Path("/")) and not library.broad(src)
 
 
 def test_fetch_art(tmp_path, home, monkeypatch):

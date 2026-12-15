@@ -39,7 +39,7 @@ _ALIASES = [("nintendo entertainment system", "nes"), ("famicom", "nes"), ("supe
             ("dreamcast", "dreamcast"), ("neo geo", "neogeo"), ("master system", "mastersystem"), ("game gear", "gamegear"),
             ("sega cd", "segacd"), ("mega cd", "segacd"), ("saturn", "saturn"), ("pc engine", "pcengine"),
             ("turbografx", "pcengine"), ("wii u", "wiiu"), ("arcade", "mame")]
-_SKIP_DIRS = {"bepinex", "__macosx", ".git"}
+_SKIP_DIRS = {"bepinex", "__macosx", ".git", "appdata", "node_modules", "$recycle.bin"}
 
 # libretro-thumbnails playlists per system (github.com/libretro-thumbnails, one repository each)
 LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo - Super Nintendo Entertainment System",
@@ -92,22 +92,25 @@ def system_for(path: Path, systems: dict) -> str | None:
     return None
 
 
-def find_games(folder: Path) -> list[tuple[str, Path]]:
-    """(system, file or dump folder) for every game under folder."""
+def find_games(folder: Path, skip=()) -> list[tuple[str, Path]]:
+    """(system, file or dump folder) for every game under folder; skip: folders not to enter (the menu's own)."""
     systems = load_data("systems.yaml")
-    found, dumps = [], set()
-    for f in sorted(folder.rglob("*")):
-        if not f.is_file() or _SKIP_DIRS & {p.name.lower() for p in f.parents}:
+    exts = set(_UNIQUE) | {e.lower() for s in systems.values() for e in s.get("extensions") or []}
+    skip = {Path(p).resolve() for p in skip}
+    found = []
+    for root, dirs, files in os.walk(folder):
+        here = Path(root)
+        if any(f.lower().endswith(".windowsloader") for f in files):  # windowsarcadeloader dump: the whole folder
+            found.append(("windows-arcade", here))
+            dirs[:] = []
             continue
-        if f.suffix.lower() == ".windowsloader":  # windowsarcadeloader dump: the whole folder
-            dumps.add(f.parent)
-            found.append(("windows-arcade", f.parent))
-            continue
-        if any(d in f.parents for d in dumps):
-            continue
-        sid = system_for(f, systems)
-        if sid:
-            found.append((sid, f))
+        dirs[:] = sorted(d for d in dirs if d.lower() not in _SKIP_DIRS and not d.startswith(".")
+                         and not (skip and (here / d).resolve() in skip))
+        for name in sorted(files):
+            f = here / name
+            sid = system_for(f, systems) if f.suffix.lower() in exts else None  # most files: no game extension
+            if sid:
+                found.append((sid, f))
     return found
 
 
@@ -129,15 +132,15 @@ def _link(src: Path, dst: Path) -> str:
         return "symlink"
 
 
-def sync(roms: Path | None = None, log=print) -> list[tuple[str, Path]]:
-    """Link every game of the library folders into the ROM folder; what was added."""
+def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[tuple[str, Path]]:
+    """Link every game of the library folders (or only one of them) into the ROM folder; what was added."""
     lib = settings()
     roms, added = Path(roms or lib["roms"]), []
-    for folder in map(Path, lib["folders"]):
+    for folder in map(Path, [only] if only else lib["folders"]):
         if not folder.is_dir():
             log(f"missing folder: {folder}")
             continue
-        for sid, src in find_games(folder):
+        for sid, src in find_games(folder, skip=[roms]):
             dst = roms / sid / src.name
             if dst.exists() or dst.is_symlink():
                 continue
@@ -149,6 +152,44 @@ def sync(roms: Path | None = None, log=print) -> list[tuple[str, Path]]:
             added.append((sid, dst))
             log(f"added {sid}/{src.name} ({how})")
     return added
+
+
+def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
+    """Take a folder out of the library and its games out of the menu: only our links go, never a game."""
+    import yaml
+    lib = settings()
+    roms, removed = Path(roms or lib["roms"]), 0
+    src_dir = Path(folder)
+    for sid, src in (find_games(src_dir) if src_dir.is_dir() else []):
+        dst = roms / sid / src.name
+        if dst == src or roms in src.parents:  # the menu's own folder: these are not links of ours
+            continue
+        try:
+            if not (dst.exists() and os.path.samefile(src, dst)):  # missing, or another game of that name
+                continue
+            if dst.is_symlink():
+                dst.unlink()
+            elif src.is_dir():
+                os.rmdir(dst)  # a junction: removes the link only (a real folder with files would refuse)
+            elif dst.stat().st_nlink > 1:
+                dst.unlink()  # a hard link: the game stays in its own folder
+            else:
+                continue
+            removed += 1
+        except OSError as e:
+            log(f"could not remove {dst.name}: {e}")
+    path = data_home() / "settings.yaml"
+    data = user_settings()
+    folders = data.setdefault("library", {}).setdefault("folders", [])
+    data["library"]["folders"] = [f for f in folders if f != folder]
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return removed
+
+
+def broad(folder: Path) -> bool:
+    """A home folder or a whole drive: a scan there links every zip and ISO it finds."""
+    folder = folder.resolve()
+    return folder == Path.home().resolve() or folder.parent == folder
 
 
 # --- art -----------------------------------------------------------------------------------------
@@ -216,7 +257,7 @@ def mame_titles(names: list[str]) -> dict[str, str]:
     return {m.group(1): m.group(2) for m in re.finditer(r'^(\S+)\s+"(.*)"$', out, re.M)}
 
 
-def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=print) -> int:
+def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=print, systems=None) -> int:
     """Download missing covers, screenshots and title screens; how many images were saved.
     names: file stem -> game title where the file name is not the title (arcade sets)."""
     misses_file = data_home() / "art-misses.json"
@@ -224,7 +265,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
     saved = 0
     for sid, playlist in LIBRETRO.items():
         folder = roms / sid
-        if not folder.is_dir():
+        if not folder.is_dir() or (systems is not None and sid not in systems):
             continue
         games = [f for f in sorted(folder.rglob("*")) if f.is_file() and not f.name.startswith(".")]
         if playlist == "MAME":

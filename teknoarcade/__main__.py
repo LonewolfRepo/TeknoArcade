@@ -40,14 +40,16 @@ def show_error(title: str, log: Path | None, reason: str = "") -> None:
     scr.nav()
 
 
-def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool) -> None:
-    """New games from the library folders into ES-DE's ROM folder, its lists, then missing art."""
+def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool, only: str | None = None) -> None:
+    """New games from the library folders (or only one) into ES-DE's ROM folder, its lists, then missing art
+    (for one folder: only its games' systems)."""
     roms = Path(roms) if roms else library.settings()["roms"]
-    added = library.sync(roms)
+    added = library.sync(roms, only=only)
     print(f"{len(added)} new games")
     path = esde.write(systems_file, roms, names)
-    if art:
-        saved = library.fetch_art(roms, path.parent.parent / "downloaded_media", names, log=lambda m: None)
+    if art and (added or not only):
+        saved = library.fetch_art(roms, path.parent.parent / "downloaded_media", names, log=lambda m: None,
+                                  systems={sid for sid, _ in added} if only else None)
         print(f"{saved} new pictures")
 
 

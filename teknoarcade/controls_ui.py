@@ -3,6 +3,7 @@
 Up/Down move, Enter or pad button 1 picks, Esc or pad button 2 goes back."""
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 
@@ -553,7 +554,7 @@ def open_wal_setup(scr):
         return
     scr.message("Wheel, shifter & gun setup", ["Opening the setup tool:", "Wheel calibration: calibrate wheels and pedals.",
                                                "A game's Controls: map a shifter or a gun.", "Close it to come back here."])
-    subprocess.call([str(exe), "gui", "--root", str(exe.parent)], cwd=exe.parent)
+    subprocess.call([str(exe), "gui", "--root", str(exe.parent)], cwd=exe.parent, env={**os.environ, **launcher.curl_env()})
 
 
 def players_menu(scr, settings, save):
