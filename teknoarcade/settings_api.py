@@ -63,6 +63,11 @@ def page(pid: str) -> dict:
         return {"title": "Settings", "rows": rows}
     if pid == "controls":
         return {"title": "Controls", "rows": [
+            row("buttons", "info", "How the buttons work",
+                "In the menu: B4 (bottom-left) is OK, B5 is Back, B1 adds a favorite, Start opens the menu. "
+                "In a game every button is the game's own, and Coin + Start takes you back to the menu.",
+                panel={**{p: "-" for p in PANEL}, "up": "Move", "down": "Move", "left": "Move", "right": "Move",
+                       "b4": "OK", "b5": "Back", "b1": "Favorite", "start": "Menu", "coin": "+Start: exit"}, value="B4 OK, B5 Back"),
             row("controls/setup", "page", "Set up a controller", "Arcade panel, Arcade1Up encoder or gamepad: press each button once"),
             row("keys/all", "page", "Keys for all emulators", "One layout for every game"),
             row("controls/emulators", "page", "Keys for one emulator", "Only that emulator's games"),
@@ -449,7 +454,7 @@ ICONS = {"controls": "sports_esports", "feedback": "bolt", "library": "photo_lib
          "ffb.spring": "adjust", "ffb.damper": "water_drop", "ffb.vibration": "vibration", "ffb.invert": "sync_alt",
          "guns.enabled": "my_location", "guns.recoil": "my_location", "guns.recoil_ms": "timer",
          "outputs": "sensors", "library/browse": "create_new_folder", "refresh": "refresh", "install": "download",
-         "allow-lan": "lan", "test-menu": "settings"}
+         "allow-lan": "lan", "test-menu": "settings", "buttons": "videogame_asset"}
 
 
 def icon(r: dict) -> str:

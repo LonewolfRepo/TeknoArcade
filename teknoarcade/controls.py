@@ -143,6 +143,10 @@ _MAME_UI = {"UI_CONFIGURE": "KEYCODE_TAB OR JOYCODE_1_SELECT JOYCODE_1_BUTTON5",
             "UI_PAUSE": "KEYCODE_P OR JOYCODE_1_SELECT JOYCODE_1_BUTTON3"}
 
 
+def _mame_key(key: str) -> str:
+    return f"KEYCODE_{_MAME_KEYS.get(key, key.upper())}"
+
+
 def mame_ctrlr(controls: dict) -> str:
     """A MAME controller file (-ctrlr): every player's keys plus pad N by position."""
     ports = []
@@ -153,12 +157,15 @@ def mame_ctrlr(controls: dict) -> str:
                 port = f"START{n}" if panel == "start" else f"COIN{n}"
             else:
                 port = f"P{n}_{_MAME_PORTS[panel]}"
-            seq = [f"KEYCODE_{_MAME_KEYS.get(key, key.upper())}"] if key else []
+            seq = [_mame_key(key)] if key else []
             if panel in _MAME_PAD:
                 seq.append(f"JOYCODE_{n}_{_MAME_PAD[panel]}")
             ports.append(f'      <port type="{port}"><newseq type="standard">{" OR ".join(seq) or "NONE"}</newseq></port>')
-    if controls["pads"]:
-        ports += [f'      <port type="{t}"><newseq type="standard">{seq}</newseq></port>' for t, seq in _MAME_UI.items()]
+    ui = dict(_MAME_UI) if controls["pads"] else {}
+    p1 = controls["keyboard"].get("p1") or {}
+    if p1.get("coin") and p1.get("start"):  # Coin + Start leaves the game on the keyboard too
+        ui["UI_CANCEL"] = ui.get("UI_CANCEL", "KEYCODE_ESC") + f" OR {_mame_key(p1['coin'])} {_mame_key(p1['start'])}"
+    ports += [f'      <port type="{t}"><newseq type="standard">{seq}</newseq></port>' for t, seq in ui.items()]
     body = "\n".join(ports)
     return ('<?xml version="1.0"?>\n<mameconfig version="10">\n  <system name="default">\n    <input>\n'
             f"{body}\n    </input>\n  </system>\n</mameconfig>\n")
