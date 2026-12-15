@@ -62,7 +62,14 @@ void HelpComponent::clearPrompts()
 
 void HelpComponent::setPrompts(const std::vector<HelpPrompt>& prompts)
 {
-    mPrompts = prompts;
+    // TeknoArcade: only the buttons everyone learns (move, B4 OK, B5 back, B1 favorite, Start)
+    mPrompts.clear();
+    for (const HelpPrompt& prompt : prompts) {
+        const std::string& key {prompt.first};
+        if (key == "a" || key == "b" || key == "y" || key == "start" ||
+            key.find("up") != std::string::npos || key.find("left") != std::string::npos)
+            mPrompts.push_back(prompt.second == "select" ? HelpPrompt(key, "ok") : prompt);
+    }
     assignIcons();
     updateGrid();
 }
@@ -622,6 +629,10 @@ void HelpComponent::assignIcons()
                                     ":/graphics/help/button_start_XBOX.svg" :
                                     mCustomButtons.button_start_XBOX;
     }
+    // TeknoArcade: the arcade panel's names for them (pads match by position)
+    mIconPathMap["a"] = ":/graphics/teknoarcade/help_b4.svg";
+    mIconPathMap["b"] = ":/graphics/teknoarcade/help_b5.svg";
+    mIconPathMap["y"] = ":/graphics/teknoarcade/help_b1.svg";
 }
 
 void HelpComponent::updateGrid()
