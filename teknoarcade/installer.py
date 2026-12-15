@@ -165,6 +165,24 @@ def install_theme(esde_exe: Path, log=print) -> None:
         log("theme: game tiles turned on")
 
 
+# windowsarcadeloader installs the old DirectX runtimes its games need from this file. Its own
+# download (a Linux-gaming mirror) fails on Windows PCs whose curl checks certificate revocation,
+# so TeknoArcade puts Microsoft's original where WAL looks first.
+DIRECTX_REDIST = ("https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/"
+                  "directx_Jun2010_redist.exe")
+
+
+def wal_runtimes(wal_dir: Path, log=print) -> Path:
+    dest = wal_dir / "runtimes" / "downloads" / "directx9" / "directx_Jun2010_redist.exe"
+    if not dest.exists():
+        log("windowsarcadeloader: downloading the DirectX runtimes from Microsoft")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(".part")
+        tmp.write_bytes(_get(DIRECTX_REDIST))
+        tmp.replace(dest)
+    return dest
+
+
 def setup(ids: list[str] | None = None, log=print) -> list[str]:
     """Install what is missing (or exactly ids), then cores and the tile theme. Problems, for the report."""
     emus, os_name, problems = load_data("emulators.yaml"), host_os(), []
@@ -180,6 +198,13 @@ def setup(ids: list[str] | None = None, log=print) -> list[str]:
             install(emu_id, log)
         except (LaunchError, OSError, subprocess.CalledProcessError) as e:
             problems.append(f"{emu_id}: {e}")
+    if os_name == "windows":
+        try:
+            wal_runtimes(find_exe("windowsarcadeloader", emus["windowsarcadeloader"], os_name).parent, log)
+        except LaunchError:
+            pass  # not installed: nothing needs the runtimes
+        except OSError as e:
+            problems.append(f"DirectX runtimes: {e}")
     for step, emu_id, fn in (("cores", "retroarch", install_cores), ("theme", "es-de", install_theme)):
         try:
             exe = find_exe(emu_id, emus[emu_id], os_name)
