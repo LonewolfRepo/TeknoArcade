@@ -226,7 +226,7 @@ def games(roms: Path, profiles_dir: Path | None = None) -> list[tuple[str, Path,
     for sid, system in systems.items():
         exts = {e.lower() for e in system.get("extensions") or []}
         folder = roms / sid
-        if not exts or not folder.is_dir():
+        if not exts or not folder.is_dir() or sid == "pc":  # store games: no emulator settings
             continue
         for f in sorted(folder.rglob("*")):
             if f.suffix.lower() in exts and key(f) not in roms_seen:

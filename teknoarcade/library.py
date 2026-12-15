@@ -151,6 +151,9 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
                 continue
             added.append((sid, dst))
             log(f"added {sid}/{src.name} ({how})")
+    if not only:
+        from . import stores
+        added += stores.sync(roms, log=log)
     return added
 
 

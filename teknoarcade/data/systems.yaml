@@ -21,6 +21,7 @@ model2:     {name: Sega Model 2, extensions: [.zip], emulator: mame}
 model3:     {name: Sega Model 3, extensions: [.zip], emulator: supermodel}
 namco2x6:   {name: Namco System 246/256, extensions: [.iso, .chd], emulator: pcsx2x6}
 triforce:   {name: Sega Triforce, extensions: [.iso, .gcm], emulator: dolphin}
+pc:         {name: PC Games, extensions: [.pcgame], emulator: pc}  # installed Steam, GOG and itch.io games (stores.py)
 # More consoles, handhelds and computers (Batocera folder names; platform: ES-DE's id where it differs).
 mastersystem: {name: Sega Master System, extensions: [.sms, .zip, .7z], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
 gamegear:   {name: Sega Game Gear, extensions: [.gg, .zip, .7z], emulator: retroarch, core: [genesis_plus_gx, picodrive]}

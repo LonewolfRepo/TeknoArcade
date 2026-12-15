@@ -8,7 +8,7 @@ import textwrap
 import time
 from pathlib import Path
 
-from . import esde, launcher, library, scanner
+from . import esde, launcher, library, scanner, stores
 
 
 def profile_names(profiles_dir: Path) -> dict[str, str]:
@@ -50,6 +50,7 @@ def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool, o
     if art and (added or not only):
         saved = library.fetch_art(roms, path.parent.parent / "downloaded_media", names, log=lambda m: None,
                                   systems={sid for sid, _ in added} if only else None)
+        saved += stores.fetch_art(roms, path.parent.parent / "downloaded_media", log=lambda m: None)
         print(f"{saved} new pictures")
 
 
@@ -170,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {esde.write(args.out, args.roms, profile_names(profiles_dir))}")
         elif args.cmd == "launch":
             path = Path(args.profile)
+            if path.suffix.lower() == stores.EXT:  # a Steam, GOG or itch.io game: its store starts it
+                return stores.launch(path)
             if path.suffix.lower() in (".yaml", ".yml") or not path.exists():
                 if not path.exists():
                     path = profiles_dir / f"{args.profile}.yaml"
