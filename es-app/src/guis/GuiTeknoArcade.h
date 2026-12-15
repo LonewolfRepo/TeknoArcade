@@ -47,6 +47,7 @@ private:
         std::string startValue; // to send only what changed
         std::vector<std::pair<std::string, std::string>> steps; // wizard: panel id, prompt
         std::vector<std::string> items;
+        std::map<std::string, std::string> panel; // panel id -> key label, for this row
         int seconds {6};
         std::shared_ptr<TextComponent> labelText, valueText;
         std::shared_ptr<ImageComponent> iconImage;
@@ -79,6 +80,7 @@ private:
     std::shared_ptr<ImageComponent> mLogo, mSideIcon;
     std::string mMessage;
     std::map<std::string, std::string> mPanel; // panel id -> key label, for the drawn panel
+    std::map<std::string, std::string> mPagePanel;
     std::map<std::string, std::shared_ptr<TextComponent>> mPanelText;
 
     // capture (a key row, or the steps of a controller setup)

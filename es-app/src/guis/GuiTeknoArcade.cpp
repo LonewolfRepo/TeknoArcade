@@ -136,6 +136,16 @@ namespace
         return ":/graphics/teknoarcade/" + (icon.empty() ? std::string {"settings"} : icon) + ".svg";
     }
 
+    std::map<std::string, std::string> panelOf(const rapidjson::Value& obj)
+    {
+        std::map<std::string, std::string> panel;
+        if (obj.IsObject() && obj.HasMember("panel") && obj["panel"].IsObject())
+            for (auto m {obj["panel"].MemberBegin()}; m != obj["panel"].MemberEnd(); ++m)
+                if (m->value.IsString())
+                    panel[m->name.GetString()] = m->value.GetString();
+        return panel;
+    }
+
     struct PanelButton {
         const char* id;
         float x, y;
@@ -226,16 +236,7 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
     const std::string message {linesOf(reply)};
     if (!message.empty())
         mMessage = message;
-    mPanel.clear();
-    mPanelText.clear();
-    if (reply.HasMember("panel") && reply["panel"].IsObject())
-        for (auto m {reply["panel"].MemberBegin()}; m != reply["panel"].MemberEnd(); ++m)
-            if (m->value.IsString())
-                mPanel[m->name.GetString()] = m->value.GetString();
-    for (auto& [id, key] : mPanel)
-        mPanelText[id] = std::make_shared<TextComponent>(Utils::String::toUpper(key),
-                                                         Font::get(13 * s, FONT_REG), SOFT,
-                                                         ALIGN_CENTER);
+    mPagePanel = panelOf(reply);
 
     mRows.clear();
     if (reply.HasMember("rows") && reply["rows"].IsArray()) {
@@ -264,6 +265,7 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
                 for (auto& c : r["steps"].GetArray())
                     if (c.IsArray() && c.Size() == 2 && c[0].IsString() && c[1].IsString())
                         row.steps.push_back({c[0].GetString(), c[1].GetString()});
+            row.panel = panelOf(r);
             if (r.HasMember("items") && r["items"].IsArray())
                 for (auto& c : r["items"].GetArray())
                     if (c.IsString())
@@ -316,6 +318,15 @@ void GuiTeknoArcade::showSide()
         return;
     }
     Row& row {mRows[mCursor]};
+    // the panel drawn: this row's own (a player's keys), else the page's
+    const auto& panel = row.panel.empty() ? mPagePanel : row.panel;
+    if (panel != mPanel) {
+        mPanel = panel;
+        mPanelText.clear();
+        for (auto& [id, key] : mPanel)
+            mPanelText[id] = std::make_shared<TextComponent>(
+                Utils::String::toUpper(key), Font::get(13 * mScale, FONT_REG), SOFT, ALIGN_CENTER);
+    }
     mSideIcon->setImage(iconPath(row.icon));
     mSideIcon->setResize(72 * mScale, 72 * mScale);
     mSideTitle->setText(row.label);
