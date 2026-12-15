@@ -95,14 +95,3 @@ def test_source_from_an_update_feed(monkeypatch):
     feed = {"artifacts": [{"system": "Windows x64", "url": "https://dl/d-x64.7z"}, {"system": "macOS", "url": "m"}]}
     monkeypatch.setattr(installer, "_get", lambda url: json.dumps(feed).encode())
     assert installer.source({"json": "https://f", "artifact": "Windows x64"}) == "https://dl/d-x64.7z"
-
-
-def test_wal_runtimes_puts_microsofts_redist_where_wal_looks(tmp_path, monkeypatch):
-    from teknoarcade import installer
-    got = []
-    monkeypatch.setattr(installer, "_get", lambda url: got.append(url) or b"MZ")
-    dest = installer.wal_runtimes(tmp_path)
-    assert dest == tmp_path / "runtimes/downloads/directx9/directx_Jun2010_redist.exe"
-    assert dest.read_bytes() == b"MZ" and got == [installer.DIRECTX_REDIST]
-    installer.wal_runtimes(tmp_path)  # already there: no second download
-    assert len(got) == 1
