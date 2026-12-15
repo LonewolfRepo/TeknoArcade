@@ -30,16 +30,32 @@
 
 #include <SDL2/SDL.h>
 
+#if !defined(_WIN64)
+#include <signal.h>
+#include <spawn.h>
+#include <sys/wait.h>
+extern char** environ;
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <thread>
 
 namespace
 {
+    // the settings-api run in progress, so B can stop a long one (finding games)
+    std::mutex childMutex;
+#if defined(_WIN64)
+    HANDLE child {nullptr};
+#else
+    pid_t child {0};
+#endif
+
     std::string jsonQuote(const std::string& s)
     {
         rapidjson::StringBuffer buffer;
@@ -68,14 +84,66 @@ namespace
         if (!CreateProcessW(nullptr, wide.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
                             nullptr, nullptr, &si, &pi))
             return false;
+        {
+            std::lock_guard<std::mutex> lock {childMutex};
+            child = pi.hProcess;
+        }
         WaitForSingleObject(pi.hProcess, INFINITE);
         DWORD code {1};
         GetExitCodeProcess(pi.hProcess, &code);
+        {
+            std::lock_guard<std::mutex> lock {childMutex};
+            child = nullptr;
+        }
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
         return code == 0;
 #else
-        return std::system(command.c_str()) == 0;
+        posix_spawnattr_t attr;
+        posix_spawnattr_init(&attr);
+        posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP); // its own group: stop takes its children too
+        posix_spawnattr_setpgroup(&attr, 0);
+        const char* argv[] {"sh", "-c", command.c_str(), nullptr};
+        pid_t pid {0};
+        const int err {posix_spawn(&pid, "/bin/sh", nullptr, &attr, const_cast<char**>(argv), environ)};
+        posix_spawnattr_destroy(&attr);
+        if (err != 0)
+            return false;
+        {
+            std::lock_guard<std::mutex> lock {childMutex};
+            child = pid;
+        }
+        int status {1};
+        waitpid(pid, &status, 0);
+        {
+            std::lock_guard<std::mutex> lock {childMutex};
+            child = 0;
+        }
+        return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+#endif
+    }
+
+    // text that fits width: a long one (a folder path) gives up its middle to "…"
+    // shortcut: cuts bytes, so a non-ASCII letter at the cut can show garbled; use Utils::String cursors if seen
+    std::string fitText(const std::shared_ptr<Font>& font, const std::string& full, float width)
+    {
+        std::string text {full};
+        for (size_t cut {1}; font->sizeText(text).x > width && cut < full.size(); ++cut) {
+            const size_t keep {(full.size() - cut) / 2};
+            text = full.substr(0, keep) + "\xE2\x80\xA6" + full.substr(keep + cut);
+        }
+        return text;
+    }
+
+    void stopTeknoArcade()
+    {
+        std::lock_guard<std::mutex> lock {childMutex};
+#if defined(_WIN64)
+        if (child)
+            TerminateProcess(child, 1);
+#else
+        if (child)
+            kill(-child, SIGTERM);
 #endif
     }
 
@@ -329,7 +397,7 @@ void GuiTeknoArcade::showSide()
     }
     mSideIcon->setImage(iconPath(row.icon));
     mSideIcon->setResize(72 * mScale, 72 * mScale);
-    mSideTitle->setText(row.label);
+    mSideTitle->setText(fitText(mSideTitle->getFont(), row.label, 490 * mScale));
     std::string text {row.help};
     if (mMode == Mode::CONFIRM && !row.confirm.empty())
         text = row.confirm + " " + _("Press A again to go ahead.");
@@ -490,8 +558,10 @@ void GuiTeknoArcade::doAction(const std::string& id,
         return;
     }
     mMode = Mode::BUSY;
+    mStopped = false;
     showValue(mRows[mCursor]);
     showSide();
+    updateHelpPrompts();
     mFinished = false;
     auto reply = mReply;
     auto ok = mOk;
@@ -572,8 +642,13 @@ void GuiTeknoArcade::captured(const std::string& json)
 
 bool GuiTeknoArcade::input(InputConfig* config, Input input)
 {
-    if (mMode == Mode::BUSY)
+    if (mMode == Mode::BUSY) {
+        if (config->isMappedTo("b", input) && input.value != 0 && !mStopped) {
+            mStopped = true;
+            stopTeknoArcade();
+        }
         return true;
+    }
     if (mMode == Mode::CAPTURE) {
         if (input.type == TYPE_KEY && input.value != 0) {
             if (input.id == SDLK_ESCAPE) {
@@ -652,7 +727,9 @@ void GuiTeknoArcade::update(int deltaTime)
         mMode = Mode::LIST;
         updateHelpPrompts();
         if (!*ok) {
-            mMessage = _("TeknoArcade did not answer. See es_log.txt for the command.");
+            mMessage = mStopped ? _("Stopped. What was done before that is kept.") :
+                                  _("TeknoArcade did not answer. See es_log.txt for the command.");
+            mStopped = false;
             showValue(mRows[mCursor]);
             showSide();
             return;
@@ -762,9 +839,20 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
         row.iconImage->setPosition(x0 + 18 * s, y + 14 * s);
         row.iconImage->render(trans);
         row.labelText->setColor(sel ? 0xFFFFFFFF : TEXT);
+        float right {x0 + w - 18 * s};
+        {
+            // a long label (a folder path) gives up its middle rather than run into the value
+            float room {right - 34 * s - x0 - 62 * s};
+            if (row.type == "switch")
+                room -= 60 * s;
+            else if (!row.valueText->getValue().empty())
+                room -= row.valueText->getSize().x + 24 * s;
+            const std::string text {fitText(row.labelText->getFont(), row.label, room)};
+            if (text != row.labelText->getValue())
+                row.labelText->setText(text);
+        }
         row.labelText->setPosition(x0 + 62 * s, y + (rowH - row.labelText->getSize().y) / 2);
         row.labelText->render(trans);
-        float right {x0 + w - 18 * s};
         if (row.type == "page" || row.type == "run") {
             ImageComponent chevron;
             chevron.setImage(iconPath("chevron_right"));
@@ -868,7 +956,9 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
 
 std::vector<HelpPrompt> GuiTeknoArcade::getHelpPrompts()
 {
-    if (mMode == Mode::CAPTURE || mMode == Mode::BUSY)
+    if (mMode == Mode::BUSY)
+        return {HelpPrompt("b", _("stop"))};
+    if (mMode == Mode::CAPTURE)
         return {};
     if (mMode == Mode::KEEP)
         return {HelpPrompt("a", _("keep")), HelpPrompt("b", _("discard"))};

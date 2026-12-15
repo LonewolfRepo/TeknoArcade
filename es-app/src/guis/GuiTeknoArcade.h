@@ -98,6 +98,7 @@ private:
     // a long action on another thread
     std::thread mThread;
     std::atomic<bool> mFinished;
+    bool mStopped {false};
     std::shared_ptr<rapidjson::Document> mReply;
     std::shared_ptr<bool> mOk;
 
