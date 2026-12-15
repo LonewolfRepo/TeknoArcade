@@ -26,7 +26,7 @@ from .launcher import data_home, load_data, user_settings
 # File types that belong to one system only; other types (.zip, .iso, .chd...) need a hint
 # from a folder name (NES ROMS, Genesis, MAME...).
 _UNIQUE = {".nes": "nes", ".sfc": "snes", ".smc": "snes", ".z64": "n64", ".n64": "n64", ".v64": "n64",
-           ".gba": "gba", ".md": "megadrive", ".gen": "megadrive", ".rvz": "gamecube", ".gcz": "gamecube",
+           ".gba": "gba", ".gen": "megadrive", ".rvz": "gamecube", ".gcz": "gamecube",
            ".cdi": "dreamcast", ".gdi": "dreamcast", ".xbe": "chihiro", ".sms": "mastersystem", ".gg": "gamegear",
            ".32x": "sega32x", ".pce": "pcengine", ".gb": "gb", ".gbc": "gbc", ".nds": "nds", ".vb": "virtualboy",
            ".ngp": "ngp", ".ngc": "ngpc", ".ws": "wswan", ".wsc": "wswanc", ".a26": "atari2600", ".a78": "atari7800",
@@ -87,7 +87,7 @@ def system_for(path: Path, systems: dict) -> str | None:
             if sid in tokens and ext in {e.lower() for e in system.get("extensions") or []}:
                 return sid
         for alias, sid in _ALIASES:
-            if alias in name and ext in {e.lower() for e in systems[sid].get("extensions") or []}:
+            if re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", name) and ext in {e.lower() for e in systems[sid].get("extensions") or []}:
                 return sid
     return None
 
@@ -159,25 +159,36 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
     import yaml
     lib = settings()
     roms, removed = Path(roms or lib["roms"]), 0
-    src_dir = Path(folder)
-    for sid, src in (find_games(src_dir) if src_dir.is_dir() else []):
-        dst = roms / sid / src.name
-        if dst == src or roms in src.parents:  # the menu's own folder: these are not links of ours
-            continue
+    src_dir = Path(os.path.realpath(folder))
+    inside = lambda p: p == src_dir or src_dir in p.parents
+    hard = {}  # (device, inode) -> the menu's hard link: its source is found by walking the folder
+    # every link the menu holds, whatever rule made it (rules change; a removed folder leaves nothing)
+    for dst in (roms.glob("*/*") if roms.is_dir() else []):
         try:
-            if not (dst.exists() and os.path.samefile(src, dst)):  # missing, or another game of that name
-                continue
-            if dst.is_symlink():
-                dst.unlink()
-            elif src.is_dir():
-                os.rmdir(dst)  # a junction: removes the link only (a real folder with files would refuse)
-            elif dst.stat().st_nlink > 1:
-                dst.unlink()  # a hard link: the game stays in its own folder
-            else:
-                continue
-            removed += 1
+            real = Path(os.path.realpath(dst))
+            if real != Path(os.path.realpath(dst.parent)) / dst.name:  # a symlink or junction
+                if inside(real):
+                    dst.unlink() if dst.is_symlink() else os.rmdir(dst)  # rmdir: the junction only
+                    removed += 1
+            elif dst.is_file() and dst.stat().st_nlink > 1:
+                st = dst.stat()
+                hard[(st.st_dev, st.st_ino)] = dst
         except OSError as e:
             log(f"could not remove {dst.name}: {e}")
+    roms_real = Path(os.path.realpath(roms))
+    for root, dirs, files in (os.walk(src_dir) if hard else []):
+        dirs[:] = [d for d in dirs if Path(os.path.realpath(Path(root) / d)) != roms_real]
+        for name in files:
+            try:
+                st = os.lstat(Path(root) / name)
+                dst = hard.pop((st.st_dev, st.st_ino), None)
+                if dst is not None:
+                    dst.unlink()  # a hard link: the game stays in its own folder
+                    removed += 1
+            except OSError as e:
+                log(f"could not remove {name}: {e}")
+        if not hard:
+            break
     path = data_home() / "settings.yaml"
     data = user_settings()
     folders = data.setdefault("library", {}).setdefault("folders", [])

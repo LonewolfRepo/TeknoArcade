@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,8 @@ def test_find_games(tmp_path):
     make(src / "TMNT" / "tmnt.windowsloader")
     make(src / "TMNT" / "Data" / "level.zip")       # part of the dump, not a game
     make(src / "TMNT" / "BepInEx" / "plugin.zip")
+    make(src / "TeknoArcade" / "tools.zip")          # "arcade" inside a word is no system
+    make(src / "jre" / "legal" / "LICENSE.md")         # .md is Markdown unless the folder says Mega Drive
     found = {(s, p.relative_to(src).as_posix()) for s, p in library.find_games(src)}
     assert found == {("nes", "NES ROMS/Super Mario Bros.zip"), ("nes", "loose/Zelda.nes"),
                      ("mame", "MAME/sf2.zip"), ("windows-arcade", "TMNT")}
@@ -55,7 +58,11 @@ def test_sync_links_without_copying(tmp_path, home):
     assert (roms / "windows-arcade" / "TMNT" / "tmnt.windowsloader").exists()
     assert library.sync(roms, log=lambda m: None) == []  # nothing new
     other = make(roms / "nes" / "Mine.zip")  # a game put there by hand stays
-    assert library.remove_folder(str(src.resolve()), roms, log=print) == 2
+    old = make(src / "jre" / "LICENSE.md")  # linked by an older rule that no longer finds it
+    (roms / "megadrive").mkdir()
+    os.link(old, roms / "megadrive" / "LICENSE.md")
+    assert library.remove_folder(str(src.resolve()), roms, log=print) == 3
+    assert old.exists() and not (roms / "megadrive" / "LICENSE.md").exists()
     assert not linked.exists() and not (roms / "windows-arcade" / "TMNT").exists()
     assert rom.read_text() == "x" and (src / "TMNT" / "tmnt.windowsloader").exists() and other.exists()
     assert library.settings()["folders"] == []
