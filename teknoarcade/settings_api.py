@@ -71,10 +71,11 @@ def page(pid: str) -> dict:
             row("reset", "action", "Reset to defaults", "Back to the standard arcade keys",
                 confirm="Reset every control setting to the standard arcade keys?")]}
     if pid == "controls/setup":
-        keys = {**DEFAULT_KEYS["p1"], **(_settings().get("controls", {}).get("keyboard", {}).get("p1") or {})}
-        return {"title": "Set up a controller", "panel": {p: key_name(keys.get(p)) for p in PANEL}, "rows": [
+        node = _settings().get("controls") or {}
+        return {"title": "Set up a controller", "rows": [
             row(f"p{n}", "wizard", f"Player {n}", "Press each button when asked. No such button? Wait, it skips.",
-                steps=[[p, f"PLAYER {n}: PRESS {LONG[p].upper()}"] for p in PANEL], seconds=SKIP_SECONDS)
+                steps=[[p, f"PLAYER {n}: PRESS {LONG[p].upper()}"] for p in PANEL], seconds=SKIP_SECONDS,
+                panel=_panel(node, f"p{n}"))
             for n in range(1, PLAYERS + 1)]}
     if pid == "controls/emulators":
         return {"title": "Keys for one emulator", "rows": [
@@ -87,13 +88,15 @@ def page(pid: str) -> dict:
     if head == "keys":
         layer, _, player = rest.partition("/")
         if not player:
+            node = _layer(layer)[0]
             return {"title": _layer_title(layer), "rows": [
-                row(f"keys/{layer}/p{n}", "page", f"Player {n}", "Keyboard and pad" if n <= 2 else "Pad")
+                row(f"keys/{layer}/p{n}", "page", f"Player {n}", PLAYER_HELP[n > 2], panel=_panel(node, f"p{n}"))
                 for n in range(1, PLAYERS + 1)]}
-        keys = {**DEFAULT_KEYS.get(player, {}), **(_layer(layer)[0].get("keyboard", {}).get(player) or {})}
-        return {"title": f"Player {player[1:]}", "panel": {p: key_name(keys.get(p)) for p in PANEL}, "rows": [
-            row(p, "key", LONG[p], "Press A, then the new key. A key used elsewhere swaps places.",
-                value=key_name(keys.get(p)), seconds=SKIP_SECONDS) for p in PANEL]}
+        panel = _panel(_layer(layer)[0], player)
+        return {"title": f"Player {player[1:]}", "panel": panel, "rows": [
+            row(p, "key", LONG[p], "Press A, then the new key. A key used elsewhere swaps places." +
+                ("" if player in DEFAULT_KEYS else " " + PLAYER_HELP[True]),
+                value=panel[p], seconds=SKIP_SECONDS) for p in PANEL]}
     if pid == "controls/players":
         devices = _settings().get("wal", {}).get("input", {}).get("devices", {})
         names = sorted(set(_pads()) | set(devices))
@@ -244,6 +247,16 @@ def _emulator_state(e: str, emu: dict, os_name: str) -> tuple[str, str]:
         return "Closed tool", (f"Download it yourself from {where}: its author doesn't let "
                                                f"others hand it out, so TeknoArcade can't fetch it.\n" + place)
     return "No download yet", f"Get it from {where}.\n" + place
+
+
+PLAYER_HELP = {False: "Its own keyboard keys (and a pad).",
+               True: "Players 3 and 4 play on pads, so they have no keys until you give them some."}
+
+
+def _panel(node: dict, player: str) -> dict:
+    """This player's keys on the drawn panel; "-" where it has none."""
+    keys = {**DEFAULT_KEYS.get(player, {}), **((node.get("keyboard") or {}).get(player) or {})}
+    return {p: key_name(keys[p]) if keys.get(p) else "-" for p in PANEL}
 
 
 def _layer_title(layer: str) -> str:
