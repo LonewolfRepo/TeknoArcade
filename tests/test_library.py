@@ -203,3 +203,21 @@ def test_sync_skips_a_game_the_menu_has(tmp_path, home):
     src = tmp_path / "Downloads"
     make(src / "TMNT (1.59)" / "TMNT.exe", "abc")  # the original download of the same game
     assert library.sync(roms, log=lambda m: None, only=str(src)) == []
+
+
+def test_extra_files_found_for_every_game(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml", "- {game: jla, exe: JLA.exe, size: 3, md5: x}\n")
+    make(wal / "systemprofiles" / "globalvr" / "jla.yaml",
+         'files:\n  ir50_32.dll: "{dump}/System Files/ir50_32.dll"\n  x.dll: "{payloads}/x.dll"\n')
+    src = tmp_path / "Downloads"
+    make(src / "JLA" / "JLA.exe", "abc")
+    roms = tmp_path / "roms"
+    library.sync(roms, log=lambda m: None, only=str(src))
+    dump = roms / "windows-arcade" / "Jla"
+    assert library.fill_extras(dump, log=lambda m: None) == ["System Files/ir50_32.dll"]  # nowhere yet
+    make(library.extras_dir() / "IR50_32.DLL", "codec")  # dropped once, any case
+    assert library.fill_extras(dump, log=lambda m: None) == []
+    assert (dump / "System Files" / "ir50_32.dll").read_text() == "codec"
+    assert not (src / "JLA" / "System Files").exists()  # the download untouched

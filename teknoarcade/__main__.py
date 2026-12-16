@@ -35,7 +35,7 @@ def show_error(title: str, log: Path | None, reason: str = "") -> None:
     except ImportError:
         return  # no pygame: the message above is all
     scr = controls_ui.Screen()
-    scr.message(title, [*(textwrap.shorten(line, 110) for line in lines),
+    scr.message(title, [*(w for line in lines for w in textwrap.wrap(line, 110) or [""]),
                         "", "Press any button to go back. Settings > Troubleshooting has the details."])
     scr.nav()
 
@@ -179,6 +179,15 @@ def main(argv: list[str] | None = None) -> int:
                 profile = launcher.load_profile(path)
             else:
                 profile = scanner.profile_for_file(path, args.system, profiles_dir)
+            if profile["system"] == "windows-arcade" and profile.get("rom"):
+                missing = library.fill_extras(Path(profile["rom"]).parent)
+                if missing:
+                    name = missing[0].rsplit("/", 1)[-1]
+                    what = library.EXTRA_INFO.get(name.lower(), "a file its loader needs")
+                    more = f" (and {len(missing) - 1} more)" if len(missing) > 1 else ""
+                    raise launcher.LaunchError(
+                        f"{profile['name']} needs {name}{more}, {what}. This copy of the game doesn't have it. "
+                        f"Put it in {library.extras_dir()} once, and every game that needs it will find it there.")
             launch = launcher.prepare(profile, test_menu=args.test_menu)
             for w in launch.warnings:
                 print(f"warning: {w}", file=sys.stderr)

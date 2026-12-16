@@ -96,22 +96,25 @@ def system_for(path: Path, systems: dict) -> str | None:
     return None
 
 
-def wal_index() -> dict[str, list[dict]]:
-    """windowsarcadeloader's known game executables (its exe-index.yaml), by file name in lower case."""
-    import yaml
+def _wal_profiles() -> Path | None:
+    """windowsarcadeloader's systemprofiles folder, if it is installed."""
     from .launcher import find_exe, LaunchError
     try:
         exe = find_exe("windowsarcadeloader", load_data("emulators.yaml")["windowsarcadeloader"], "windows")
     except LaunchError:
-        return {}
-    for d in (exe.parent, exe.parent.parent):  # next to the launcher, or above dist/
-        f = d / "systemprofiles" / "exe-index.yaml"
-        if f.is_file():
-            index = {}
-            for e in yaml.safe_load(f.read_text(encoding="utf-8")) or []:
-                index.setdefault(e["exe"].rsplit("/", 1)[-1].lower(), []).append(e)
-            return index
-    return {}
+        return None
+    return next((d / "systemprofiles" for d in (exe.parent, exe.parent.parent)  # next to the launcher, or above dist/
+                 if (d / "systemprofiles").is_dir()), None)
+
+
+def wal_index() -> dict[str, list[dict]]:
+    """windowsarcadeloader's known game executables (its exe-index.yaml), by file name in lower case."""
+    import yaml
+    f = (_wal_profiles() or Path("/nonexistent")) / "exe-index.yaml"
+    index = {}
+    for e in (yaml.safe_load(f.read_text(encoding="utf-8")) if f.is_file() else None) or []:
+        index.setdefault(e["exe"].rsplit("/", 1)[-1].lower(), []).append(e)
+    return index
 
 
 def wal_game(root: Path, name: str, index: dict) -> dict | None:
@@ -180,13 +183,19 @@ _MIRROR = "# TeknoArcade: links to "
 
 
 def _mirror(src: Path, dst: Path) -> str:
-    """A dump with no .windowsloader file: a folder of links to its files plus that file, so the dump stays untouched."""
-    if any(f.suffix.lower() == ".windowsloader" for f in src.iterdir()):
-        return _link(src, dst)
-    game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index())))
+    """A PC arcade dump: a folder of links to its files plus our own .windowsloader file, so the dump stays
+    untouched and files it lacks can be added beside the links."""
+    marker = next(src.glob("*.windowsloader"), None)
+    if marker:
+        exe = next(l.strip() for l in marker.read_text(encoding="utf-8", errors="replace").splitlines()
+                   if l.strip() and not l.strip().startswith("#"))
+        game = {"game": marker.stem, "exe": exe}
+    else:
+        game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index())))
     dst.mkdir(parents=True)
     for f in src.iterdir():
-        _link(f, dst / f.name)
+        if f != marker:
+            _link(f, dst / f.name)
     (dst / f"{game['game']}.windowsloader").write_text(f"{_MIRROR}{src}\n{game['exe']}\n", encoding="utf-8")
     return "links"
 
@@ -292,6 +301,70 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
 
 def _is_link(p: Path) -> bool:
     return Path(os.path.realpath(p)) != Path(os.path.realpath(p.parent)) / p.name  # a symlink or junction
+
+
+# --- extra files a game's loader profile takes from its dump (codecs, cabinet DLLs) --------------
+EXTRA_INFO = {"ir50_32.dll": "the Indeo 5 video codec, for its movies",
+              "msvcr71.dll": "the Visual C++ 2003 runtime", "msvcp71.dll": "the Visual C++ 2003 runtime",
+              "mfc71.dll": "the Visual C++ 2003 MFC runtime"}
+
+
+def extras_dir() -> Path:
+    """One folder for files games lack: what is dropped here once serves every game that needs it."""
+    d = data_home() / "extra-files"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def needed_extras(dump: Path) -> list[str]:
+    """The files (paths in the dump) the game's windowsarcadeloader profiles take from its dump."""
+    import yaml
+    marker, profiles = next(dump.glob("*.windowsloader"), None), _wal_profiles()
+    if not marker or not profiles:
+        return []
+    files = {}
+    for layer in (profiles, profiles.parent / "userprofiles"):  # the user's layer can add files
+        for f in layer.glob(f"*/{marker.stem}.yaml"):
+            files.update((yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("files") or {})
+    return [v.split("/", 1)[1] for v in files.values() if isinstance(v, str) and v.startswith("{dump}/")]
+
+
+def _find_file(name: str, folders) -> Path | None:
+    name = name.lower()
+    for folder in folders:
+        for root, dirs, files in os.walk(folder):
+            dirs[:] = [d for d in dirs if d.lower() not in _SKIP_DIRS and not d.startswith(".")]
+            hit = next((f for f in files if f.lower() == name), None)
+            if hit:
+                return Path(root) / hit
+    return None
+
+
+def fill_extras(dump: Path, log=print) -> list[str]:
+    """Put in the files the game's profile wants from its dump and this copy lacks, found by name in the
+    extra-files folder, the game's own download, the library folders and Windows; the ones still missing."""
+    missing = [rel for rel in needed_extras(dump) if not (dump / rel).exists()]
+    if not missing or _is_link(dump):  # a dump of the user's own (a junction): never written into
+        return missing
+    marker = next(dump.glob("*.windowsloader")).read_text(encoding="utf-8").partition("\n")[0]
+    own = [Path(marker[len(_MIRROR):])] if marker.startswith(_MIRROR) else []
+    windir = os.environ.get("WINDIR")
+    where = [extras_dir(), *own, *(p for p in map(Path, settings()["folders"]) if p.is_dir()),
+             *([Path(windir) / "SysWOW64", Path(windir) / "System32"] if windir else [])]
+    still = []
+    for rel in missing:
+        found = _find_file(rel.rsplit("/", 1)[-1], where)
+        if not found:
+            still.append(rel)
+            continue
+        target = dump / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.link(found, target)
+        except OSError:
+            shutil.copy2(found, target)  # another drive
+        log(f"{dump.name}: {rel} from {found}")
+    return still
 
 
 def broad(folder: Path) -> bool:
