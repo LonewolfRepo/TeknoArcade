@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import shlex
 import sys
-import textwrap
 import time
 from pathlib import Path
 
@@ -35,7 +34,7 @@ def show_error(title: str, log: Path | None, reason: str = "") -> None:
     except ImportError:
         return  # no pygame: the message above is all
     scr = controls_ui.Screen()
-    scr.message(title, [*(w for line in lines for w in textwrap.wrap(line, 110) or [""]),
+    scr.message(title, [*lines,
                         "", "Press any button to go back. Settings > Troubleshooting has the details."])
     scr.nav()
 

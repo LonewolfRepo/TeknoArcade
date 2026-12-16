@@ -231,9 +231,18 @@ class Screen:
 
     def message(self, title, lines, crumb=""):
         self.frame(title, crumb, hints=())
+        x, y, room = int(60 * self.u), int(150 * self.u), self.win.get_width() - int(120 * self.u)
         for n, line in enumerate(lines):
-            self.text(self.f_item if n == 0 else self.f_text, line, FG if n == 0 else DIM,
-                      (int(60 * self.u), int((150 + 44 * n) * self.u)))
+            font = self.f_item if n == 0 else self.f_text
+            out = []
+            for word in line.split(" "):  # wrap to the screen's width, by the font's own measure
+                if out and font.size(f"{out[-1]} {word}")[0] <= room:
+                    out[-1] += f" {word}"
+                else:
+                    out.append(word)
+            for part in out or [""]:
+                self.text(font, part, FG if n == 0 else DIM, (x, y))
+                y += int(44 * self.u)
         pygame.display.flip()
 
     # --- the arcade panel --------------------------------------------------------------------
