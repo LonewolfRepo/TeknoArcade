@@ -201,10 +201,21 @@ def _mirror(src: Path, dst: Path) -> str:
         game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index())))
     dst.mkdir(parents=True)
     for f in src.iterdir():
-        if f != marker:
+        if f != marker and f.name.lower() not in _SYSTEM_DIRS:
             _link(f, dst / f.name)
     (dst / f"{game['game']}.windowsloader").write_text(f"{_MIRROR}{src}\n{game['exe']}\n", encoding="utf-8")
     return "links"
+
+
+_SYSTEM_DIRS = {"$recycle.bin", "system volume information"}  # a dump copied from a whole drive brings these
+
+
+def _wal_name(gid: str) -> str:
+    """A game's folder name: the loader profile's name ("Mario Kart Arcade GP DX"), else its id title-cased."""
+    import yaml
+    f = next((_wal_profiles() or Path("/nonexistent")).glob(f"*/{gid}.yaml"), None)
+    name = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("name") if f else None
+    return re.sub(r'[<>"/\\|?*]', "", str(name or gid.replace("-", " ").title()).replace(":", " -")).strip()
 
 
 def _dump_id(src: Path) -> str | None:
@@ -236,7 +247,7 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
                 if gid in _menu_ids(roms):
                     continue  # the menu already has this game (e.g. a set-up copy with its input patch)
                 if not any(src.glob("*.windowsloader")):  # our own folder: named after the game, not the dump's folder
-                    dst = roms / sid / gid.replace("-", " ").title()
+                    dst = roms / sid / _wal_name(gid)
                     if dst.exists():
                         continue
             try:

@@ -267,3 +267,6 @@ def test_teknoparrot_dump_with_another_exe_revision(tmp_path, home):
     make(tmp_path / "MKDXUSA.teknoparrot" / "MK_AGP3_FINAL.exe", "other")
     make(tmp_path / "Other" / "MK_AGP3_FINAL.exe", "other")  # outside a TeknoParrot dump: size must match
     assert library.find_games(tmp_path) == [("windows-arcade", tmp_path / "MKDXUSA.teknoparrot")]
+    make(wal / "systemprofiles" / "globalvr" / "jla.yaml", 'name: "Justice League: Heroes United"\n')
+    assert library._wal_name("jla") == "Justice League - Heroes United"
+    assert library._wal_name("mario-kart-arcade-gp-dx") == "Mario Kart Arcade Gp Dx"  # no profile: its id
