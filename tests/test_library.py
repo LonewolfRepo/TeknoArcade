@@ -182,3 +182,13 @@ def test_dump_known_by_its_exe(tmp_path, home):
     assert sorted(p.name for p in (src / "Batman").iterdir()) == ["Movies", "sdaemon.exe"]  # the dump untouched
     assert library.remove_folder(str(src), roms, log=lambda m: None) == 1
     assert not dump.exists() and (src / "Batman" / "Movies" / "intro.zip").exists()
+
+
+def test_remove_keeps_teknoarcades_own_games(tmp_path, home):
+    roms = tmp_path / "roms"
+    mine = home / "games" / "TMNT"  # a set-up copy inside TeknoArcade's own folder
+    make(mine / "tmnt.windowsloader")
+    (roms / "windows-arcade").mkdir(parents=True)
+    os.symlink(mine, roms / "windows-arcade" / "TMNT")
+    assert library.remove_folder(str(tmp_path), roms, log=lambda m: None) == 0
+    assert (roms / "windows-arcade" / "TMNT").exists()

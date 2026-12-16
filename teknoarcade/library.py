@@ -222,7 +222,9 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
     lib = settings()
     roms, removed = Path(roms or lib["roms"]), 0
     src_dir = Path(os.path.realpath(folder))
-    inside = lambda p: p == src_dir or src_dir in p.parents
+    # TeknoArcade's own folders (its data, its install with games\ copies) hold set-up games: a broad Remove keeps them
+    own = [Path(os.path.realpath(p)) for p in (data_home(), Path(__file__).parents[1])]
+    inside = lambda p: (p == src_dir or src_dir in p.parents) and not any(o == p or o in p.parents for o in own)
     hard = {}  # (device, inode) -> the menu's hard link: its source is found by walking the folder
     # every link the menu holds, whatever rule made it (rules change; a removed folder leaves nothing)
     for dst in (roms.glob("*/*") if roms.is_dir() else []):
