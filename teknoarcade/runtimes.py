@@ -70,8 +70,10 @@ def installed(key: str) -> bool:
     return False
 
 
-def missing(verbs) -> list[str]:
-    return [k for k in for_verbs(verbs) if not installed(k)]
+def missing(verbs, game_dir: Path | None = None) -> list[str]:
+    """Installer runtimes the game needs and this PC lacks; PhysX not when the game carries its own engine."""
+    own = {f.name.lower() for f in game_dir.iterdir()} if game_dir and game_dir.is_dir() else set()
+    return [k for k in for_verbs(verbs) if not installed(k) and not (k == "physx" and "physxcore.dll" in own)]
 
 
 _WAL_SAYS = "runtimes: install on this PC if the game needs them: "

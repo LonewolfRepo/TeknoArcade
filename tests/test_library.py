@@ -241,3 +241,11 @@ def test_runtimes_wal_reported(tmp_path, home):
     assert runtimes.from_log("nothing") == []
     runtimes.remember("windows-arcade-jla", ["physx"])
     assert runtimes.remembered("windows-arcade-jla") == ["physx"]
+
+
+def test_physx_not_offered_when_the_game_has_its_own(tmp_path, monkeypatch):
+    from teknoarcade import runtimes
+    monkeypatch.setattr(runtimes, "installed", lambda k: False)
+    make(tmp_path / "JLA" / "PhysXCore.dll")
+    assert runtimes.missing(["physx", "vcrun2008"], tmp_path / "JLA") == ["vcrun2008"]
+    assert runtimes.missing(["physx"], tmp_path) == ["physx"]

@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
                 from . import runtimes
                 dump = Path(profile["rom"]).parent
                 verbs = library.wal_profile(dump)["tricks"] + runtimes.remembered(profile["id"])
-                for key in runtimes.missing(verbs) if args.show_errors else []:
+                for key in runtimes.missing(verbs, dump) if args.show_errors else []:
                     if ask_install(profile["name"], key):
                         install_or_stop(profile["name"], key)
                 missing = library.fill_extras(dump)
@@ -254,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
                 from . import runtimes
                 found = runtimes.from_log(launcher.log_path().read_text(encoding="utf-8", errors="replace"))
                 runtimes.remember(profile["id"], found)
-                for key in runtimes.missing(found) if args.show_errors else []:  # seen only once it ran: offer it now
+                for key in runtimes.missing(found, Path(profile["rom"]).parent) if args.show_errors else []:  # seen only once it ran: offer it now
                     if ask_install(profile["name"], key):
                         install_or_stop(profile["name"], key)
                         code = 0  # the error below would only repeat what was just fixed
