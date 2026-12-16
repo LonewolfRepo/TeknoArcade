@@ -180,8 +180,11 @@ def test_dump_known_by_its_exe(tmp_path, home):
     assert (dump / "batman.windowsloader").read_text().splitlines()[1] == "sdaemon.exe"
     assert (dump / "Movies" / "intro.zip").exists() and (dump / "sdaemon.exe").read_text() == "12345"
     assert sorted(p.name for p in (src / "Batman").iterdir()) == ["Movies", "sdaemon.exe"]  # the dump untouched
+    make(dump / "F" / "settings.dat", "the game's own save")  # written by the game on its first run
     assert library.remove_folder(str(src), roms, log=lambda m: None) == 1
-    assert not dump.exists() and (src / "Batman" / "Movies" / "intro.zip").exists()
+    assert [p.name for p in dump.iterdir()] == ["F"] and (src / "Batman" / "Movies" / "intro.zip").exists()
+    library.sync(roms, log=lambda m: None, only=str(src))  # added again: its save is still there
+    assert (dump / "batman.windowsloader").exists() and (dump / "F" / "settings.dat").read_text() == "the game's own save"
 
 
 def test_remove_keeps_teknoarcades_own_games(tmp_path, home):
@@ -215,7 +218,7 @@ def test_extra_files_found_for_every_game(tmp_path, home):
     make(src / "JLA" / "JLA.exe", "abc")
     roms = tmp_path / "roms"
     library.sync(roms, log=lambda m: None, only=str(src))
-    dump = roms / "windows-arcade" / "Jla"
+    dump = roms / "windows-arcade" / "JLA"  # no profile name: the download folder's
     assert library.fill_extras(dump, log=lambda m: None) == ["System Files/ir50_32.dll"]  # nowhere yet
     make(library.extras_dir() / "IR50_32.DLL", "codec")  # dropped once, any case
     assert library.fill_extras(dump, log=lambda m: None) == []

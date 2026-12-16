@@ -223,9 +223,9 @@ def _mirror(src: Path, dst: Path) -> str:
         game = {"game": marker.stem, "exe": exe}
     else:
         game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index(), loose=True)))
-    dst.mkdir(parents=True)
+    dst.mkdir(parents=True, exist_ok=True)  # a game taken out before keeps what it wrote here
     for f in src.iterdir():
-        if f != marker and f.name.lower() not in _SYSTEM_DIRS:
+        if f != marker and f.name.lower() not in _SYSTEM_DIRS and not (dst / f.name).exists():
             _link(f, dst / f.name)
     (dst / f"{game['game']}.windowsloader").write_text(f"{_MIRROR}{src}\n{game['exe']}\n", encoding="utf-8")
     return "links"
@@ -234,12 +234,12 @@ def _mirror(src: Path, dst: Path) -> str:
 _SYSTEM_DIRS = {"$recycle.bin", "system volume information"}  # a dump copied from a whole drive brings these
 
 
-def _wal_name(gid: str) -> str:
-    """A game's folder name: the loader profile's name ("Mario Kart Arcade GP DX"), else its id title-cased."""
+def _wal_name(gid: str, fallback: str | None = None) -> str:
+    """A game's folder name: the loader profile's name ("Mario Kart Arcade GP DX"), else fallback or its id title-cased."""
     import yaml
     f = next((_wal_profiles() or Path("/nonexistent")).glob(f"*/{gid}.yaml"), None)
     name = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("name") if f else None
-    return re.sub(r'[<>"/\\|?*]', "", str(name or gid.replace("-", " ").title()).replace(":", " -")).strip()
+    return re.sub(r'[<>"/\\|?*]', "", str(name or fallback or gid.replace("-", " ").title()).replace(":", " -")).strip()
 
 
 def _dump_id(src: Path) -> str | None:
@@ -266,16 +266,15 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
             continue
         for sid, src in find_games(folder, skip=[roms], system=lib["systems"].get(str(folder))):
             dst = roms / sid / src.name
-            if dst.exists() or dst.is_symlink() or (src.is_file() and (src.stat().st_dev, src.stat().st_ino) in placed):
-                continue
             if sid == "windows-arcade" and src.is_dir():
                 gid = _dump_id(src)
                 if gid in _menu_ids(roms):
                     continue  # the menu already has this game (e.g. a set-up copy with its input patch)
-                if not any(src.glob("*.windowsloader")):  # our own folder: named after the game, not the dump's folder
-                    dst = roms / sid / _wal_name(gid)
-                    if dst.exists():
-                        continue
+                dst = roms / sid / _wal_name(gid, src.name)  # named after the game, not the download's folder
+                if dst.is_symlink() or (dst / f"{gid}.windowsloader").exists():
+                    continue  # (a folder left by a game taken out, with only what it wrote: filled again)
+            elif dst.exists() or dst.is_symlink() or (src.stat().st_dev, src.stat().st_ino) in placed:
+                continue
             try:
                 how = _link(src, dst) if not (sid == "windows-arcade" and src.is_dir()) else _mirror(src, dst)
             except OSError as e:
@@ -307,8 +306,13 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
             if head.startswith(_MIRROR):
                 if inside(Path(os.path.realpath(head[len(_MIRROR):]))):
                     for c in dst.iterdir():  # links only: the game's own files stay where they are
-                        c.unlink() if c.is_symlink() or c.is_file() else os.rmdir(c)
-                    os.rmdir(dst)
+                        if c.is_symlink() or _is_link(c):
+                            c.unlink() if c.is_symlink() else os.rmdir(c)  # rmdir: the junction only
+                        elif c.is_file() and (c.stat().st_nlink > 1 or c == marker):
+                            c.unlink()
+                    # what the game or TeknoArcade wrote here (saves, settings, extra files) stays, off the menu
+                    if not any(dst.iterdir()):
+                        os.rmdir(dst)
                     removed += 1
                 continue
             real = Path(os.path.realpath(dst))
