@@ -32,18 +32,17 @@ def systems_xml(python: str = sys.executable) -> str:
     # TeknoArcade's own screens as a system, like Batocera's settings in its menu: one empty
     # file per screen (Controls.teknoarcade) in <roms>/teknoarcade
     s = ET.SubElement(root, "system")
-    for tag, text in (("name", "teknoarcade"), ("fullname", "TeknoArcade settings"),
+    for tag, text in (("name", "teknoarcade"), ("fullname", "Settings"),
                       ("path", "%ROMPATH%/teknoarcade"), ("extension", ".teknoarcade")):
         ET.SubElement(s, tag).text = text
     ET.SubElement(s, "command", label="TeknoArcade").text = f'"{python}" -m teknoarcade %BASENAME%'
     ET.SubElement(s, "platform").text = "ignore"  # nothing to scrape
-    ET.SubElement(s, "theme").text = "desktop"  # ES-DE themes' "Desktop applications" art
+    ET.SubElement(s, "theme").text = "teknoarcade"  # our gear art, see customize()
     ET.indent(root)
     return '<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
-SETTINGS = {"controls": ("Controls", "Buttons, keys and arcade panels for every emulator"),
-            "outputs": ("Outputs", "See a game's lamps, recoil and force feedback live")}
+SETTINGS = {"settings": ("Settings", "Controls, force feedback, games, emulators, updates: everything in one list")}
 
 
 def nice_name(stem: str) -> str:
@@ -65,6 +64,10 @@ def write_gamelists(appdata: Path, roms: Path, names: dict[str, str]) -> None:
         for g in list(root.iter("game")):
             if Path(g.findtext("path") or "").suffix.lower() not in ok and {c.tag for c in g} <= {"path", "name"}:
                 root.remove(g)
+        if system_dir.name == "teknoarcade":  # our own entries: drop ones whose screen is gone
+            for g in list(root.iter("game")):
+                if not (system_dir / (g.findtext("path") or "")).exists():
+                    root.remove(g)
         entries = {g.findtext("path"): g for g in root.iter("game")}
         for f in sorted(system_dir.rglob("*")):
             if not f.is_file() or f.suffix.lower() not in ok:
@@ -79,6 +82,8 @@ def write_gamelists(appdata: Path, roms: Path, names: dict[str, str]) -> None:
                 (game.find("name") if game.find("name") is not None else ET.SubElement(game, "name")).text = name
             if desc and game.find("desc") is None:
                 ET.SubElement(game, "desc").text = desc
+            if system_dir.name == "teknoarcade" and game.find("nogamecount") is None:
+                ET.SubElement(game, "nogamecount").text = "true"  # a screen, not a game: out of counts and All games
         path.parent.mkdir(parents=True, exist_ok=True)
         ET.indent(root)
         path.write_text('<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
@@ -90,7 +95,118 @@ def write(path: str | Path | None = None, roms: str | Path | None = None, names:
     path.write_text(systems_xml(), encoding="utf-8")
     if roms:  # the settings entries ES-DE lists: %BASENAME% is the teknoarcade command
         (Path(roms) / "teknoarcade").mkdir(parents=True, exist_ok=True)
-        for screen in ("controls", "outputs"):
-            (Path(roms) / "teknoarcade" / f"{screen}.teknoarcade").touch()
+        for old in ("controls", "outputs"):  # earlier versions' entries, now rows of Settings
+            (Path(roms) / "teknoarcade" / f"{old}.teknoarcade").unlink(missing_ok=True)
+        (Path(roms) / "teknoarcade" / "settings.teknoarcade").touch()
         write_gamelists(path.parent.parent, Path(roms), names or {})  # custom_systems' parent: ES-DE's data
+        covers = path.parent.parent / "downloaded_media" / "teknoarcade" / "covers"
+        covers.mkdir(parents=True, exist_ok=True)
+        (covers / "settings.png").write_bytes((Path(__file__).parent / "data" / "brand" / "settings.png").read_bytes())
     return path
+
+
+def brand(esde_exe: Path) -> list[str]:
+    """TeknoArcade's start screen and window icon in place of ES-DE's (its resources folder; an ES-DE
+    update puts its own back, so this runs before every start). ES-DE's originals are kept as .es-de."""
+    brand_dir, done = Path(__file__).parent / "data" / "brand", []
+    graphics = esde_exe.parent / "resources" / "graphics"
+    if not graphics.is_dir():
+        return done
+    for name in ("splash.svg", "window_icon_256.png"):
+        ours, theirs = (brand_dir / name).read_bytes(), graphics / name
+        if theirs.exists() and theirs.read_bytes() == ours:
+            continue
+        if theirs.exists():
+            theirs.replace(theirs.with_name(name + ".es-de"))
+        theirs.write_bytes(ours)
+        done.append(name)
+    return done
+
+
+def retitle(title: str = "TeknoArcade", wait: float = 30.0) -> None:
+    """Rename ES-DE's window (its title is built into the program) once it opens. Windows only;
+    runs in the background while the menu starts."""
+    if sys.platform != "win32":
+        return  # shortcut: on Linux the title comes from the desktop file, set in the OS image (step 5)
+    import ctypes
+    import threading
+    import time
+
+    def watch():
+        user32, end = ctypes.windll.user32, time.monotonic() + wait
+        while time.monotonic() < end:
+            hwnd = user32.FindWindowW(None, "ES-DE")
+            if hwnd:
+                user32.SetWindowTextW(hwnd, title)
+                return
+            time.sleep(0.2)
+    threading.Thread(target=watch, daemon=True).start()
+
+
+def collections(settings_file: Path, wanted=("all", "favorites")) -> bool:
+    """Turn on ES-DE's own All games and Favorites collections (every system's games in one list) and
+    start on All games; collections and a start system the user picked stay. True if changed."""
+    import re
+    text = settings_file.read_text(encoding="utf-8") if settings_file.exists() else ""
+    m = re.search(r'<string name="CollectionSystemsAuto" value="([^"]*)"\s*/>', text)
+    have = [c for c in (m.group(1).split(",") if m else []) if c]
+    start = re.search(r'<string name="StartupSystem" value="([^"]*)"\s*/>', text)
+    if not start or not start.group(1):  # open on All games, unless the user picked a system
+        line = '<string name="StartupSystem" value="all" />'
+        text = text.replace(start.group(0), line) if start else text + line + "\n"
+        # on the systems screen with All games highlighted, not inside a system's list
+        text, n = re.subn(r'<string name="StartupView" value="[^"]*"\s*/>', '<string name="StartupView" value="system" />', text)
+        text += "" if n else '<string name="StartupView" value="system" />\n'
+    elif all(w in have for w in wanted):
+        return False
+    if not all(w in have for w in wanted):
+        line = f'<string name="CollectionSystemsAuto" value="{",".join(have + [w for w in wanted if w not in have])}" />'
+        text = text.replace(m.group(0), line) if m else text + line + "\n"
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text(text, encoding="utf-8")
+    return True
+
+
+# Elementerial's own hook: it includes theme-customizations/metadata-custom/<system>.xml per system
+_SAME_TILES = """<theme>
+  <variables><systemCoverSize>3-4</systemCoverSize></variables>
+  <view name="gamelist"><grid name="game-grid"><imageFit>cover</imageFit></grid></view>
+</theme>
+"""
+_SETTINGS_SYSTEM = """<theme>
+  <view name="system"><text name="systemInfo"><visible>false</visible></text></view>
+</theme>
+"""
+
+
+def customize(theme: Path) -> list[str]:
+    """Our touches to the Elementerial theme, in the folders it reads for a user's own changes (and
+    one new logo file; none of its own files change): one tile shape in All games and Favorites,
+    the settings tile's gear art, no game count on it."""
+    if not (theme / "theme.xml").exists():
+        return []
+    brand = Path(__file__).parent / "data" / "brand"
+    custom = theme / "theme-customizations"
+    files = {custom / "metadata-custom" / "auto-allgames.xml": _SAME_TILES.encode(),
+             custom / "metadata-custom" / "auto-favorites.xml": _SAME_TILES.encode(),
+             custom / "metadata-custom" / "teknoarcade.xml": _SETTINGS_SYSTEM.encode(),
+             theme / "_inc" / "systems" / "logos" / "teknoarcade.webp": (brand / "settings-logo.webp").read_bytes()}
+    for folder in ("artwork (modern)", "artwork (classic)"):
+        files[custom / folder / "teknoarcade.webp"] = (brand / "settings-art.webp").read_bytes()
+    done = []
+    for path, data in files.items():
+        if not path.exists() or path.read_bytes() != data:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            done.append(path.name)
+    return done
+
+
+def set_command(settings_file: Path, python: str = sys.executable) -> None:
+    """Tell TeknoArcade's own menu build how to open a Settings page (its Start menu rows)."""
+    import re
+    text = settings_file.read_text(encoding="utf-8") if settings_file.exists() else ""
+    line = f'<string name="TeknoArcadeCommand" value="&quot;{python}&quot; -m teknoarcade" />'
+    text, n = re.subn(r'<string name="TeknoArcadeCommand" value="[^"]*"\s*/>', lambda m: line, text)
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text(text if n else text + line + "\n", encoding="utf-8")

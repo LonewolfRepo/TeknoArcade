@@ -21,6 +21,7 @@ model2:     {name: Sega Model 2, extensions: [.zip], emulator: mame}
 model3:     {name: Sega Model 3, extensions: [.zip], emulator: supermodel}
 namco2x6:   {name: Namco System 246/256, extensions: [.iso, .chd], emulator: pcsx2x6}
 triforce:   {name: Sega Triforce, extensions: [.iso, .gcm], emulator: dolphin}
+pc:         {name: PC Games, extensions: [.pcgame], emulator: pc}  # installed Steam, GOG and itch.io games (stores.py)
 # More consoles, handhelds and computers (Batocera folder names; platform: ES-DE's id where it differs).
 mastersystem: {name: Sega Master System, extensions: [.sms, .zip, .7z], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
 gamegear:   {name: Sega Game Gear, extensions: [.gg, .zip, .7z], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
@@ -100,7 +101,7 @@ mediagx:    {name: Atari Media GX, extensions: [.zip, .7z, .chd], emulator: mame
 # so the scanner finds them like ROMs. Other PC loaders use hand-written profiles (folders, not files).
 # platform: ES-DE's platform id (its scraper's), when it differs from ours.
 # theme: the ES-DE theme's art to show (its system names), when ours has none of its own.
-windows-arcade: {name: Windows Arcade (Type X, NESiCA, Raw Thrills, RingEdge, Nu, ALLS, Konami...), extensions: [.windowsloader], emulator: windowsarcadeloader, theme: pcarcade, platform: arcade}
+windows-arcade: {name: PC Arcade, extensions: [.windowsloader], emulator: windowsarcadeloader, theme: pcarcade, platform: arcade}
 chihiro:    {name: Sega Chihiro, extensions: [.xbe, .iso, .chd], emulator: xbased}
 lindbergh:  {name: Sega Lindbergh, extensions: [], emulator: lindbergh-loader}
 namco-n2:   {name: Namco N2, extensions: [], emulator: wangan-arcade-loader}

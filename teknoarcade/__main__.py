@@ -8,7 +8,7 @@ import textwrap
 import time
 from pathlib import Path
 
-from . import esde, launcher, library, scanner
+from . import esde, launcher, library, scanner, stores
 
 
 def profile_names(profiles_dir: Path) -> dict[str, str]:
@@ -40,18 +40,25 @@ def show_error(title: str, log: Path | None, reason: str = "") -> None:
     scr.nav()
 
 
-def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool) -> None:
-    """New games from the library folders into ES-DE's ROM folder, its lists, then missing art."""
+def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool, only: str | None = None) -> None:
+    """New games from the library folders (or only one) into ES-DE's ROM folder, its lists, then missing art
+    (for one folder: only its games' systems)."""
     roms = Path(roms) if roms else library.settings()["roms"]
-    added = library.sync(roms)
+    added = library.sync(roms, only=only)
     print(f"{len(added)} new games")
     path = esde.write(systems_file, roms, names)
-    if art:
-        saved = library.fetch_art(roms, path.parent.parent / "downloaded_media", names, log=lambda m: None)
+    if art and (added or not only):
+        saved = library.fetch_art(roms, path.parent.parent / "downloaded_media", names, log=lambda m: None,
+                                  systems={sid for sid, _ in added} if only else None)
+        saved += stores.fetch_art(roms, path.parent.parent / "downloaded_media", log=lambda m: None)
         print(f"{saved} new pictures")
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["settings-api"]:  # the menu's Settings pages (our ES-DE build): see settings_api
+        from . import settings_api
+        return settings_api.main(argv[1:])
     ap = argparse.ArgumentParser(prog="teknoarcade")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("scan", help="find games under a Batocera-style roms folder and write profiles")
@@ -64,7 +71,10 @@ def main(argv: list[str] | None = None) -> int:
     lp.add_argument("--dry-run", action="store_true", help="print the command and config files, start nothing")
     lp.add_argument("--test-menu", action="store_true", help="start in the cabinet's test (operator) menu")
     lp.add_argument("--show-errors", action="store_true", help="a full-screen message when the game fails (the menu's)")
-    sub.add_parser("controls", help="full-screen controls screen (needs: pip install teknoarcade[ui])")
+    sub.add_parser("controls", help="full-screen Settings screen (needs: pip install teknoarcade[ui])")
+    sp = sub.add_parser("settings", help="the same Settings screen; --page opens one page of it (the menu's rows)")
+    sp.add_argument("--page", choices=["controls", "feedback", "library", "games", "emulators", "lan",
+                                       "troubleshooting", "update"])
     op = sub.add_parser("outputs", help="show a game's lamps, recoil and force feedback live (MAME network outputs)")
     op.add_argument("--port", type=int, help="default: settings feedback.outputs.port, else 8000")
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
@@ -104,9 +114,9 @@ def main(argv: list[str] | None = None) -> int:
                 except launcher.LaunchError:
                     status = "not installed"
                 print(f"{emu_id:22} {emu['ship']:14} {emu['license'][:28]:30} {status}")
-        elif args.cmd == "controls":
+        elif args.cmd in ("controls", "settings"):
             from . import controls_ui
-            return controls_ui.main()
+            return controls_ui.main(page=getattr(args, "page", None))
         elif args.cmd == "outputs":
             from . import feedback, outputs
             port = args.port or feedback.resolve({}, launcher.user_settings())["outputs"]["port"]
@@ -121,6 +131,12 @@ def main(argv: list[str] | None = None) -> int:
                     pass  # no pygame: straight to the menu
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
+            esde.brand(exe)
+            esde.retitle()
+            from .installer import esde_settings_file
+            esde.collections(esde_settings_file(exe))
+            esde.set_command(esde_settings_file(exe))
+            esde.customize(esde.default_path(exe).parent.parent / "themes" / "elementerial-es-de")
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
         elif args.cmd == "update":
             import subprocess
@@ -155,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {esde.write(args.out, args.roms, profile_names(profiles_dir))}")
         elif args.cmd == "launch":
             path = Path(args.profile)
+            if path.suffix.lower() == stores.EXT:  # a Steam, GOG or itch.io game: its store starts it
+                return stores.launch(path)
             if path.suffix.lower() in (".yaml", ".yml") or not path.exists():
                 if not path.exists():
                     path = profiles_dir / f"{args.profile}.yaml"

@@ -235,6 +235,8 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         cmd += ["-ctrlrpath", str(ctrlr), "-ctrlr", "teknoarcade"]
     if emu.get("cwd"):
         launch.cwd = _render(emu["cwd"], ctx)
+    if emu_id == "windowsarcadeloader" and os_name == "windows":
+        launch.env.update(curl_env())
 
     if emu.get("windows_only") and os_name != "windows":
         wine = os.environ.get("TEKNOARCADE_WINE") or shutil.which("wine") or "wine"
@@ -302,6 +304,16 @@ def write_files(launch: Launch) -> None:
         if p.exists() and not backup.exists():
             shutil.copy2(p, backup)  # keep the user's original config once, before we first change it
         p.write_text(content, encoding="utf-8")
+
+
+def curl_env() -> dict[str, str]:
+    """windowsarcadeloader downloads its runtimes with Windows' curl, which refuses every download when the
+    certificate revocation servers can't be reached (some networks block them). For its runs only, check
+    revocation when it can and go on when it can't."""
+    home = data_home() / "curl"
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "_curlrc").write_text("ssl-revoke-best-effort\n")
+    return {"CURL_HOME": str(home)}
 
 
 def log_path() -> Path:

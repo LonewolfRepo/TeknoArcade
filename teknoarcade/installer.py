@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -38,8 +39,19 @@ def latest(repo: str) -> dict:
 def source(spec: dict) -> str:
     """The download URL for one `download` entry."""
     if "url" in spec:
-        version = latest(spec["version_from"])["tag_name"].lstrip("v") if "version_from" in spec else ""
-        return spec["url"].format(version=version)
+        if "version_from" in spec:
+            version = latest(spec["version_from"])["tag_name"]
+        elif "version_gitlab" in spec:  # newest tag of a GitLab project (ES-DE publishes no GitHub releases)
+            project = urllib.parse.quote(spec["version_gitlab"], safe="")
+            version = json.loads(_get(f"https://gitlab.com/api/v4/projects/{project}/repository/tags?per_page=1"))[0]["name"]
+        else:
+            version = ""
+        return spec["url"].format(version=version.lstrip("v"))
+    if "json" in spec:  # an update feed listing builds per system (Dolphin's)
+        for a in json.loads(_get(spec["json"]))["artifacts"]:
+            if a["system"] == spec["artifact"]:
+                return a["url"]
+        raise LaunchError(f"no {spec['artifact']} build in {spec['json']}")
     assets = latest(spec["github"])["assets"]
     for a in assets:
         if re.search(spec["asset"], a["name"]):

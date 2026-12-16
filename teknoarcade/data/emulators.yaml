@@ -66,7 +66,7 @@ supermodel:
   license: GPL-3.0
   ship: bundle
   homepage: https://www.supermodel3.com
-  exe: {linux: supermodel, windows: Supermodel.exe}
+  exe: {linux: supermodel, windows: supermodel.exe}
   args: ["{rom}", "-fullscreen"]
   # Supermodel reads Config/Supermodel.ini from its working directory.
   config: {file: "{emu_dir}/Config/Supermodel.ini", format: ini, section: Global}
@@ -134,6 +134,9 @@ dolphin:
   homepage: https://dolphin-emu.org
   exe: {linux: dolphin-emu, windows: Dolphin.exe}
   args: ["-b", "-e", "{rom}"]
+  download:  # beta: Dolphin's monthly releases; its "stable" feed is years old
+    windows: {json: "https://dolphin-emu.org/update/latest/beta", artifact: "Windows x64", portable: [portable.txt]}
+    linux: {json: "https://dolphin-emu.org/update/latest/beta", artifact: "Linux x64 (AppImage)", appimage: true}
   verified: true
 
 lindbergh-loader:
@@ -229,6 +232,8 @@ es-de:
   homepage: https://es-de.org
   exe: {linux: es-de, windows: ES-DE.exe}
   args: []
+  download:
+    windows: {url: "https://packages.es-de.org/release/{version}/ES-DE_{version}-x64_Portable.zip", version_gitlab: es-de/emulationstation-de}
   verified: true
 
 cemu:

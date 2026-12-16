@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,8 @@ def test_find_games(tmp_path):
     make(src / "TMNT" / "tmnt.windowsloader")
     make(src / "TMNT" / "Data" / "level.zip")       # part of the dump, not a game
     make(src / "TMNT" / "BepInEx" / "plugin.zip")
+    make(src / "TeknoArcade" / "tools.zip")          # "arcade" inside a word is no system
+    make(src / "jre" / "legal" / "LICENSE.md")         # .md is Markdown unless the folder says Mega Drive
     found = {(s, p.relative_to(src).as_posix()) for s, p in library.find_games(src)}
     assert found == {("nes", "NES ROMS/Super Mario Bros.zip"), ("nes", "loose/Zelda.nes"),
                      ("mame", "MAME/sf2.zip"), ("windows-arcade", "TMNT")}
@@ -54,6 +57,16 @@ def test_sync_links_without_copying(tmp_path, home):
     assert linked.read_text() == "x" and linked.stat().st_ino == rom.stat().st_ino
     assert (roms / "windows-arcade" / "TMNT" / "tmnt.windowsloader").exists()
     assert library.sync(roms, log=lambda m: None) == []  # nothing new
+    other = make(roms / "nes" / "Mine.zip")  # a game put there by hand stays
+    old = make(src / "jre" / "LICENSE.md")  # linked by an older rule that no longer finds it
+    (roms / "megadrive").mkdir()
+    os.link(old, roms / "megadrive" / "LICENSE.md")
+    assert library.remove_folder(str(src.resolve()), roms, log=print) == 3
+    assert old.exists() and not (roms / "megadrive" / "LICENSE.md").exists()
+    assert not linked.exists() and not (roms / "windows-arcade" / "TMNT").exists()
+    assert rom.read_text() == "x" and (src / "TMNT" / "tmnt.windowsloader").exists() and other.exists()
+    assert library.settings()["folders"] == []
+    assert library.broad(Path.home()) and library.broad(Path("/")) and not library.broad(src)
 
 
 def test_fetch_art(tmp_path, home, monkeypatch):
@@ -112,3 +125,38 @@ def test_game_list_one_entry_per_file(tmp_path, home):
     for name in ("a-mario", "nes-mario"):
         make(home / "profiles" / f"{name}.yaml", f"name: {name}\nsystem: nes\nrom: {rom}\n")
     assert [n for n, _, _ in game_settings.games(tmp_path / "roms")] == ["a-mario"]
+
+
+def test_store_games(tmp_path):
+    import json
+    import sqlite3
+    from teknoarcade import stores
+    steam = tmp_path / "Steam"
+    make(steam / "steamapps" / "libraryfolders.vdf", '"libraryfolders"\n{\n "1"\n {\n  "path"  "%s"\n }\n}' %
+         str(tmp_path / "Lib").replace("\\", "\\\\"))
+    make(steam / "steamapps" / "appmanifest_620.acf", '"AppState"\n{\n "appid" "620"\n "name" "Portal 2"\n "StateFlags" "4"\n}')
+    make(steam / "steamapps" / "appmanifest_228980.acf", '"AppState"\n{\n "appid" "228980"\n "name" "Steamworks Common Redistributables"\n "StateFlags" "4"\n}')
+    make(tmp_path / "Lib" / "steamapps" / "appmanifest_70.acf", '"AppState"\n{\n "appid" "70"\n "name" "Half-Life: Source"\n "StateFlags" "4"\n}')
+    make(tmp_path / "Lib" / "steamapps" / "appmanifest_99.acf", '"AppState"\n{\n "appid" "99"\n "name" "Downloading"\n "StateFlags" "1026"\n}')
+    assert [g["id"] for g in stores.steam_games(steam)] == ["620", "70"]
+
+    db = tmp_path / "butler.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE games (id INTEGER, title TEXT, cover_url TEXT)")
+    con.execute("CREATE TABLE caves (id TEXT, game_id INTEGER, verdict TEXT)")
+    con.execute("INSERT INTO games VALUES (1, 'Celeste', 'https://img/c.png'), (2, 'Tool', NULL)")
+    con.execute("INSERT INTO caves VALUES ('a', 1, ?), ('b', 2, ?)",
+                (json.dumps({"basePath": "C:/itch/celeste", "candidates": [{"path": "Celeste.exe"}]}),
+                 json.dumps({"basePath": "C:/itch/tool", "candidates": [{"path": "readme.html"}]})))
+    con.commit()
+    con.close()
+    itch = stores.itch_games(db)
+    assert [(g["name"], Path(g["exe"]).name) for g in itch] == [("Celeste", "Celeste.exe")]
+
+    roms = tmp_path / "roms"
+    found = stores.steam_games(steam) + itch
+    added = stores.sync(roms, log=lambda m: None, found=found)
+    assert sorted(p.name for _, p in added) == ["Celeste.pcgame", "Half-Life Source.pcgame", "Portal 2.pcgame"]
+    assert stores.sync(roms, log=lambda m: None, found=found) == []      # nothing new the second time
+    stores.sync(roms, log=lambda m: None, found=found[:1])               # the others were uninstalled
+    assert [p.name for p in (roms / "pc").iterdir()] == ["Portal 2.pcgame"]

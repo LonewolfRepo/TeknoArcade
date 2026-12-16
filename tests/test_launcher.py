@@ -162,7 +162,7 @@ def test_user_emulator_settings_apply_to_every_game_and_games_override_them(tmp_
 def test_esde_systems_launch_through_teknoarcade(home, tmp_path, capsys):
     out = tmp_path / "es_systems.xml"
     assert main(["esde", "--out", str(out), "--roms", str(tmp_path / "roms")]) == 0
-    assert (tmp_path / "roms" / "teknoarcade" / "controls.teknoarcade").exists()
+    assert (tmp_path / "roms" / "teknoarcade" / "settings.teknoarcade").exists()
     xml = out.read_text()
     assert "<name>nes</name>" in xml and ".NES" in xml and ".nes" in xml
     assert "-m teknoarcade launch %ROM% --system windows-arcade" in xml
@@ -264,7 +264,13 @@ def test_esde_gamelists_get_readable_names_and_keep_scraped_ones(home, tmp_path)
     arcade = (appdata / "gamelists" / "windows-arcade" / "gamelist.xml").read_text()
     assert "<name>Teenage Mutant Ninja Turtles</name>" in arcade and "UnityPlayer" not in arcade
     assert "SMB (scraped)" in scraped.read_text() and scraped.read_text().count("<game>") == 1
-    assert "<name>Controls</name>" in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
+    assert "<name>Settings</name>" in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
+    (roms / "teknoarcade" / "controls.teknoarcade").touch()  # an earlier version's entry
+    esde.write(appdata / "custom_systems" / "es_systems.xml", roms, {})
+    assert "controls" not in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
+    assert (appdata / "downloaded_media" / "teknoarcade" / "covers" / "settings.png").stat().st_size > 1000
+    assert "<nogamecount>true</nogamecount>" in (appdata / "gamelists" / "teknoarcade" / "gamelist.xml").read_text()
+    assert "nogamecount" not in (appdata / "gamelists" / "nes" / "gamelist.xml").read_text()
 
 
 def test_first_installed_core_is_used(home):
@@ -424,3 +430,49 @@ def test_lan_rules_name_each_emulator():
     from teknoarcade.installer import lan_rules
     rule = lan_rules([Path("C:/E/mame/mame.exe")])[0]
     assert 'name="TeknoArcade mame"' in rule and "program=" in rule and "action=allow" in rule
+
+
+def test_esde_start_screen_is_teknoarcade(tmp_path):
+    from teknoarcade import esde
+    graphics = tmp_path / "resources" / "graphics"
+    graphics.mkdir(parents=True)
+    (graphics / "splash.svg").write_text("es-de")
+    assert esde.brand(tmp_path / "ES-DE.exe") == ["splash.svg", "window_icon_256.png"]
+    assert "TEKNO" not in (graphics / "splash.svg").read_text() and (graphics / "splash.svg.es-de").read_text() == "es-de"
+    assert esde.brand(tmp_path / "ES-DE.exe") == []  # already ours: the backup stays ES-DE's
+
+
+def test_all_games_and_favorites_collections(tmp_path):
+    from teknoarcade import esde
+    f = tmp_path / "es_settings.xml"
+    f.write_text('<string name="CollectionSystemsAuto" value="recent" />\n<string name="Theme" value="x" />\n')
+    assert esde.collections(f)
+    assert '<string name="CollectionSystemsAuto" value="recent,all,favorites" />' in f.read_text()
+    assert '<string name="StartupSystem" value="all" />' in f.read_text()
+    assert '<string name="StartupView" value="system" />' in f.read_text()
+    assert 'name="Theme"' in f.read_text() and not esde.collections(f)
+    f.write_text(f.read_text().replace('value="all" />', 'value="nes" />'))
+    assert not esde.collections(f) and 'value="nes"' in f.read_text()  # the user's own start system
+
+
+def test_theme_touches_stay_in_its_custom_folders(tmp_path):
+    from teknoarcade import esde
+    (tmp_path / "theme.xml").write_text("<theme/>")
+    assert len(esde.customize(tmp_path)) == 6 and esde.customize(tmp_path) == []
+    assert "imageFit" in (tmp_path / "theme-customizations/metadata-custom/auto-allgames.xml").read_text()
+    assert (tmp_path / "theme.xml").read_text() == "<theme/>"
+    assert "<theme>teknoarcade</theme>" in esde.systems_xml()
+
+
+def test_menu_build_knows_the_settings_command(tmp_path):
+    from teknoarcade import esde
+    f = tmp_path / "es_settings.xml"
+    esde.set_command(f, "C:/Py/python.exe")
+    esde.set_command(f, "C:/Py/python.exe")
+    assert f.read_text().count("TeknoArcadeCommand") == 1 and "&quot;C:/Py/python.exe&quot; -m teknoarcade" in f.read_text()
+
+
+def test_curl_env_lets_windowsarcadeloader_download_when_revocation_servers_are_blocked(home):
+    from pathlib import Path
+    env = launcher.curl_env()
+    assert (Path(env["CURL_HOME"]) / "_curlrc").read_text() == "ssl-revoke-best-effort\n"

@@ -65,7 +65,7 @@ def test_download_sources_are_well_formed():
     for emu_id, emu in emus.items():
         for os_name, spec in (emu.get("download") or {}).items():
             assert os_name in ("windows", "linux"), emu_id
-            assert ("github" in spec and re.compile(spec["asset"])) or "url" in spec, emu_id
+            assert ("github" in spec and re.compile(spec["asset"])) or "url" in spec or "artifact" in spec, emu_id
             assert not spec.get("appimage") or os_name == "linux", emu_id  # AppImages are Linux builds
     for emu_id in ("supermodel", "pcsx2x6", "windowsarcadeloader", "xbased", "spice2x"):
         assert emus[emu_id]["download"]["windows"], emu_id
@@ -80,3 +80,18 @@ def test_appimage_is_named_and_runnable(home, monkeypatch):
         "download": {"linux": {"github": "f/f", "asset": "AppImage$", "appimage": True}}}})
     exe = installer.install("flycast", log=lambda m: None) / "flycast"
     assert exe.read_bytes() == b"ELF" and os.access(exe, os.X_OK)
+
+
+def test_version_from_gitlab_tags(monkeypatch):
+    import json
+    monkeypatch.setattr(installer, "_get", lambda url: json.dumps([{"name": "v3.5.0"}]).encode()
+                        if "gitlab.com/api/v4/projects/es-de%2Femulationstation-de/repository/tags" in url else None)
+    assert installer.source({"url": "https://p/{version}/ES-DE_{version}.zip", "version_gitlab": "es-de/emulationstation-de"}) \
+        == "https://p/3.5.0/ES-DE_3.5.0.zip"
+
+
+def test_source_from_an_update_feed(monkeypatch):
+    import json
+    feed = {"artifacts": [{"system": "Windows x64", "url": "https://dl/d-x64.7z"}, {"system": "macOS", "url": "m"}]}
+    monkeypatch.setattr(installer, "_get", lambda url: json.dumps(feed).encode())
+    assert installer.source({"json": "https://f", "artifact": "Windows x64"}) == "https://dl/d-x64.7z"

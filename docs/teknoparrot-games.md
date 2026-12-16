@@ -12,8 +12,12 @@ How each game was checked, on a Windows PC with TeknoArcade's loaders installed:
 - **PC-based arcade** (Type X, NESiCA, RingEdge/Nu/ALLS, Raw Thrills, Namco ES, IT Nighthawk, Konami PC...): the name
   is matched against windowsarcadeloader's 449 game profiles, by name and id. Konami PC games that WAL lacks go to
   spice2x.
-- **Other loaders** (lindbergh-loader, xbased, dolphin, pcsx2x6, rpcs3, wangan-arcade-loader, RetroArch DOS/3DO):
-  TeknoArcade supports the board, but these loaders' game lists were not checked.
+- **Other loaders**: each loader's own published game list, where it has one:
+  - lindbergh-loader: the "Supported Games" table in its docs/guide.md.
+  - pcsx2x6: the game pages on its website (Namco System 246/256).
+  - xbased: the Chihiro games its README says play.
+  - Dolphin: the wiki's Triforce compatibility list (Triforce support since Dolphin 2512).
+  - rpcs3 (System 357/369), wangan-arcade-loader and RetroArch DOS/3DO publish no list, so their games stay "board only".
 
 Verdicts:
 - **runs**: the route exists and the game is in its list (exact name).
@@ -29,9 +33,9 @@ Nothing was tested with real game files. "runs" means TeknoArcade has a loader t
 
 | verdict | games |
 |---|---:|
-| runs | 1724 |
-| runs? | 463 |
-| board only | 249 |
+| runs | 1775 |
+| runs? | 510 |
+| board only | 151 |
 | not in MAME | 47 |
 | not supported | 27 |
 | **total** | **2510** |
@@ -43,13 +47,13 @@ Nothing was tested with real game files. "runs" means TeknoArcade has a loader t
 | mame | 1571 | 1134 | 390 |  | 47 |  |
 | windowsarcadeloader | 395 | 224 | 73 | 98 |  |  |
 | flycast | 341 | 341 |  |  |  |  |
-| pcsx2x6 | 48 |  |  | 48 |  |  |
-| lindbergh-loader | 43 |  |  | 43 |  |  |
+| pcsx2x6 | 48 | 23 | 15 | 10 |  |  |
+| lindbergh-loader | 43 | 15 | 28 |  |  |  |
 | (none) | 27 |  |  |  |  | 27 |
 | supermodel | 25 | 25 |  |  |  |  |
 | rpcs3 | 19 |  |  | 19 |  |  |
-| xbased | 14 |  |  | 14 |  |  |
-| dolphin | 8 |  |  | 8 |  |  |
+| xbased | 14 | 6 | 4 | 4 |  |  |
+| dolphin | 8 | 7 |  | 1 |  |  |
 | spice2x | 7 |  |  | 7 |  |  |
 | wangan-arcade-loader | 5 |  |  | 5 |  |  |
 | retroarch (dos) | 4 |  |  | 4 |  |  |
@@ -97,22 +101,19 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 
 ## Board only
 
-- SEGA Lindbergh Yellow (lindbergh-loader): 33
 - IT Nighthawk (windowsarcadeloader): 32
-- Namco System 246 (pcsx2x6): 28
 - Namco System 369 (rpcs3): 19
-- Namco System 256 (pcsx2x6): 18
-- Sega Chihiro (xbased): 12
-- Sega Triforce (dolphin): 8
-- SEGA Lindbergh Red (lindbergh-loader): 6
 - SEGA ALLS (windowsarcadeloader): 5
 - Namco N2 (wangan-arcade-loader): 5
 - Namco ES1 (windowsarcadeloader): 5
+- Namco System 256 (pcsx2x6): 5
 - IGS PC-Based (windowsarcadeloader): 5
 - PC-based (DOS32) (retroarch (dos)): 4
 - Konami PC Based (spice2x): 4
 - ICE PC Based (windowsarcadeloader): 4
+- Sega Chihiro (xbased): 4
 - Raw Thrills PC Based (windowsarcadeloader): 4
+- Namco System 246 (pcsx2x6): 4
 - Taito NESiCAxLive (windowsarcadeloader): 4
 - Taito Type X4 (windowsarcadeloader): 3
 - Gaelco PC Based (windowsarcadeloader): 3
@@ -123,16 +124,14 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 - SEGA ALLS UX (windowsarcadeloader): 2
 - Namco ES3A (windowsarcadeloader): 2
 - SEGA RingWide (windowsarcadeloader): 2
-- SEGA Lindbergh Red EX (lindbergh-loader): 2
 - ICE / Play Mechanix VP50 (windowsarcadeloader): 2
 - Team Play PC Based (windowsarcadeloader): 2
-- Chihiro (xbased): 2
 - KONAMI PC Based (spice2x): 1
 - Adrenaline Amusements PC-Based (windowsarcadeloader): 1
+- Sega Triforce (dolphin): 1
 - SEGA RingEdge 2 (windowsarcadeloader): 1
 - dgPIX PC-based (windowsarcadeloader): 1
 - Korean PC-Based (windowsarcadeloader): 1
-- Sega Lindbergh (lindbergh-loader): 1
 - Taito Type X2 (windowsarcadeloader): 1
 - Namco ES3X (windowsarcadeloader): 1
 - Namco ES3B (windowsarcadeloader): 1
@@ -145,9 +144,7 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 - Namco BNA1 LITE (windowsarcadeloader): 1
 - Capcom System 256 (pcsx2x6): 1
 - Cecropia PC Based (windowsarcadeloader): 1
-- Namco System Super 256 (pcsx2x6): 1
 - Roxor Games PC Based (windowsarcadeloader): 1
-- SEGA Lindbergh Silver (lindbergh-loader): 1
 - Coastal PC-Based (windowsarcadeloader): 1
 - PC-based (Voodoo Banshee) (windowsarcadeloader): 1
 
@@ -167,11 +164,11 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 | Sega NAOMI 2 | 45 | 45 |  |  |  |  |
 | SonyZN | 39 | 39 |  |  |  |  |
 | Sammy Atomiswave | 34 | 34 |  |  |  |  |
-| SEGA Lindbergh Yellow | 33 |  |  | 33 |  |  |
+| SEGA Lindbergh Yellow | 33 | 10 | 23 |  |  |  |
 | IT Nighthawk | 32 |  |  | 32 |  |  |
 | TaitoGNet | 31 | 31 |  |  |  |  |
 | SEGA ALLS | 29 | 22 | 2 | 5 |  |  |
-| Namco System 246 | 28 |  |  | 28 |  |  |
+| Namco System 246 | 28 | 18 | 6 | 4 |  |  |
 | System12 | 25 | 25 |  |  |  |  |
 | Taito Type X2 | 25 | 21 | 3 | 1 |  |  |
 | SEGA Model 3 | 25 | 25 |  |  |  |  |
@@ -181,7 +178,7 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 | Taito JC | 19 | 19 |  |  |  |  |
 | Namco System 369 | 19 |  |  | 19 |  |  |
 | Raw Thrills PC Based | 18 | 13 | 1 | 4 |  |  |
-| Namco System 256 | 18 |  |  | 18 |  |  |
+| Namco System 256 | 18 | 4 | 9 | 5 |  |  |
 | SEGA RingEdge 2 | 16 | 13 | 2 | 1 |  |  |
 | SEGA RingWide | 15 | 9 | 4 | 2 |  |  |
 | Konami PC Based | 14 | 10 |  | 4 |  |  |
@@ -189,7 +186,7 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 | SEGA Model 2 | 13 | 13 |  |  |  |  |
 | SEGA RingEdge | 13 | 11 | 2 |  |  |  |
 | Incredible Technologies Eagle | 12 | 1 | 10 |  | 1 |  |
-| Sega Chihiro | 12 |  |  | 12 |  |  |
+| Sega Chihiro | 12 | 4 | 4 | 4 |  |  |
 | Namco Super System 22 | 11 | 4 | 7 |  |  |  |
 | Taito Z | 11 |  | 10 |  | 1 |  |
 | KonamiGV | 11 | 11 |  |  |  |  |
@@ -206,7 +203,7 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 | Sega Hikaru | 8 | 8 |  |  |  |  |
 | Konami PC-Based | 8 | 6 |  | 2 |  |  |
 | Brezzasoft Crystal System | 8 | 8 |  |  |  |  |
-| Sega Triforce | 8 |  |  | 8 |  |  |
+| Sega Triforce | 8 | 7 |  | 1 |  |  |
 | Namco ES3X | 8 | 7 |  | 1 |  |  |
 | Namco System 22 | 7 | 3 | 4 |  |  |  |
 | Global VR PC Based | 7 | 5 |  | 2 |  |  |
@@ -220,7 +217,7 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 | Gaelco G4 | 6 | 6 |  |  |  |  |
 | Namco ES1 | 6 |  | 1 | 5 |  |  |
 | Taito Type X4 | 6 | 2 | 1 | 3 |  |  |
-| SEGA Lindbergh Red | 6 |  |  | 6 |  |  |
+| SEGA Lindbergh Red | 6 | 4 | 2 |  |  |  |
 | ADRENALINE PC Based | 6 | 4 | 1 | 1 |  |  |
 | Sega Model 1 | 6 | 4 | 1 |  | 1 |  |
 | Namco N2 | 5 |  |  | 5 |  |  |
@@ -276,12 +273,12 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 | CAVE PC Based | 2 | 2 |  |  |  |  |
 | Taito Power JC | 2 | 2 |  |  |  |  |
 | Konami PolygoNet | 2 |  | 2 |  |  |  |
-| SEGA Lindbergh Red EX | 2 |  |  | 2 |  |  |
+| SEGA Lindbergh Red EX | 2 | 1 | 1 |  |  |  |
 | ICE / Play Mechanix VP50 | 2 |  |  | 2 |  |  |
 | Atari Flagstaff | 2 |  |  |  | 2 |  |
 | Team Play PC Based | 2 |  |  | 2 |  |  |
 | WAHLAP PC Based | 2 | 2 |  |  |  |  |
-| Chihiro | 2 |  |  | 2 |  |  |
+| Chihiro | 2 | 2 |  |  |  |  |
 | GAMEWAX PC Based | 1 |  | 1 |  |  |  |
 | Atari MediaGX | 1 |  | 1 |  |  |  |
 | RT Linux PC Based | 1 |  |  |  |  | 1 |
@@ -310,7 +307,7 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 | Taito Type X Zero | 1 | 1 |  |  |  |  |
 | Taito Ground Effects | 1 |  | 1 |  |  |  |
 | Taito Gunbuster | 1 |  | 1 |  |  |  |
-| Sega Lindbergh | 1 |  |  | 1 |  |  |
+| Sega Lindbergh | 1 |  | 1 |  |  |  |
 | Midway Seattle Widget | 1 |  | 1 |  |  |  |
 | Konami ZR107 (GN678) | 1 |  | 1 |  |  |  |
 | SEGA Nu 1.1 | 1 | 1 |  |  |  |  |
@@ -350,12 +347,12 @@ All of these are Linux-based arcade PCs. windowsarcadeloader only runs Windows g
 | COASTAL Linux PC-Based | 1 |  |  |  |  | 1 |
 | Wahlap PC-Based | 1 | 1 |  |  |  |  |
 | Cecropia PC Based | 1 |  |  | 1 |  |  |
-| Namco System Super 256 | 1 |  |  | 1 |  |  |
+| Namco System Super 256 | 1 | 1 |  |  |  |  |
 | Taito Top Speed | 1 |  |  |  | 1 |  |
 | Unknown | 1 |  |  |  | 1 |  |
 | Roxor Games PC Based | 1 |  |  | 1 |  |  |
 | MIDWAY Graphite | 1 | 1 |  |  |  |  |
-| SEGA Lindbergh Silver | 1 |  |  | 1 |  |  |
+| SEGA Lindbergh Silver | 1 |  | 1 |  |  |  |
 | Midway V Unit Plus | 1 |  | 1 |  |  |  |
 | Taito Dual Screen | 1 |  | 1 |  |  |  |
 | Atari Phoenix | 1 |  | 1 |  |  |  |

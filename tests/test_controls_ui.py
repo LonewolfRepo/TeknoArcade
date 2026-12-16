@@ -23,7 +23,7 @@ def keys(*names):
 
 def test_keys_for_all_emulators_saved(home, monkeypatch):
     scr = controls_ui.Screen((640, 480))
-    answers = iter(["down", "ok", "ok", "down", "ok", "back", "back"])  # menu, player 1, B1 -> B4 below
+    answers = iter(["ok", "down", "ok", "ok", "down", "ok", "back", "back", "back"])  # Controls, keys, player 1, B1 -> B4
     monkeypatch.setattr(scr, "nav", lambda: next(answers))
     monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
     monkeypatch.setattr(scr, "capture", lambda **kw: ("key", "j"))
@@ -73,7 +73,7 @@ def test_library_add_folder(home, tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "sync_library", lambda *a, **k: synced.append(k))
     scr = controls_ui.Screen((640, 480))
     # main: Game library; library: Add; picker: home, NES ROMS, Use this folder; message; back, back
-    answers = iter(["down"] * 5 + ["ok", "ok", "ok", "down", "down", "ok", "ok", "ok", "back", "back"])
+    answers = iter(["down"] * 2 + ["ok", "ok", "ok", "down", "down", "ok", "ok", "ok", "back", "back"])
     monkeypatch.setattr(scr, "nav", lambda: next(answers))
     monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
     controls_ui.main()
@@ -87,7 +87,7 @@ def test_troubleshooting_shows_the_last_launch(home, monkeypatch):
     scr = controls_ui.Screen((640, 480))
     shown = []
     monkeypatch.setattr(scr, "message", lambda title, lines, crumb="": shown.append(lines))
-    answers = iter(["down"] * 7 + ["ok", "ok", "back"])
+    answers = iter(["down"] * 6 + ["ok", "ok", "back"])
     monkeypatch.setattr(scr, "nav", lambda: next(answers))
     monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
     controls_ui.main()
@@ -101,3 +101,14 @@ def test_first_run_can_be_skipped_and_runs_once(home, monkeypatch):
     monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
     controls_ui.first_run()
     assert yaml.safe_load((home / "settings.yaml").read_text())["setup_done"] is True
+
+
+def test_one_page_then_back_to_the_menu(home, monkeypatch):
+    (home / "logs").mkdir()
+    (home / "logs" / "last-launch.log").write_text("exit code: 0\n")
+    scr = controls_ui.Screen((640, 480))
+    shown = []
+    monkeypatch.setattr(scr, "message", lambda title, lines, crumb="": shown.append(title))
+    monkeypatch.setattr(scr, "nav", lambda: "ok")
+    monkeypatch.setattr(controls_ui, "Screen", lambda size=None: scr)
+    assert controls_ui.main(page="troubleshooting") == 0 and shown == ["Last game start"]

@@ -77,6 +77,10 @@ WAL_COMMON = [
            description="Off: stretch the picture to the whole screen"),
     Option("wal.env.WAL_D3D9_MAX_FPS", "Frame limit", "choice", "60", ["60", "0"],
            description="60: arcade speed on high refresh rate screens. 0: no limit"),
+    Option("wal.env.WAL_WINDOW_SIZE", "Screen", "choice", "screen", ["screen", "1920x1080", "1280x720", "none"],
+           labels={"screen": "Whole screen", "none": "The game's own window"},
+           description="The game's window size. The game's own: if a game shows a black or cut-off picture"),
+    Option("wal.env.WAL_HIDE_CURSOR", "Hide the mouse pointer", default="1", description="Off for games played with the mouse"),
     Option("wal.env.WAL_CROSSHAIR", "Crosshair", default="0", description="A dot where the gun or stick points"),
     Option("wal.input.guns_enabled", "Light guns", default=False, description="A light gun, or the mouse, aims"),
     Option("wal.env.WAL_CABINET", "Cabinet number", "choice", "auto", ["auto", *map(str, range(1, 9))],
@@ -100,7 +104,7 @@ def wal_profile(gameid: str, wal_dir: Path) -> dict:
 def wal_options(sysprofile: dict) -> list[Option]:
     env = sysprofile.get("env") or {}
     opts = [Option(c.path, c.label, c.kind, str(env[c.path[8:]]) if c.path[8:] in env else c.default, c.choices,
-                   c.min, c.max, c.description)
+                   c.min, c.max, c.description, c.labels)
             for c in WAL_COMMON + ([_SPLIT] if sysprofile.get("splitscreen") else [])]
     seen = {o.path for o in opts}
     for group in sysprofile.get("options") or []:
@@ -109,7 +113,7 @@ def wal_options(sysprofile: dict) -> list[Option]:
             default = str(env.get(o["key"], ""))
             if path in seen:  # the game's own label and default for a common one
                 opts = [Option(path, o.get("label", c.label), c.kind, default or c.default, c.choices, c.min, c.max,
-                               (o.get("description") or c.description).strip()) if c.path == path else c for c in opts]
+                               (o.get("description") or c.description).strip(), c.labels) if c.path == path else c for c in opts]
                 continue
             seen.add(path)
             kind = o.get("kind", "text")
@@ -222,7 +226,7 @@ def games(roms: Path, profiles_dir: Path | None = None) -> list[tuple[str, Path,
     for sid, system in systems.items():
         exts = {e.lower() for e in system.get("extensions") or []}
         folder = roms / sid
-        if not exts or not folder.is_dir():
+        if not exts or not folder.is_dir() or sid == "pc":  # store games: no emulator settings
             continue
         for f in sorted(folder.rglob("*")):
             if f.suffix.lower() in exts and key(f) not in roms_seen:
