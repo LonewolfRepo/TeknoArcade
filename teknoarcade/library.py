@@ -40,6 +40,10 @@ _ALIASES = [("nintendo entertainment system", "nes"), ("famicom", "nes"), ("supe
             ("sega cd", "segacd"), ("mega cd", "segacd"), ("saturn", "saturn"), ("pc engine", "pcengine"),
             ("turbografx", "pcengine"), ("wii u", "wiiu"), ("arcade", "mame")]
 _SKIP_DIRS = {"bepinex", "__macosx", ".git", "appdata", "node_modules", "$recycle.bin"}
+# a folder holding one of these is an emulator's or loader's own install: its files (BIOS, test discs) are no games
+_EMU_MARKERS = {"teknoparrotui.exe", "dolphin.exe", "retroarch.exe", "mame.exe", "pcsx2.exe", "pcsx2-qt.exe",
+                "duckstation-qt-x64-releaseltcg.exe", "ppsspp.exe", "flycast.exe", "supermodel.exe", "cemu.exe",
+                "rpcs3.exe", "xemu.exe", "es-de.exe", "openparrotloader.exe", "openparrotloader64.exe"}
 
 # libretro-thumbnails playlists per system (github.com/libretro-thumbnails, one repository each)
 LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo - Super Nintendo Entertainment System",
@@ -102,6 +106,9 @@ def find_games(folder: Path, skip=()) -> list[tuple[str, Path]]:
         here = Path(root)
         if any(f.lower().endswith(".windowsloader") for f in files):  # windowsarcadeloader dump: the whole folder
             found.append(("windows-arcade", here))
+            dirs[:] = []
+            continue
+        if any(f.lower() in _EMU_MARKERS for f in files):  # e.g. TeknoParrot's Triforce BIOS segaboot.gcm
             dirs[:] = []
             continue
         dirs[:] = sorted(d for d in dirs if d.lower() not in _SKIP_DIRS and not d.startswith(".")

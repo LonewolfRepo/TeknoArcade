@@ -30,6 +30,8 @@ def test_find_games(tmp_path):
     make(src / "TMNT" / "BepInEx" / "plugin.zip")
     make(src / "TeknoArcade" / "tools.zip")          # "arcade" inside a word is no system
     make(src / "jre" / "legal" / "LICENSE.md")         # .md is Markdown unless the folder says Mega Drive
+    make(src / "TeknoParrotUi-2" / "TeknoParrotUi.exe")  # an emulator's own install: its BIOS is no game
+    make(src / "TeknoParrotUi-2" / "CrediarDolphin" / "Sys" / "Triforce" / "segaboot.gcm")
     found = {(s, p.relative_to(src).as_posix()) for s, p in library.find_games(src)}
     assert found == {("nes", "NES ROMS/Super Mario Bros.zip"), ("nes", "loose/Zelda.nes"),
                      ("mame", "MAME/sf2.zip"), ("windows-arcade", "TMNT")}
