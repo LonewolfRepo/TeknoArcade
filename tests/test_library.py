@@ -279,3 +279,14 @@ def test_a_game_moved_to_another_system_stays_there(tmp_path, home):
     (roms / "msx").mkdir()
     (roms / "colecovision" / "Game.col").rename(roms / "msx" / "Game.col")  # the user's fix: really an MSX game
     assert library.sync(roms, log=lambda m: None, only=str(src)) == []
+
+
+def test_pc_arcade_folder_chosen_by_the_user(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml", "- {game: jla, exe: JLA.exe, size: 9, md5: x}\n")
+    make(tmp_path / "Arcade" / "Justice League" / "JLA.exe", "another revision")
+    make(tmp_path / "Arcade" / "Justice League" / "Data" / "x.col")
+    make(tmp_path / "Arcade" / "Not a game" / "readme.txt")
+    assert library.find_games(tmp_path / "Arcade", system="windows-arcade") == [("windows-arcade", tmp_path / "Arcade" / "Justice League")]
+    assert library.find_games(tmp_path / "Arcade" / "Justice League", system="windows-arcade") == [("windows-arcade", tmp_path / "Arcade" / "Justice League")]

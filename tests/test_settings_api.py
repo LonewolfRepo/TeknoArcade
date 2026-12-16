@@ -18,3 +18,20 @@ def test_pages_keys_wizard_and_feedback(tmp_path, monkeypatch):
     assert saved["controls"]["pads"]["03ab"]["map"]["up"] == "h0.1"
     assert saved["feedback"] == {"ffb": {"gain": 50}, "guns": {"enabled": True}}
     assert "message" in settings_api.handle({"page": "nope"})
+
+
+def test_a_folder_is_added_with_its_system(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path / "home"))
+    games = tmp_path / "Mixed"
+    (games / "sub").mkdir(parents=True)
+    (games / "sub" / "Contra.zip").write_text("x")  # no hint in its name: NES because the user said so
+    (games / "Track.col").write_text("x")  # not an NES file
+    page = settings_api.handle({"page": f"library/system/{games}"})
+    assert page["title"] == "Which system?" and page["rows"][0]["label"] == "PC Arcade"
+    monkeypatch.setattr("teknoarcade.__main__.sync_library", lambda *a, **k: None)
+    settings_api.handle({"page": f"library/system/{games}", "do": f"use:nes|{games}"})
+    from teknoarcade import library
+    lib = library.settings()
+    assert lib["systems"] == {str(games.resolve()): "nes"}
+    assert library.sync(tmp_path / "roms", log=lambda m: None) == [("nes", tmp_path / "roms" / "nes" / "Contra.zip")]
+    assert settings_api.handle({"page": "library"})["rows"][2]["help"].startswith("Nintendo Entertainment System games")

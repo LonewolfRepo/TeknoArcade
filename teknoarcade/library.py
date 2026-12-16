@@ -76,6 +76,7 @@ _REGIONS = ["USA", "World", "Europe", "Japan"]
 def settings() -> dict:
     lib = dict(user_settings().get("library") or {})
     lib.setdefault("folders", [])
+    lib.setdefault("systems", {})  # folder -> the system the user chose for it (a folder without one: detected)
     lib["roms"] = Path(lib.get("roms") or data_home() / "roms")
     return lib
 
@@ -117,7 +118,7 @@ def wal_index() -> dict[str, list[dict]]:
     return index
 
 
-def wal_game(root: Path, name: str, index: dict) -> dict | None:
+def wal_game(root: Path, name: str, index: dict, loose: bool = False) -> dict | None:
     """The exe-index entry of a dump without its .windowsloader file: its exe by name and size, a marker file if several."""
     def has(rel, size):
         try:
@@ -127,16 +128,19 @@ def wal_game(root: Path, name: str, index: dict) -> dict | None:
     hits = [e for e in index.get(name.lower(), []) if has(e["exe"], e["size"])]
     if len(hits) > 1:
         hits = [e for e in hits if e.get("marker") and has(e["marker"], e["marker_size"])]
-    if not hits and root.name.lower().endswith(".teknoparrot"):
+    if not hits and (loose or root.name.lower().endswith(".teknoparrot")):
         # a TeknoParrot dump: often another revision of the exe (Mario Kart DX's, 400 KB smaller): its name alone, if only one game has it
         by_name = [e for e in index.get(name.lower(), []) if "/" not in e["exe"] and (root / e["exe"]).is_file()]
         hits = by_name if len({e["game"] for e in by_name}) == 1 else []
     return hits[0] if len(hits) == 1 or (hits and len({e["game"] for e in hits}) == 1) else None  # shortcut: no MD5 check (size + name + marker), add it if a false match shows up
 
 
-def find_games(folder: Path, skip=()) -> list[tuple[str, Path]]:
-    """(system, file or dump folder) for every game under folder; skip: folders not to enter (the menu's own)."""
+def find_games(folder: Path, skip=(), system: str | None = None) -> list[tuple[str, Path]]:
+    """(system, file or dump folder) for every game under folder; skip: folders not to enter (the menu's own);
+    system: the one the user chose for the folder, nothing detected."""
     systems = load_data("systems.yaml")
+    if system:
+        return _games_of(folder, system, systems, {Path(p).resolve() for p in skip})
     exts = set(_UNIQUE) | {e.lower() for s in systems.values() for e in s.get("extensions") or []}
     skip = {Path(p).resolve() for p in skip}
     found, index = [], wal_index()
@@ -165,6 +169,26 @@ def find_games(folder: Path, skip=()) -> list[tuple[str, Path]]:
             sid = system_for(f, systems) if f.suffix.lower() in exts else None  # most files: no game extension
             if sid:
                 found.append((sid, f))
+    return found
+
+
+def _games_of(folder: Path, sid: str, systems: dict, skip: set) -> list[tuple[str, Path]]:
+    """The games of a folder the user said holds `sid` games."""
+    if sid == "windows-arcade":  # the folder is one game, or each folder in it is
+        index = wal_index()
+        known = lambda d: any(d.glob("*.windowsloader")) or any(
+            f.is_file() and f.name.lower() in index and wal_game(d, f.name, index, loose=True) for f in d.iterdir())
+        dirs = [folder] if known(folder) else [d for d in sorted(folder.iterdir()) if d.is_dir() and known(d)]
+        return [(sid, d) for d in dirs]
+    exts = {e.lower() for e in systems.get(sid, {}).get("extensions") or []} | {e for e, s in _UNIQUE.items() if s == sid}
+    found = []
+    for root, dirs, files in os.walk(folder):
+        if any(f.lower() in _EMU_MARKERS for f in files) or Path(root).name.lower().endswith(".teknoparrot"):
+            dirs[:] = []
+            continue
+        dirs[:] = sorted(d for d in dirs if d.lower() not in _SKIP_DIRS and not d.startswith(".")
+                         and (Path(root) / d).resolve() not in skip)
+        found += [(sid, Path(root) / f) for f in sorted(files) if Path(f).suffix.lower() in exts]
     return found
 
 
@@ -198,7 +222,7 @@ def _mirror(src: Path, dst: Path) -> str:
                    if l.strip() and not l.strip().startswith("#"))
         game = {"game": marker.stem, "exe": exe}
     else:
-        game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index())))
+        game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index(), loose=True)))
     dst.mkdir(parents=True)
     for f in src.iterdir():
         if f != marker and f.name.lower() not in _SYSTEM_DIRS:
@@ -222,7 +246,7 @@ def _dump_id(src: Path) -> str | None:
     marker = next(src.glob("*.windowsloader"), None)
     if marker:
         return marker.stem
-    game = next((g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index()))), None)
+    game = next((g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index(), loose=True))), None)
     return game and game["game"]
 
 
@@ -240,7 +264,7 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
         if not folder.is_dir():
             log(f"missing folder: {folder}")
             continue
-        for sid, src in find_games(folder, skip=[roms]):
+        for sid, src in find_games(folder, skip=[roms], system=lib["systems"].get(str(folder))):
             dst = roms / sid / src.name
             if dst.exists() or dst.is_symlink() or (src.is_file() and (src.stat().st_dev, src.stat().st_ino) in placed):
                 continue
@@ -315,6 +339,7 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
     data = user_settings()
     folders = data.setdefault("library", {}).setdefault("folders", [])
     data["library"]["folders"] = [f for f in folders if f != folder]
+    (data["library"].get("systems") or {}).pop(folder, None)
     path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return removed
 
@@ -531,7 +556,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
     return saved
 
 
-def add_folder(folder: str | Path) -> None:
+def add_folder(folder: str | Path, system: str | None = None) -> None:
     import yaml
     path = data_home() / "settings.yaml"
     data = user_settings()
@@ -540,5 +565,7 @@ def add_folder(folder: str | Path) -> None:
     folder = str(Path(folder).resolve())
     if folder not in folders:
         folders.append(folder)
+    if system:
+        lib.setdefault("systems", {})[folder] = system
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")

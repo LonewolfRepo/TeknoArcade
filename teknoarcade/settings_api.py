@@ -131,9 +131,22 @@ def page(pid: str) -> dict:
             row("library/browse", "page", "Add a game folder", "Games are linked into the menu, never copied or changed"),
             row("refresh", "action", "Refresh games and art", "Find new games and download box art, screenshots and title screens",
                 busy="Finding games and art... This can take a few minutes the first time."),
-            *[row(f"remove:{f}", "action", f, "A library folder. Select it to take it out: its games leave the menu, "
-                  "the files themselves stay where they are", confirm=f"Take {f} out of the library?")
-              for f in library.settings()["folders"]]]}
+            *[row(f"remove:{f}", "action", f, f"{_system_name(lib['systems'].get(f))}. Select it to take it out: its games "
+                  "leave the menu, the files themselves stay where they are", confirm=f"Take {f} out of the library?")
+              for lib in [library.settings()] for f in lib["folders"]]]}
+    if head == "library" and rest.startswith("system/"):
+        from . import library
+        folder = rest[len("system/"):]
+        systems = launcher.load_data("systems.yaml")
+        first = ["windows-arcade", "nes", "snes", "megadrive", "mame", "triforce"]  # the mockup's order, then the rest by name
+        order = first + sorted((k for k in systems if k not in first), key=lambda k: systems[k]["name"].lower())
+        return {"title": "Which system?", "rows": [
+            row(f"use:{sid}|{folder}", "action", systems[sid]["name"], _SYSTEM_HELP.get(sid, f"Its {systems[sid]['name']} games: "
+                "only files this system can play count, the others in the folder are left out"),
+                busy="Adding the folder: finding games and art... This can take a few minutes.",
+                **({"confirm": f"{folder} is a whole drive or your whole user folder: every {systems[sid]['name']} game "
+                               "anywhere in it would be added. Use it anyway?"} if library.broad(Path(folder)) else {}))
+            for sid in order if sid in systems]}
     if head == "library" and rest.startswith("browse"):
         here = rest[len("browse/"):] if rest.startswith("browse/") else ""
         if not here:
@@ -148,10 +161,7 @@ def page(pid: str) -> dict:
         except OSError:
             dirs = []
         return {"title": folder.name or str(folder), "rows": [
-            row(f"use:{folder}", "action", "Use this folder", str(folder),
-                busy="Adding the folder: finding games and art... This can take a few minutes.",
-                **({"confirm": f"{folder} is a whole drive or your whole user folder: every zip and ISO in it "
-                               "would become a game. Use it anyway?"} if library.broad(folder) else {})),
+            row(f"library/system/{folder}", "page", "Use this folder", str(folder)),
             *[row(f"library/browse/{d}", "page", d.name) for d in dirs]]}
     if pid == "games":
         from . import game_settings, library
@@ -396,8 +406,9 @@ def do(pid: str, rid: str, value=None) -> dict:
         from .__main__ import profile_names, sync_library
         only = None
         if rid.startswith("use:"):
-            library.add_folder(rid[4:])
-            only = str(Path(rid[4:]).resolve())  # the new folder only: the others were scanned when added
+            sid, _, folder = rid[4:].partition("|")
+            library.add_folder(folder, sid)
+            only = str(Path(folder).resolve())  # the new folder only: the others were scanned when added
         try:
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
         except launcher.LaunchError:
@@ -445,6 +456,16 @@ def run(rid: str) -> int:
     raise KeyError(rid)
 
 
+_SYSTEM_HELP = {"windows-arcade": "Each folder inside it, or the folder itself, is one game. TeknoArcade reads the game's "
+                                   "program only to pick its fixes. Nothing else in the folder is treated as a game."}
+
+
+def _system_name(sid: str | None) -> str:
+    if not sid:
+        return "Systems found by file type (added before you picked systems)"
+    return f"{launcher.load_data('systems.yaml').get(sid, {}).get('name', sid)} games"
+
+
 ICONS = {"controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
          "emulators": "download", "lan": "lan", "troubleshooting": "bug_report", "update": "system_update",
          "controls/setup": "sports_esports", "controls/emulators": "keyboard", "controls/games": "keyboard",
@@ -461,7 +482,7 @@ def icon(r: dict) -> str:
     rid = r["id"]
     if rid in ICONS:
         return ICONS[rid]
-    for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "create_new_folder"), ("remove:", "folder"),
+    for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "sports_esports"), ("library/system/", "create_new_folder"), ("remove:", "folder"),
                          ("games/", "videogame_asset")):
         if rid.startswith(prefix):
             return name
