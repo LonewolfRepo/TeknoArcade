@@ -252,3 +252,9 @@ def test_physx_not_offered_when_the_game_has_its_own(tmp_path, monkeypatch):
     make(tmp_path / "JLA" / "PhysXCore.dll")
     assert runtimes.missing(["physx", "vcrun2008"], tmp_path / "JLA") == ["vcrun2008"]
     assert runtimes.missing(["physx"], tmp_path) == ["physx"]
+
+
+def test_pc_dump_data_files_are_no_console_games(tmp_path, home):
+    make(tmp_path / "MKDX" / "MKDXUSA.teknoparrot" / "Data" / "stage" / "JR_HIT.col")  # a track's collision mesh
+    make(tmp_path / "Coleco" / "Frogger.col")
+    assert library.find_games(tmp_path) == [("colecovision", tmp_path / "Coleco" / "Frogger.col")]

@@ -30,7 +30,7 @@ _UNIQUE = {".nes": "nes", ".sfc": "snes", ".smc": "snes", ".z64": "n64", ".n64":
            ".cdi": "dreamcast", ".gdi": "dreamcast", ".xbe": "chihiro", ".sms": "mastersystem", ".gg": "gamegear",
            ".32x": "sega32x", ".pce": "pcengine", ".gb": "gb", ".gbc": "gbc", ".nds": "nds", ".vb": "virtualboy",
            ".ngp": "ngp", ".ngc": "ngpc", ".ws": "wswan", ".wsc": "wswanc", ".a26": "atari2600", ".a78": "atari7800",
-           ".lnx": "lynx", ".col": "colecovision", ".d64": "c64", ".adf": "amiga500", ".wbfs": "wii",
+           ".lnx": "lynx", ".d64": "c64", ".adf": "amiga500", ".wbfs": "wii",
            ".wua": "wiiu", ".rpx": "wiiu", ".3ds": "3ds", ".cci": "3ds", ".vpk": "psvita"}
 _ALIASES = [("nintendo entertainment system", "nes"), ("famicom", "nes"), ("super nintendo", "snes"),
             ("super famicom", "snes"), ("nintendo 64", "n64"), ("game boy advance", "gba"),
@@ -38,7 +38,7 @@ _ALIASES = [("nintendo entertainment system", "nes"), ("famicom", "nes"), ("supe
             ("ps2", "ps2"), ("playstation portable", "psp"), ("playstation", "psx"), ("ps1", "psx"), ("psx", "psx"), ("gamecube", "gamecube"),
             ("dreamcast", "dreamcast"), ("neo geo", "neogeo"), ("master system", "mastersystem"), ("game gear", "gamegear"),
             ("sega cd", "segacd"), ("mega cd", "segacd"), ("saturn", "saturn"), ("pc engine", "pcengine"),
-            ("turbografx", "pcengine"), ("wii u", "wiiu"), ("arcade", "mame")]
+            ("turbografx", "pcengine"), ("wii u", "wiiu"), ("arcade", "mame"), ("coleco", "colecovision")]
 _SKIP_DIRS = {"bepinex", "__macosx", ".git", "appdata", "node_modules", "$recycle.bin"}
 # a folder holding one of these is an emulator's or loader's own install: its files (BIOS, test discs) are no games
 _EMU_MARKERS = {"teknoparrotui.exe", "dolphin.exe", "retroarch.exe", "mame.exe", "pcsx2.exe", "pcsx2-qt.exe",
@@ -149,6 +149,9 @@ def find_games(folder: Path, skip=()) -> list[tuple[str, Path]]:
             dirs[:] = []
             continue
         if any(f.lower() in _EMU_MARKERS for f in files):  # e.g. TeknoParrot's Triforce BIOS segaboot.gcm
+            dirs[:] = []
+            continue
+        if here.name.lower().endswith(".teknoparrot"):  # a PC arcade dump: its data files are no console games
             dirs[:] = []
             continue
         dirs[:] = sorted(d for d in dirs if d.lower() not in _SKIP_DIRS and not d.startswith(".")
