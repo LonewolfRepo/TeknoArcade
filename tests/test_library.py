@@ -162,3 +162,23 @@ def test_store_games(tmp_path):
     assert stores.sync(roms, log=lambda m: None, found=found) == []      # nothing new the second time
     stores.sync(roms, log=lambda m: None, found=found[:1])               # the others were uninstalled
     assert [p.name for p in (roms / "pc").iterdir()] == ["Portal 2.pcgame"]
+
+
+def test_dump_known_by_its_exe(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml",
+         "- {game: batman, exe: sdaemon.exe, size: 5, md5: x}\n- {game: other, exe: game.exe, size: 1, md5: y}\n")
+    src = tmp_path / "Downloads"
+    make(src / "Batman" / "sdaemon.exe", "12345")
+    make(src / "Batman" / "Movies" / "intro.zip")
+    make(src / "Fake" / "sdaemon.exe", "1234")  # another size: not Batman
+    assert [(s, p.name) for s, p in library.find_games(src)] == [("windows-arcade", "Batman")]
+    roms = tmp_path / "roms"
+    library.sync(roms, log=lambda m: None, only=str(src))
+    dump = roms / "windows-arcade" / "Batman"
+    assert (dump / "batman.windowsloader").read_text().splitlines()[1] == "sdaemon.exe"
+    assert (dump / "Movies" / "intro.zip").exists() and (dump / "sdaemon.exe").read_text() == "12345"
+    assert sorted(p.name for p in (src / "Batman").iterdir()) == ["Movies", "sdaemon.exe"]  # the dump untouched
+    assert library.remove_folder(str(src), roms, log=lambda m: None) == 1
+    assert not dump.exists() and (src / "Batman" / "Movies" / "intro.zip").exists()

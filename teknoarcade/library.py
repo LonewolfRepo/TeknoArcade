@@ -96,15 +96,52 @@ def system_for(path: Path, systems: dict) -> str | None:
     return None
 
 
+def wal_index() -> dict[str, list[dict]]:
+    """windowsarcadeloader's known game executables (its exe-index.yaml), by file name in lower case."""
+    import yaml
+    from .launcher import find_exe, LaunchError
+    try:
+        exe = find_exe("windowsarcadeloader", load_data("emulators.yaml")["windowsarcadeloader"], "windows")
+    except LaunchError:
+        return {}
+    for d in (exe.parent, exe.parent.parent):  # next to the launcher, or above dist/
+        f = d / "systemprofiles" / "exe-index.yaml"
+        if f.is_file():
+            index = {}
+            for e in yaml.safe_load(f.read_text(encoding="utf-8")) or []:
+                index.setdefault(e["exe"].rsplit("/", 1)[-1].lower(), []).append(e)
+            return index
+    return {}
+
+
+def wal_game(root: Path, name: str, index: dict) -> dict | None:
+    """The exe-index entry of a dump without its .windowsloader file: its exe by name and size, a marker file if several."""
+    def has(rel, size):
+        try:
+            return (root / rel).stat().st_size == size
+        except OSError:
+            return False
+    hits = [e for e in index.get(name.lower(), []) if has(e["exe"], e["size"])]
+    if len(hits) > 1:
+        hits = [e for e in hits if e.get("marker") and has(e["marker"], e["marker_size"])]
+    return hits[0] if len(hits) == 1 else None  # shortcut: no MD5 check (size + name + marker), add it if a false match shows up
+
+
 def find_games(folder: Path, skip=()) -> list[tuple[str, Path]]:
     """(system, file or dump folder) for every game under folder; skip: folders not to enter (the menu's own)."""
     systems = load_data("systems.yaml")
     exts = set(_UNIQUE) | {e.lower() for s in systems.values() for e in s.get("extensions") or []}
     skip = {Path(p).resolve() for p in skip}
-    found = []
+    found, index = [], wal_index()
     for root, dirs, files in os.walk(folder):
         here = Path(root)
         if any(f.lower().endswith(".windowsloader") for f in files):  # windowsarcadeloader dump: the whole folder
+            found.append(("windows-arcade", here))
+            dirs[:] = []
+            continue
+        game = next((g for f in files if f.lower() in index and (g := wal_game(here, f, index))), None)
+        # shortcut: only dumps whose exe sits at their root (most); a nested exe needs the root found from its path
+        if game and "/" not in game["exe"]:  # a dump with no .windowsloader file, known by its exe
             found.append(("windows-arcade", here))
             dirs[:] = []
             continue
@@ -139,6 +176,21 @@ def _link(src: Path, dst: Path) -> str:
         return "symlink"
 
 
+_MIRROR = "# TeknoArcade: links to "
+
+
+def _mirror(src: Path, dst: Path) -> str:
+    """A dump with no .windowsloader file: a folder of links to its files plus that file, so the dump stays untouched."""
+    if any(f.suffix.lower() == ".windowsloader" for f in src.iterdir()):
+        return _link(src, dst)
+    game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index())))
+    dst.mkdir(parents=True)
+    for f in src.iterdir():
+        _link(f, dst / f.name)
+    (dst / f"{game['game']}.windowsloader").write_text(f"{_MIRROR}{src}\n{game['exe']}\n", encoding="utf-8")
+    return "links"
+
+
 def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[tuple[str, Path]]:
     """Link every game of the library folders (or only one of them) into the ROM folder; what was added."""
     lib = settings()
@@ -152,7 +204,7 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
             if dst.exists() or dst.is_symlink():
                 continue
             try:
-                how = _link(src, dst)
+                how = _link(src, dst) if not (sid == "windows-arcade" and src.is_dir()) else _mirror(src, dst)
             except OSError as e:
                 log(f"could not add {src.name}: {e}")
                 continue
@@ -175,8 +227,17 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
     # every link the menu holds, whatever rule made it (rules change; a removed folder leaves nothing)
     for dst in (roms.glob("*/*") if roms.is_dir() else []):
         try:
+            marker = next(dst.glob("*.windowsloader"), None) if dst.is_dir() and not _is_link(dst) else None
+            head = marker.read_text(encoding="utf-8").partition("\n")[0] if marker else ""
+            if head.startswith(_MIRROR):
+                if inside(Path(os.path.realpath(head[len(_MIRROR):]))):
+                    for c in dst.iterdir():  # links only: the game's own files stay where they are
+                        c.unlink() if c.is_symlink() or c.is_file() else os.rmdir(c)
+                    os.rmdir(dst)
+                    removed += 1
+                continue
             real = Path(os.path.realpath(dst))
-            if real != Path(os.path.realpath(dst.parent)) / dst.name:  # a symlink or junction
+            if _is_link(dst):
                 if inside(real):
                     dst.unlink() if dst.is_symlink() else os.rmdir(dst)  # rmdir: the junction only
                     removed += 1
@@ -205,6 +266,10 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
     data["library"]["folders"] = [f for f in folders if f != folder]
     path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return removed
+
+
+def _is_link(p: Path) -> bool:
+    return Path(os.path.realpath(p)) != Path(os.path.realpath(p.parent)) / p.name  # a symlink or junction
 
 
 def broad(folder: Path) -> bool:
