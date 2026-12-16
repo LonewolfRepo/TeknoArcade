@@ -315,6 +315,8 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
             row.label = str(r, "label");
             row.help = str(r, "help");
             row.icon = str(r, "icon");
+            row.image = str(r, "image");
+            row.heading = str(r, "heading");
             row.value = str(r, "value");
             row.confirm = str(r, "confirm");
             row.busy = str(r, "busy");
@@ -395,9 +397,18 @@ void GuiTeknoArcade::showSide()
             mPanelText[id] = std::make_shared<TextComponent>(
                 Utils::String::toUpper(key), Font::get(13 * mScale, FONT_REG), SOFT, ALIGN_CENTER);
     }
-    mSideIcon->setImage(iconPath(row.icon));
-    mSideIcon->setResize(72 * mScale, 72 * mScale);
-    mSideTitle->setText(fitText(mSideTitle->getFont(), row.label, 490 * mScale));
+    // a picture of its own (a system's logo, whole, in the tile's place), else the row's icon
+    mSideImage = !row.image.empty() && Utils::FileSystem::exists(row.image);
+    if (mSideImage) {
+        mSideIcon->setImage(row.image);
+        mSideIcon->setMaxSize(200 * mScale, 134 * mScale);
+    }
+    else {
+        mSideIcon->setImage(iconPath(row.icon));
+        mSideIcon->setResize(72 * mScale, 72 * mScale);
+    }
+    mSideTitle->setText(fitText(mSideTitle->getFont(), row.heading.empty() ? row.label : row.heading,
+                                490 * mScale));
     std::string text {row.help};
     if (mMode == Mode::CONFIRM && !row.confirm.empty())
         text = row.confirm + " " + _("Press A again to go ahead.");
@@ -935,10 +946,18 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
     else if (!mRows.empty()) {
         const float sx {740 * s}, sy {150 * s};
         Renderer::getInstance()->setMatrix(trans);
-        roundRect(trans, sx, sy, 200 * s, 134 * s, GRAD_A, GRAD_B, true, 18 * s);
-        mSideIcon->setColorShift(0xFFFFFFFF);
-        mSideIcon->setPosition(sx + 64 * s, sy + 31 * s);
-        mSideIcon->render(trans);
+        if (mSideImage) {
+            mSideIcon->setColorShift(0xFFFFFFFF);
+            mSideIcon->setPosition(sx + (200 * s - mSideIcon->getSize().x) / 2,
+                                   sy + (134 * s - mSideIcon->getSize().y) / 2);
+            mSideIcon->render(trans);
+        }
+        else {
+            roundRect(trans, sx, sy, 200 * s, 134 * s, GRAD_A, GRAD_B, true, 18 * s);
+            mSideIcon->setColorShift(0xFFFFFFFF);
+            mSideIcon->setPosition(sx + 64 * s, sy + 31 * s);
+            mSideIcon->render(trans);
+        }
         mSideTitle->setPosition(sx, sy + 158 * s);
         mSideTitle->render(trans);
         mSideText->setPosition(sx, sy + 206 * s);

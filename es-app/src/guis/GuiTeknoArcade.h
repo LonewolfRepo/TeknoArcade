@@ -41,6 +41,7 @@ public:
 private:
     struct Row {
         std::string id, type, label, help, icon, value, confirm, busy;
+        std::string image, heading; // the side panel's picture (a file: a system's logo) and title
         bool on {false};
         std::vector<std::pair<std::string, std::string>> choices; // value, shown
         size_t choice {0};
@@ -78,6 +79,7 @@ private:
 
     std::shared_ptr<TextComponent> mTitle, mCrumb, mSideTitle, mSideText, mSideItems, mNote;
     std::shared_ptr<ImageComponent> mLogo, mSideIcon;
+    bool mSideImage {false}; // the side tile shows a picture file (a system logo), not an icon
     std::string mMessage;
     std::map<std::string, std::string> mPanel; // panel id -> key label, for the drawn panel
     std::map<std::string, std::string> mPagePanel;
