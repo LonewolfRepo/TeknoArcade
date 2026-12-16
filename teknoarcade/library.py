@@ -191,6 +191,18 @@ def _mirror(src: Path, dst: Path) -> str:
     return "links"
 
 
+def _dump_id(src: Path) -> str | None:
+    marker = next(src.glob("*.windowsloader"), None)
+    if marker:
+        return marker.stem
+    game = next((g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index()))), None)
+    return game and game["game"]
+
+
+def _menu_ids(roms: Path) -> set[str]:
+    return {m.stem for m in (roms / "windows-arcade").glob("*/*.windowsloader")}
+
+
 def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[tuple[str, Path]]:
     """Link every game of the library folders (or only one of them) into the ROM folder; what was added."""
     lib = settings()
@@ -203,6 +215,8 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
             dst = roms / sid / src.name
             if dst.exists() or dst.is_symlink():
                 continue
+            if sid == "windows-arcade" and src.is_dir() and _dump_id(src) in _menu_ids(roms):
+                continue  # the menu already has this game (e.g. a set-up copy with its input patch)
             try:
                 how = _link(src, dst) if not (sid == "windows-arcade" and src.is_dir()) else _mirror(src, dst)
             except OSError as e:

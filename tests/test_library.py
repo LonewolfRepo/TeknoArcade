@@ -192,3 +192,14 @@ def test_remove_keeps_teknoarcades_own_games(tmp_path, home):
     os.symlink(mine, roms / "windows-arcade" / "TMNT")
     assert library.remove_folder(str(tmp_path), roms, log=lambda m: None) == 0
     assert (roms / "windows-arcade" / "TMNT").exists()
+
+
+def test_sync_skips_a_game_the_menu_has(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml", "- {game: tmnt, exe: TMNT.exe, size: 3, md5: x}\n")
+    roms = tmp_path / "roms"
+    make(roms / "windows-arcade" / "TMNT" / "tmnt.windowsloader", "TMNT.exe")  # the set-up copy
+    src = tmp_path / "Downloads"
+    make(src / "TMNT (1.59)" / "TMNT.exe", "abc")  # the original download of the same game
+    assert library.sync(roms, log=lambda m: None, only=str(src)) == []
