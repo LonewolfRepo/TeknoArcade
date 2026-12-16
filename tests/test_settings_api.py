@@ -1,4 +1,5 @@
 import yaml
+from pathlib import Path
 
 from teknoarcade import settings_api
 
@@ -34,4 +35,13 @@ def test_a_folder_is_added_with_its_system(tmp_path, monkeypatch):
     lib = library.settings()
     assert lib["systems"] == {str(games.resolve()): "nes"}
     assert library.sync(tmp_path / "roms", log=lambda m: None) == [("nes", tmp_path / "roms" / "nes" / "Contra.zip")]
-    assert settings_api.handle({"page": "library"})["rows"][2]["help"].startswith("Nintendo Entertainment System games")
+    folder_row = settings_api.handle({"page": "library"})["rows"][3]
+    assert folder_row["heading"] == "Nintendo Entertainment System" and folder_row["help"].startswith(str(games.resolve()))
+    page = settings_api.handle({"page": f"library/folder/{games.resolve()}"})
+    assert [r["label"] for r in page["rows"]] == ["System", "Remove this folder from the library"]
+    assert page["rows"][1]["icon"] == "delete" and "Nothing is deleted" in page["rows"][1]["help"]
+    defaults = settings_api.handle({"page": "library/defaults"})["rows"]
+    assert defaults[0]["label"] == "PC Arcade" and defaults[0]["help"].split("\n")[0].endswith(str(Path("roms", "windows-arcade")))
+    # picking another system relinks the folder's games there
+    settings_api.handle({"page": f"library/system/{games.resolve()}", "do": f"use:snes|{games.resolve()}"})
+    assert library.settings()["systems"] == {str(games.resolve()): "snes"}

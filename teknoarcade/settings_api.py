@@ -127,19 +127,52 @@ def page(pid: str) -> dict:
         return {"title": "Force feedback & outputs", "rows": rows}
     if pid == "library":
         from . import library
-        return {"title": "Game library", "rows": [
-            row("library/browse", "page", "Add a game folder", "Games are linked into the menu, never copied or changed"),
-            row("refresh", "action", "Refresh games and art", "Find new games and download box art, screenshots and title screens",
-                busy="Finding games and art... This can take a few minutes the first time."),
-            *[row(f"remove:{f}", "action", f, f"{_system_name(lib['systems'].get(f))}. Select it to take it out: its games "
-                  "leave the menu, the files themselves stay where they are", confirm=f"Take {f} out of the library?")
-              for lib in [library.settings()] for f in lib["folders"]]]}
+        lib = library.settings()
+        rows = [row("library/browse", "page", "Add a game folder", "Games are linked into the menu, never copied or changed"),
+                row("library/defaults", "page", "Default game folders",
+                    "One folder per system that TeknoArcade reads by itself: put games straight in them, no setup"),
+                row("refresh", "action", "Refresh games and art", "Find new games and download box art, screenshots and title screens",
+                    busy="Finding games and art... This can take a few minutes the first time.")]
+        for f in lib["folders"]:
+            sid = lib["systems"].get(f)
+            n = len(library.find_games(Path(f), system=sid)) if Path(f).is_dir() else 0
+            rows.append(row(f"library/folder/{f}", "page", f, f"{f}\n{n} games in the menu from this folder.\n"
+                            "Select it to change its system or remove it from the library.",
+                            value=_short_name(sid), heading=_system_name(sid, games=False), **_logo(sid)))
+        return {"title": "Game library", "rows": rows}
+    if pid == "library/defaults":
+        from . import library
+        roms, systems, emus = library.settings()["roms"], launcher.load_data("systems.yaml"), launcher.load_data("emulators.yaml")
+        rows = []
+        for sid in _system_order(systems):
+            folder = roms / sid
+            n = sum(1 for p in folder.iterdir() if not p.name.startswith(".")) if folder.is_dir() else 0
+            emu = systems[sid].get("emulator", "")
+            if not n and sid != "windows-arcade" and not _has_emulator(emu, emus):
+                continue  # 100+ systems: show the ones this PC can play
+            rows.append(row(f"default:{sid}", "info", systems[sid]["name"],
+                            f"{folder}\nEmulator: {emus.get(emu, {}).get('name', emu)}. "
+                            f"{'One folder per game. ' if sid == 'windows-arcade' else ''}{n} games here now.",
+                            value=str(folder.relative_to(roms.parent.parent)) if roms.parent.parent in folder.parents else str(folder),
+                            heading=systems[sid]["name"], **_logo(sid)))
+        return {"title": "Default game folders", "crumb": "Settings › Game library", "rows": rows}
+    if head == "library" and rest.startswith("folder/"):
+        from . import library
+        folder = rest[len("folder/"):]
+        sid = library.settings()["systems"].get(folder)
+        n = len(library.find_games(Path(folder), system=sid)) if Path(folder).is_dir() else 0
+        return {"title": folder, "crumb": "Settings › Game library", "rows": [
+            row(f"library/system/{folder}", "page", "System", "Change the system this folder's games are for",
+                value=_system_name(sid, games=False), heading=_system_name(sid, games=False), **_logo(sid)),
+            row(f"remove:{folder}", "action", "Remove this folder from the library",
+                f"The folder's {n} games leave the menu.\nNothing is deleted: the folder and its games stay in {folder}. "
+                "You can add it again any time.", icon="delete", heading="Remove from library",
+                confirm=f"Remove {folder} from the library? Its games leave the menu; no file is deleted.")]}
     if head == "library" and rest.startswith("system/"):
         from . import library
         folder = rest[len("system/"):]
         systems = launcher.load_data("systems.yaml")
-        first = ["windows-arcade", "nes", "snes", "megadrive", "mame", "triforce"]  # the mockup's order, then the rest by name
-        order = first + sorted((k for k in systems if k not in first), key=lambda k: systems[k]["name"].lower())
+        order = _system_order(systems)
         return {"title": "Which system?", "rows": [
             row(f"use:{sid}|{folder}", "action", systems[sid]["name"], _SYSTEM_HELP.get(sid, f"Its {systems[sid]['name']} games: "
                 "only files this system can play count, the others in the folder are left out"),
@@ -407,6 +440,8 @@ def do(pid: str, rid: str, value=None) -> dict:
         only = None
         if rid.startswith("use:"):
             sid, _, folder = rid[4:].partition("|")
+            if str(Path(folder).resolve()) in library.settings()["folders"]:
+                library.remove_folder(str(Path(folder).resolve()))  # a new system: its old system's links go first
             library.add_folder(folder, sid)
             only = str(Path(folder).resolve())  # the new folder only: the others were scanned when added
         try:
@@ -415,7 +450,7 @@ def do(pid: str, rid: str, value=None) -> dict:
             exe = None
         sync_library(esde.default_path(exe), None, profile_names(launcher.data_home() / "profiles"), art=True, only=only)
         reply = {"message": ["Library updated. Restart TeknoArcade to see new games in the menu."]}
-        return {**reply, "back": "library/browse"} if rid.startswith("use:") else reply
+        return {**reply, "back": "library/"} if rid.startswith("use:") else reply
     if rid == "test-menu":
         _, _, profile, _ = _game(rest)
         try:
@@ -460,10 +495,45 @@ _SYSTEM_HELP = {"windows-arcade": "Each folder inside it, or the folder itself, 
                                    "program only to pick its fixes. Nothing else in the folder is treated as a game."}
 
 
-def _system_name(sid: str | None) -> str:
+def _system_name(sid: str | None, games: bool = True) -> str:
     if not sid:
-        return "Systems found by file type (added before you picked systems)"
-    return f"{launcher.load_data('systems.yaml').get(sid, {}).get('name', sid)} games"
+        return "Systems found by file type" if not games else "Systems found by file type (added before you picked systems)"
+    name = launcher.load_data("systems.yaml").get(sid, {}).get("name", sid)
+    return f"{name} games" if games else name
+
+
+def _short_name(sid: str | None) -> str:
+    """A system's name short enough for the end of a row: PC Arcade, NES."""
+    if not sid:
+        return "Any system"
+    name = launcher.load_data("systems.yaml").get(sid, {}).get("name", sid)
+    return name if len(name) <= 16 else sid.upper()
+
+
+def _system_order(systems: dict) -> list[str]:
+    first = ["windows-arcade", "nes", "snes", "megadrive", "mame", "triforce"]  # the mockup's order, then the rest by name
+    return [k for k in first if k in systems] + sorted((k for k in systems if k not in first), key=lambda k: systems[k]["name"].lower())
+
+
+def _has_emulator(emu: str, emus: dict) -> bool:
+    try:
+        return bool(emu) and emu in emus and bool(launcher.find_exe(emu, emus[emu], launcher.host_os()))
+    except launcher.LaunchError:
+        return False
+
+
+def _logo(sid: str | None) -> dict:
+    """The side tile's picture: the system's logo from the menu's theme, as its home screen shows it."""
+    if not sid:
+        return {}
+    from . import esde
+    try:
+        exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+    except (launcher.LaunchError, KeyError):
+        return {}
+    theme = launcher.load_data("systems.yaml").get(sid, {}).get("theme", sid)
+    logo = esde.default_path(exe).parent.parent / "themes" / "elementerial-es-de" / "_inc" / "systems" / "logos" / f"{theme}.webp"
+    return {"image": str(logo)} if logo.is_file() else {}
 
 
 ICONS = {"controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
@@ -482,7 +552,8 @@ def icon(r: dict) -> str:
     rid = r["id"]
     if rid in ICONS:
         return ICONS[rid]
-    for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "sports_esports"), ("library/system/", "create_new_folder"), ("remove:", "folder"),
+    for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "sports_esports"), ("library/system/", "sports_esports"), ("library/folder/", "folder"),
+                         ("default:", "folder"), ("remove:", "delete"),
                          ("games/", "videogame_asset")):
         if rid.startswith(prefix):
             return name
