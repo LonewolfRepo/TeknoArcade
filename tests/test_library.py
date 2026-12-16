@@ -270,3 +270,12 @@ def test_teknoparrot_dump_with_another_exe_revision(tmp_path, home):
     make(wal / "systemprofiles" / "globalvr" / "jla.yaml", 'name: "Justice League: Heroes United"\n')
     assert library._wal_name("jla") == "Justice League - Heroes United"
     assert library._wal_name("mario-kart-arcade-gp-dx") == "Mario Kart Arcade Gp Dx"  # no profile: its id
+
+
+def test_a_game_moved_to_another_system_stays_there(tmp_path, home):
+    src, roms = tmp_path / "Downloads", tmp_path / "roms"
+    make(src / "Coleco" / "Game.col")
+    assert [d for _, d in library.sync(roms, log=lambda m: None, only=str(src))] == [roms / "colecovision" / "Game.col"]
+    (roms / "msx").mkdir()
+    (roms / "colecovision" / "Game.col").rename(roms / "msx" / "Game.col")  # the user's fix: really an MSX game
+    assert library.sync(roms, log=lambda m: None, only=str(src)) == []

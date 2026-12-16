@@ -234,13 +234,15 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
     """Link every game of the library folders (or only one of them) into the ROM folder; what was added."""
     lib = settings()
     roms, added = Path(roms or lib["roms"]), []
+    # the files the menu already holds, wherever the user put them: a game moved to the right system's folder stays there
+    placed = {(st.st_dev, st.st_ino) for f in (roms.glob("*/*") if roms.is_dir() else []) if f.is_file() and (st := f.stat())}
     for folder in map(Path, [only] if only else lib["folders"]):
         if not folder.is_dir():
             log(f"missing folder: {folder}")
             continue
         for sid, src in find_games(folder, skip=[roms]):
             dst = roms / sid / src.name
-            if dst.exists() or dst.is_symlink():
+            if dst.exists() or dst.is_symlink() or (src.is_file() and (src.stat().st_dev, src.stat().st_ino) in placed):
                 continue
             if sid == "windows-arcade" and src.is_dir():
                 gid = _dump_id(src)
