@@ -51,7 +51,7 @@ class Screen:
         pygame.joystick.init()
         flags = pygame.FULLSCREEN if size is None else 0
         self.win = pygame.display.set_mode(size or (0, 0), flags)
-        pygame.display.set_caption("TeknoArcade settings")
+        pygame.display.set_caption("TeknoArcade")
         if sys.platform == "win32":  # started from the menu: come in front of it, or it waits on a hidden screen
             try:
                 import ctypes
