@@ -112,32 +112,49 @@ def signed_by(path: Path, maker: str) -> bool:
     return out.stdout.strip() == "ok"
 
 
-def _elevated(exe: str, args: str) -> int:
-    """Runs exe as administrator (Windows asks the user) and waits; its exit code."""
+def _elevated(exe: str, args: str, log) -> int:
+    """Runs exe as administrator (Windows asks the user) and waits; its exit code (-1: it never ran)."""
     arg = f" -ArgumentList '{args}'" if args else ""
-    ps = f"$p = Start-Process -FilePath '{exe}'{arg} -Verb RunAs -Wait -PassThru; exit $p.ExitCode"
-    return subprocess.run(["powershell", "-NoProfile", "-Command", ps]).returncode
+    ps = (f"try {{ $p = Start-Process -FilePath '{exe}'{arg} -Verb RunAs -Wait -PassThru -ErrorAction Stop; "
+          f"exit $p.ExitCode }} catch {{ Write-Output $_.Exception.Message; exit -1 }}")
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True)
+    if out.stdout.strip() or out.stderr.strip():
+        log(f"{Path(exe).name}: {(out.stdout + out.stderr).strip()}")
+    return out.returncode
 
 
-def install(key: str, log=print) -> bool:
+def _file_log(line: str) -> None:
+    path = data_home() / "logs" / "runtimes.log"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def install(key: str, log=_file_log) -> bool:
     """Download, check the maker's signature, install. True when it is installed afterwards."""
     rt = RUNTIMES[key]
     if key == "dotnet35":
-        _elevated("dism.exe", "/online /enable-feature /featurename:NetFx3 /all /norestart")
+        _elevated("dism.exe", "/online /enable-feature /featurename:NetFx3 /all /norestart", log)
         return installed(key)
     cache = data_home() / "downloads" / key
     cache.mkdir(parents=True, exist_ok=True)
     for url, args in rt["files"]:
         exe = cache / url.rsplit("/", 1)[-1]
-        log(f"downloading {url}")
-        r = subprocess.run(["curl", "-fL", "--retry", "3", "-o", str(exe), url], env={**os.environ, **curl_env()})
-        if r.returncode:
-            log(f"download failed ({r.returncode}): {url}")
-            return False
-        if not signed_by(exe, rt["maker"]):
-            exe.unlink(missing_ok=True)
-            log(f"{exe.name} is not signed by {rt['maker']}: deleted, not run")
-            return False
-        code = _elevated(str(exe), args)
+        if not (exe.is_file() and signed_by(exe, rt["maker"])):  # a good earlier download is kept
+            log(f"downloading {url}")
+            r = subprocess.run(["curl", "-fL", "--retry", "3", "-o", str(exe), url],
+                               env={**os.environ, **curl_env()}, capture_output=True, text=True)
+            if r.returncode:
+                log(f"download failed ({r.returncode}): {url} {r.stderr.strip()[-300:]}")
+                return False
+            if not signed_by(exe, rt["maker"]):
+                exe.unlink(missing_ok=True)
+                log(f"{exe.name} is not signed by {rt['maker']}: deleted, not run")
+                return False
+        code = _elevated(str(exe), args, log)
         log(f"{exe.name}: exit code {code}")
-    return installed(key)
+        if code == -1:
+            return False
+    ok = installed(key)
+    log(f"{rt['name']}: {'installed' if ok else 'still not installed'}")
+    return ok

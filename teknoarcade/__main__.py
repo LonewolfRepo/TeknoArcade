@@ -41,7 +41,18 @@ def ask_install(game: str, key: str) -> bool:
         "B4 (OK)  Install it now          B5 (Back)  Not now"])
     while (choice := scr.nav(timeout=120)) not in ("ok", "back"):
         pass
+    controls_ui.pygame.quit()  # gone before the installer or the game: no frozen window left behind
     return choice == "ok"
+
+
+def install_or_stop(game: str, key: str) -> None:
+    """Install a runtime the user said yes to; when it doesn't take, stop before a game that would hang without it."""
+    from . import runtimes
+    if not runtimes.install(key):
+        raise launcher.LaunchError(
+            f"{runtimes.RUNTIMES[key]['name']} didn't install, so {game} wasn't started. "
+            f"If Windows asked to allow the install, it needs a Yes. The details are in "
+            f"{launcher.data_home() / 'logs' / 'runtimes.log'}.")
 
 
 def show_error(title: str, log: Path | None, reason: str = "") -> None:
@@ -58,6 +69,7 @@ def show_error(title: str, log: Path | None, reason: str = "") -> None:
     scr.message(title, [*lines,
                         "", "Press any button to go back. Settings > Troubleshooting has the details."])
     scr.nav(timeout=60)  # never leaves the menu waiting on a screen nobody sees
+    controls_ui.pygame.quit()
 
 
 def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool, only: str | None = None) -> None:
@@ -205,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
                 verbs = library.wal_profile(dump)["tricks"] + runtimes.remembered(profile["id"])
                 for key in runtimes.missing(verbs) if args.show_errors else []:
                     if ask_install(profile["name"], key):
-                        runtimes.install(key)
+                        install_or_stop(profile["name"], key)
                 missing = library.fill_extras(dump)
                 if missing:
                     name = missing[0].rsplit("/", 1)[-1]
@@ -244,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
                 runtimes.remember(profile["id"], found)
                 for key in runtimes.missing(found) if args.show_errors else []:  # seen only once it ran: offer it now
                     if ask_install(profile["name"], key):
-                        runtimes.install(key)
+                        install_or_stop(profile["name"], key)
                         code = 0  # the error below would only repeat what was just fixed
             if code and time.monotonic() - started < 10 and args.show_errors:  # it never really started
                 show_error(f"{profile['name']} did not start", launcher.log_path())
