@@ -115,12 +115,14 @@ def signed_by(path: Path, maker: str) -> bool:
 def _elevated(exe: str, args: str, log) -> int:
     """Runs exe as administrator (Windows asks the user) and waits; its exit code (-1: it never ran)."""
     arg = f" -ArgumentList '{args}'" if args else ""
-    ps = (f"try {{ $p = Start-Process -FilePath '{exe}'{arg} -Verb RunAs -Wait -PassThru -ErrorAction Stop; "
-          f"exit $p.ExitCode }} catch {{ Write-Output $_.Exception.Message; exit -1 }}")
-    out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True)
+    # the installer's own folder as working directory: from the menu's child, RunAs failed with "path not found"
+    where = str(Path(exe).parent) if Path(exe).is_absolute() else os.environ.get("SystemRoot", "C:\\Windows")
+    ps = (f"try {{ $p = Start-Process -FilePath '{exe}'{arg} -WorkingDirectory '{where}' -Verb RunAs -Wait -PassThru "
+          f"-ErrorAction Stop; exit $p.ExitCode }} catch {{ Write-Output \"$($_.Exception.Message) (in $PWD)\"; exit -1 }}")
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, cwd=where)
     if out.stdout.strip() or out.stderr.strip():
         log(f"{Path(exe).name}: {(out.stdout + out.stderr).strip()}")
-    return out.returncode
+    return -1 if out.returncode in (-1, 0xFFFFFFFF) else out.returncode  # PowerShell's exit -1 arrives as 4294967295
 
 
 def _file_log(line: str) -> None:
