@@ -4,6 +4,7 @@ Up/Down move, Enter or pad button 1 picks, Esc or pad button 2 goes back."""
 from __future__ import annotations
 
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -51,6 +52,14 @@ class Screen:
         flags = pygame.FULLSCREEN if size is None else 0
         self.win = pygame.display.set_mode(size or (0, 0), flags)
         pygame.display.set_caption("TeknoArcade settings")
+        if sys.platform == "win32":  # started from the menu: come in front of it, or it waits on a hidden screen
+            try:
+                import ctypes
+                hwnd = pygame.display.get_wm_info()["window"]
+                ctypes.windll.user32.ShowWindow(hwnd, 5)
+                ctypes.windll.user32.SetForegroundWindow(hwnd)
+            except Exception:
+                pass
         w, h = self.win.get_size()
         self.u = min(w / 1280, h / 720)  # layout unit: sizes are designed for 1280x720
         fonts = "segoeui,helveticaneue,helvetica,arial,dejavusans"
@@ -80,12 +89,13 @@ class Screen:
             else:
                 yield e
 
-    def nav(self):
-        """Blocks for one of: up, down, left, right, ok, back."""
+    def nav(self, timeout=None):
+        """Blocks for one of: up, down, left, right, ok, back ('back' once timeout seconds pass)."""
+        end = time.monotonic() + timeout if timeout else None
         keys = {pygame.K_UP: "up", pygame.K_DOWN: "down", pygame.K_LEFT: "left", pygame.K_RIGHT: "right",
                 pygame.K_RETURN: "ok", pygame.K_KP_ENTER: "ok", pygame.K_ESCAPE: "back", pygame.K_BACKSPACE: "back",
                 pygame.K_LSHIFT: "ok", pygame.K_z: "back"}  # P1's B4 / B5 on an I-PAC: the menu's OK / Back
-        while True:
+        while end is None or time.monotonic() < end:
             for e in self.events():
                 if e.type == pygame.KEYDOWN and e.key in keys:
                     return keys[e.key]
@@ -97,6 +107,7 @@ class Screen:
                 if e.type == pygame.JOYBUTTONDOWN and e.button in (0, 1):
                     return "ok" if e.button == 0 else "back"
             pygame.time.wait(10)
+        return "back"
 
     def capture(self, keyboard_only=False, timeout=None):
         """The next key ('key', name) or pad input ('pad', guid, name, raw); None on timeout."""

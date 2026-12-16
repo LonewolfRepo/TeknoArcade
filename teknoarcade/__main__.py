@@ -39,7 +39,7 @@ def ask_install(game: str, key: str) -> bool:
         f"It needs {rt['name']}, a free runtime that this PC doesn't have yet.", "",
         f"{how}. Windows will ask you to allow the install. You only do this once; every game that needs it can use it.", "",
         "B4 (OK)  Install it now          B5 (Back)  Not now"])
-    while (choice := scr.nav()) not in ("ok", "back"):
+    while (choice := scr.nav(timeout=120)) not in ("ok", "back"):
         pass
     return choice == "ok"
 
@@ -57,7 +57,7 @@ def show_error(title: str, log: Path | None, reason: str = "") -> None:
     scr = controls_ui.Screen()
     scr.message(title, [*lines,
                         "", "Press any button to go back. Settings > Troubleshooting has the details."])
-    scr.nav()
+    scr.nav(timeout=60)  # never leaves the menu waiting on a screen nobody sees
 
 
 def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool, only: str | None = None) -> None:
