@@ -215,8 +215,14 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
             dst = roms / sid / src.name
             if dst.exists() or dst.is_symlink():
                 continue
-            if sid == "windows-arcade" and src.is_dir() and _dump_id(src) in _menu_ids(roms):
-                continue  # the menu already has this game (e.g. a set-up copy with its input patch)
+            if sid == "windows-arcade" and src.is_dir():
+                gid = _dump_id(src)
+                if gid in _menu_ids(roms):
+                    continue  # the menu already has this game (e.g. a set-up copy with its input patch)
+                if not any(src.glob("*.windowsloader")):  # our own folder: named after the game, not the dump's folder
+                    dst = roms / sid / gid.replace("-", " ").title()
+                    if dst.exists():
+                        continue
             try:
                 how = _link(src, dst) if not (sid == "windows-arcade" and src.is_dir()) else _mirror(src, dst)
             except OSError as e:

@@ -176,7 +176,7 @@ def test_dump_known_by_its_exe(tmp_path, home):
     assert [(s, p.name) for s, p in library.find_games(src)] == [("windows-arcade", "Batman")]
     roms = tmp_path / "roms"
     library.sync(roms, log=lambda m: None, only=str(src))
-    dump = roms / "windows-arcade" / "Batman"
+    dump = roms / "windows-arcade" / "Batman"  # named after the game id
     assert (dump / "batman.windowsloader").read_text().splitlines()[1] == "sdaemon.exe"
     assert (dump / "Movies" / "intro.zip").exists() and (dump / "sdaemon.exe").read_text() == "12345"
     assert sorted(p.name for p in (src / "Batman").iterdir()) == ["Movies", "sdaemon.exe"]  # the dump untouched
