@@ -305,6 +305,8 @@ def _is_link(p: Path) -> bool:
 
 # --- extra files a game's loader profile takes from its dump (codecs, cabinet DLLs) --------------
 EXTRA_INFO = {"ir50_32.dll": "the Indeo 5 video codec, for its movies",
+              "gvrcoinmonitor.exe": "the cabinet's coin monitor (the game waits for it)",
+              "gvrvolumemonitor.exe": "the cabinet's volume monitor",
               "msvcr71.dll": "the Visual C++ 2003 runtime", "msvcp71.dll": "the Visual C++ 2003 runtime",
               "mfc71.dll": "the Visual C++ 2003 MFC runtime"}
 
@@ -320,21 +322,33 @@ def wal_profile(dump: Path) -> dict:
     """The game's windowsarcadeloader profile (system layer, then the user's), as far as TeknoArcade reads it."""
     import yaml
     marker, profiles = next(dump.glob("*.windowsloader"), None), _wal_profiles()
-    out = {"files": {}, "tricks": []}
+    out = {"files": {}, "tricks": [], "env": {}}
     if not marker or not profiles:
         return out
     for layer in (profiles, profiles.parent / "userprofiles"):  # the user's layer can add files
         for f in layer.glob(f"*/{marker.stem}.yaml"):
             d = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
             out["files"].update(d.get("files") or {})
+            out["env"].update(d.get("env") or {})
             out["tricks"] += [t for t in (d.get("tricks") or []) + (d.get("prefix_tricks") or []) if isinstance(t, str)]
     return out
 
 
 def needed_extras(dump: Path) -> list[str]:
     """The files (paths in the dump) the game's windowsarcadeloader profiles take from its dump."""
-    files = wal_profile(dump)["files"]
-    return [v.split("/", 1)[1] for v in files.values() if isinstance(v, str) and v.startswith("{dump}/")]
+    import posixpath
+    prof = wal_profile(dump)
+    need = [v.split("/", 1)[1] for v in prof["files"].values() if isinstance(v, str) and v.startswith("{dump}/")]
+    # Global VR: the cabinet's coin and volume monitors, started with the game, which waits for the coin monitor
+    monitors = prof["env"].get("WAL_GLOBALVR_CARBON_MONITORS")
+    marker = next(dump.glob("*.windowsloader"), None)
+    if monitors and marker:
+        exe = next((l.strip() for l in marker.read_text(encoding="utf-8", errors="replace").splitlines()
+                    if l.strip() and not l.strip().startswith("#")), "")
+        folder = posixpath.normpath(posixpath.join(posixpath.dirname(exe.replace("\\", "/")), monitors.replace("\\", "/")))
+        if not folder.startswith(".."):
+            need += [posixpath.join(folder, m) for m in ("GVRCoinMonitor.exe", "GVRVolumeMonitor.exe")]
+    return need
 
 
 def _find_file(name: str, folders) -> Path | None:
