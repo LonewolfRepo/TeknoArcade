@@ -44,10 +44,13 @@ def installed(key: str) -> bool:
     if sys.platform != "win32":
         return True  # Linux: the loader's Wine prefix gets them by winetricks
     import winreg
-    if key == "dotnet35":
+    flag = {"dotnet35": (r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v3.5", "Install"),
+            # the 2015+ runtime's own record (its uninstall name changes: 2015-2019, 2015-2022, v14); x86: arcade games are 32-bit
+            "vcrun2022": (r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x86", "Installed")}.get(key)
+    if flag:
         try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v3.5") as k:
-                return winreg.QueryValueEx(k, "Install")[0] == 1
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, flag[0]) as k:
+                return winreg.QueryValueEx(k, flag[1])[0] == 1
         except OSError:
             return False
     want = RUNTIMES[key]["installed"].lower()
