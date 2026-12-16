@@ -258,3 +258,12 @@ def test_pc_dump_data_files_are_no_console_games(tmp_path, home):
     make(tmp_path / "MKDX" / "MKDXUSA.teknoparrot" / "Data" / "stage" / "JR_HIT.col")  # a track's collision mesh
     make(tmp_path / "Coleco" / "Frogger.col")
     assert library.find_games(tmp_path) == [("colecovision", tmp_path / "Coleco" / "Frogger.col")]
+
+
+def test_teknoparrot_dump_with_another_exe_revision(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml", "- {game: mario-kart-arcade-gp-dx, exe: MK_AGP3_FINAL.exe, size: 9, md5: x}\n")
+    make(tmp_path / "MKDXUSA.teknoparrot" / "MK_AGP3_FINAL.exe", "other")
+    make(tmp_path / "Other" / "MK_AGP3_FINAL.exe", "other")  # outside a TeknoParrot dump: size must match
+    assert library.find_games(tmp_path) == [("windows-arcade", tmp_path / "MKDXUSA.teknoparrot")]

@@ -127,7 +127,11 @@ def wal_game(root: Path, name: str, index: dict) -> dict | None:
     hits = [e for e in index.get(name.lower(), []) if has(e["exe"], e["size"])]
     if len(hits) > 1:
         hits = [e for e in hits if e.get("marker") and has(e["marker"], e["marker_size"])]
-    return hits[0] if len(hits) == 1 else None  # shortcut: no MD5 check (size + name + marker), add it if a false match shows up
+    if not hits and root.name.lower().endswith(".teknoparrot"):
+        # a TeknoParrot dump: often another revision of the exe (Mario Kart DX's, 400 KB smaller): its name alone, if only one game has it
+        by_name = [e for e in index.get(name.lower(), []) if "/" not in e["exe"] and (root / e["exe"]).is_file()]
+        hits = by_name if len({e["game"] for e in by_name}) == 1 else []
+    return hits[0] if len(hits) == 1 or (hits and len({e["game"] for e in hits}) == 1) else None  # shortcut: no MD5 check (size + name + marker), add it if a false match shows up
 
 
 def find_games(folder: Path, skip=()) -> list[tuple[str, Path]]:
