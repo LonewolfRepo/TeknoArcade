@@ -74,6 +74,36 @@ def missing(verbs) -> list[str]:
     return [k for k in for_verbs(verbs) if not installed(k)]
 
 
+_WAL_SAYS = "runtimes: install on this PC if the game needs them: "
+
+
+def from_log(text: str) -> list[str]:
+    """The verbs windowsarcadeloader reported as installer-only (it also finds them from the game's imports)."""
+    line = next((l for l in text.splitlines() if _WAL_SAYS in l), "")
+    return [part.split(":", 1)[0].strip() for part in line.split(_WAL_SAYS, 1)[-1].split("; ") if ":" in part]
+
+
+def _record() -> Path:
+    return data_home() / "runtime-needs.yaml"
+
+
+def remembered(game: str) -> list[str]:
+    import yaml
+    f = _record()
+    return list((yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get(game, [])) if f.is_file() else []
+
+
+def remember(game: str, verbs: list[str]) -> None:
+    """What a game's last run showed it needs, so the next start can offer it first."""
+    import yaml
+    f = _record()
+    data = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.is_file() else {}
+    if verbs and set(verbs) - set(data.get(game, [])):
+        data[game] = sorted(set(data.get(game, [])) | set(verbs))
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
 def signed_by(path: Path, maker: str) -> bool:
     """Windows' own check: a valid Authenticode signature whose certificate names the maker."""
     ps = (f"$s = Get-AuthenticodeSignature -LiteralPath '{path}'; "

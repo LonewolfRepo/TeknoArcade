@@ -232,3 +232,12 @@ def test_runtimes_from_profile_tricks(tmp_path, home):
     make(dump / "after-dark.windowsloader", "GamePlayer.exe")
     verbs = library.wal_profile(dump)["tricks"]
     assert runtimes.for_verbs(verbs + ["vcrun2019", "vcrun2022"]) == ["vcrun2008", "dotnet35", "vcrun2022"]
+
+
+def test_runtimes_wal_reported(tmp_path, home):
+    from teknoarcade import runtimes
+    log = "x\nlauncher: runtimes: install on this PC if the game needs them: physx: NVIDIA PhysX System Software; vcrun2005: the Visual C++ 2005 redistributable\n"
+    assert runtimes.from_log(log) == ["physx", "vcrun2005"]
+    assert runtimes.from_log("nothing") == []
+    runtimes.remember("windows-arcade-jla", ["physx"])
+    assert runtimes.remembered("windows-arcade-jla") == ["physx"]
