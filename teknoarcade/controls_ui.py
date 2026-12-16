@@ -83,7 +83,8 @@ class Screen:
     def nav(self):
         """Blocks for one of: up, down, left, right, ok, back."""
         keys = {pygame.K_UP: "up", pygame.K_DOWN: "down", pygame.K_LEFT: "left", pygame.K_RIGHT: "right",
-                pygame.K_RETURN: "ok", pygame.K_KP_ENTER: "ok", pygame.K_ESCAPE: "back", pygame.K_BACKSPACE: "back"}
+                pygame.K_RETURN: "ok", pygame.K_KP_ENTER: "ok", pygame.K_ESCAPE: "back", pygame.K_BACKSPACE: "back",
+                pygame.K_LSHIFT: "ok", pygame.K_z: "back"}  # P1's B4 / B5 on an I-PAC: the menu's OK / Back
         while True:
             for e in self.events():
                 if e.type == pygame.KEYDOWN and e.key in keys:

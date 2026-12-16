@@ -23,6 +23,27 @@ def profile_names(profiles_dir: Path) -> dict[str, str]:
     return names
 
 
+def ask_install(game: str, key: str) -> bool:
+    """The full-screen 'this game needs a runtime' prompt: True to install it now."""
+    from . import runtimes
+    try:
+        from . import controls_ui
+    except ImportError:
+        return False
+    rt = runtimes.RUNTIMES[key]
+    maker = rt["maker"].split()[0]
+    how = ("TeknoArcade can switch it on in Windows (it comes from Windows Update)" if not rt["files"] else
+           f"TeknoArcade can download it from {maker} (about {rt['size']}), check that {maker} signed it, and install it")
+    scr = controls_ui.Screen()
+    scr.message(f"{game} needs {'a' if maker != 'Microsoft' else 'a Microsoft'} runtime", [
+        f"It needs {rt['name']}, a free runtime that this PC doesn't have yet.", "",
+        f"{how}. Windows will ask you to allow the install. You only do this once; every game that needs it can use it.", "",
+        "B4 (OK)  Install it now          B5 (Back)  Not now"])
+    while (choice := scr.nav()) not in ("ok", "back"):
+        pass
+    return choice == "ok"
+
+
 def show_error(title: str, log: Path | None, reason: str = "") -> None:
     """Full screen, so a failure started from the menu isn't a silent flash back to it."""
     lines = [reason] if reason else []
@@ -179,7 +200,12 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 profile = scanner.profile_for_file(path, args.system, profiles_dir)
             if profile["system"] == "windows-arcade" and profile.get("rom"):
-                missing = library.fill_extras(Path(profile["rom"]).parent)
+                from . import runtimes
+                dump = Path(profile["rom"]).parent
+                for key in runtimes.missing(library.wal_profile(dump)["tricks"]) if args.show_errors else []:
+                    if ask_install(profile["name"], key):
+                        runtimes.install(key)
+                missing = library.fill_extras(dump)
                 if missing:
                     name = missing[0].rsplit("/", 1)[-1]
                     what = library.EXTRA_INFO.get(name.lower(), "a file its loader needs")

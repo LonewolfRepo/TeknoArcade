@@ -221,3 +221,14 @@ def test_extra_files_found_for_every_game(tmp_path, home):
     assert library.fill_extras(dump, log=lambda m: None) == []
     assert (dump / "System Files" / "ir50_32.dll").read_text() == "codec"
     assert not (src / "JLA" / "System Files").exists()  # the download untouched
+
+
+def test_runtimes_from_profile_tricks(tmp_path, home):
+    from teknoarcade import runtimes
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "unis" / "after-dark.yaml", "tricks: [d3dx9_43, vcrun2008]\nprefix_tricks: [dotnet20]\n")
+    dump = tmp_path / "AD"
+    make(dump / "after-dark.windowsloader", "GamePlayer.exe")
+    verbs = library.wal_profile(dump)["tricks"]
+    assert runtimes.for_verbs(verbs + ["vcrun2019", "vcrun2022"]) == ["vcrun2008", "dotnet35", "vcrun2022"]

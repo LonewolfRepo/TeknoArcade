@@ -316,16 +316,24 @@ def extras_dir() -> Path:
     return d
 
 
-def needed_extras(dump: Path) -> list[str]:
-    """The files (paths in the dump) the game's windowsarcadeloader profiles take from its dump."""
+def wal_profile(dump: Path) -> dict:
+    """The game's windowsarcadeloader profile (system layer, then the user's), as far as TeknoArcade reads it."""
     import yaml
     marker, profiles = next(dump.glob("*.windowsloader"), None), _wal_profiles()
+    out = {"files": {}, "tricks": []}
     if not marker or not profiles:
-        return []
-    files = {}
+        return out
     for layer in (profiles, profiles.parent / "userprofiles"):  # the user's layer can add files
         for f in layer.glob(f"*/{marker.stem}.yaml"):
-            files.update((yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("files") or {})
+            d = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            out["files"].update(d.get("files") or {})
+            out["tricks"] += [t for t in (d.get("tricks") or []) + (d.get("prefix_tricks") or []) if isinstance(t, str)]
+    return out
+
+
+def needed_extras(dump: Path) -> list[str]:
+    """The files (paths in the dump) the game's windowsarcadeloader profiles take from its dump."""
+    files = wal_profile(dump)["files"]
     return [v.split("/", 1)[1] for v in files.values() if isinstance(v, str) and v.startswith("{dump}/")]
 
 
