@@ -221,6 +221,9 @@ def test_extra_files_found_for_every_game(tmp_path, home):
     assert library.fill_extras(dump, log=lambda m: None) == []
     assert (dump / "System Files" / "ir50_32.dll").read_text() == "codec"
     assert not (src / "JLA" / "System Files").exists()  # the download untouched
+    make(library.extras_dir() / "ir41_32.ax", "indeo 4")  # Indeo XP's name: any game's movies get it
+    library.fill_extras(dump, log=lambda m: None)
+    assert (dump / "ir41_32.dll").read_text() == "indeo 4" and not (src / "JLA" / "ir41_32.dll").exists()
 
 
 def test_runtimes_from_profile_tricks(tmp_path, home):

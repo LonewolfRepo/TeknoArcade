@@ -352,7 +352,10 @@ def fill_extras(dump: Path, log=print) -> list[str]:
     """Put in the files the game's profile wants from its dump and this copy lacks, found by name in the
     extra-files folder, the game's own download, the library folders and Windows; the ones still missing."""
     missing = [rel for rel in needed_extras(dump) if not (dump / rel).exists()]
-    if not missing or _is_link(dump):  # a dump of the user's own (a junction): never written into
+    if _is_link(dump):  # a dump of the user's own (a junction): never written into
+        return missing
+    _add_codecs(dump, log)
+    if not missing:
         return missing
     marker = next(dump.glob("*.windowsloader")).read_text(encoding="utf-8").partition("\n")[0]
     own = [Path(marker[len(_MIRROR):])] if marker.startswith(_MIRROR) else []
@@ -365,14 +368,37 @@ def fill_extras(dump: Path, log=print) -> list[str]:
         if not found:
             still.append(rel)
             continue
-        target = dump / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            os.link(found, target)
-        except OSError:
-            shutil.copy2(found, target)  # another drive
+        _put(found, dump / rel)
         log(f"{dump.name}: {rel} from {found}")
     return still
+
+
+def _put(found: Path, target: Path):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(found, target)
+    except OSError:
+        shutil.copy2(found, target)  # another drive
+
+
+# Video codecs the loader installs for a game when they sit next to its exe (windowsarcadeloader's vfw.rs),
+# with the names they have in the extra-files folder (Indeo XP's Indeo 4 decoder is ir41_32.ax)
+CODECS = {"ir50_32.dll": ("ir50_32.dll",), "ir41_32.dll": ("ir41_32.dll", "ir41_32.ax"), "ir32_32.dll": ("ir32_32.dll",)}
+
+
+def _add_codecs(dump: Path, log):
+    """The extra-files folder's video codecs next to the game's exe, for any game whose movies need one."""
+    marker = next(dump.glob("*.windowsloader"), None)
+    lines = marker.read_text(encoding="utf-8", errors="replace").splitlines() if marker else []
+    exe = next((l.strip() for l in lines if l.strip() and not l.strip().startswith("#")), "")
+    folder = (dump / exe.replace("\\", "/")).parent
+    if not exe or not folder.resolve().is_relative_to(dump.resolve()):  # a linked folder: the user's own files
+        return
+    for name, sources in CODECS.items():
+        found = next(filter(None, (_find_file(s, [extras_dir()]) for s in sources)), None)
+        if found and not (folder / name).exists():
+            _put(found, folder / name)
+            log(f"{dump.name}: {name} from {found}")
 
 
 def broad(folder: Path) -> bool:
