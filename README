@@ -1,0 +1,2 @@
+Test builds of windowsarcadeloader payloads (GPL-3.0, built from source; not for merging).
+wal_globalvr.dll: aderumier/windowsarcadeloader master + hercules stand-in (sha256 14cdf8fa2a4cc5c21f19fc855ad67c322a01c434a021c6333116a1abe285e860)
