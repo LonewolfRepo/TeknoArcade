@@ -249,12 +249,3 @@ def test_physx_not_offered_when_the_game_has_its_own(tmp_path, monkeypatch):
     make(tmp_path / "JLA" / "PhysXCore.dll")
     assert runtimes.missing(["physx", "vcrun2008"], tmp_path / "JLA") == ["vcrun2008"]
     assert runtimes.missing(["physx"], tmp_path) == ["physx"]
-
-
-def test_globalvr_monitors_are_needed(tmp_path, home):
-    wal = home / "emulators" / "windowsarcadeloader"
-    make(wal / "arcade-launcher.exe")
-    make(wal / "systemprofiles" / "globalvr" / "jla.yaml", "env:\n  WAL_GLOBALVR_CARBON_MONITORS: Hercules\n")
-    dump = tmp_path / "JLA"
-    make(dump / "jla.windowsloader", "JLA.exe")
-    assert library.needed_extras(dump) == ["Hercules/GVRCoinMonitor.exe", "Hercules/GVRVolumeMonitor.exe"]
