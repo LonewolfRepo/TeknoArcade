@@ -62,15 +62,18 @@ def find_exe(emu_id: str, emu: dict, os_name: str) -> Path:
     exe = emu.get("exe", {}).get("windows" if emu.get("windows_only") else os_name)
     if not exe:
         raise LaunchError(f"{emu_id} does not run on {os_name}")
-    local = data_home() / "emulators" / emu_id / exe
+    names = exe if isinstance(exe, list) else [exe]  # a list: the first name found wins
+    local = data_home() / "emulators" / emu_id / names[0]
     # An emulator the user already has elsewhere, named in <data>/settings.yaml under emulator_dirs.
     own = user_settings().get("emulator_dirs", {}).get(emu_id)
-    for candidate in ([Path(own) / exe] if own else []) + [local]:
-        if candidate.exists():
-            return candidate
-    found = shutil.which(exe)
-    if found:
-        return Path(found)
+    for name in names:
+        for candidate in ([Path(own) / name] if own else []) + [local.parent / name]:
+            if candidate.exists():
+                return candidate
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    exe = names[0]
     where = emu.get("homepage") or "its official source"
     raise LaunchError(f"{emu_id} is not installed: put {exe} in {local.parent} (get it from {where})")
 

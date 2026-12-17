@@ -230,7 +230,7 @@ es-de:
   license: MIT
   ship: bundle
   homepage: https://es-de.org
-  exe: {linux: es-de, windows: ES-DE.exe}
+  exe: {linux: es-de, windows: [TeknoArcadeUI.exe, ES-DE.exe]}  # our menu build; stock ES-DE also works
   args: []
   download:
     windows: {url: "https://packages.es-de.org/release/{version}/ES-DE_{version}-x64_Portable.zip", version_gitlab: es-de/emulationstation-de}

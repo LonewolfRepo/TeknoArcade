@@ -43,7 +43,7 @@ _SKIP_DIRS = {"bepinex", "__macosx", ".git", "appdata", "node_modules", "$recycl
 # a folder holding one of these is an emulator's or loader's own install: its files (BIOS, test discs) are no games
 _EMU_MARKERS = {"teknoparrotui.exe", "dolphin.exe", "retroarch.exe", "mame.exe", "pcsx2.exe", "pcsx2-qt.exe",
                 "duckstation-qt-x64-releaseltcg.exe", "ppsspp.exe", "flycast.exe", "supermodel.exe", "cemu.exe",
-                "rpcs3.exe", "xemu.exe", "es-de.exe", "openparrotloader.exe", "openparrotloader64.exe"}
+                "rpcs3.exe", "xemu.exe", "es-de.exe", "teknoarcadeui.exe", "openparrotloader.exe", "openparrotloader64.exe"}
 
 # libretro-thumbnails playlists per system (github.com/libretro-thumbnails, one repository each)
 LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo - Super Nintendo Entertainment System",
