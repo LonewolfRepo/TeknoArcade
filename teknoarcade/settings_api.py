@@ -136,7 +136,7 @@ def page(pid: str) -> dict:
         for f in lib["folders"]:
             sid = lib["systems"].get(f)
             n = len(library.find_games(Path(f), system=sid)) if Path(f).is_dir() else 0
-            rows.append(row(f"library/folder/{f}", "page", f, f"{f}\n{n} games in the menu from this folder.\n"
+            rows.append(row(f"library/folder/{f}", "page", f, f"{f}\n{_games(n)} in the menu from this folder.\n"
                             "Select it to change its system or remove it from the library.",
                             value=_short_name(sid), heading=_system_name(sid, games=False), **_logo(sid)))
         return {"title": "Game library", "rows": rows}
@@ -152,7 +152,7 @@ def page(pid: str) -> dict:
                 continue  # 100+ systems: show the ones this PC can play
             rows.append(row(f"default:{sid}", "info", systems[sid]["name"],
                             f"{folder}\nEmulator: {emus.get(emu, {}).get('name', emu)}. "
-                            f"{'One folder per game. ' if sid == 'windows-arcade' else ''}{n} games here now.",
+                            f"{'One folder per game. ' if sid == 'windows-arcade' else ''}{_games(n)} here now.",
                             value=str(folder.relative_to(roms.parent.parent)) if roms.parent.parent in folder.parents else str(folder),
                             heading=systems[sid]["name"], **_logo(sid)))
         return {"title": "Default game folders", "crumb": "Settings › Game library", "rows": rows}
@@ -165,7 +165,7 @@ def page(pid: str) -> dict:
             row(f"library/system/{folder}", "page", "System", "Change the system this folder's games are for",
                 value=_system_name(sid, games=False), heading=_system_name(sid, games=False), **_logo(sid)),
             row(f"remove:{folder}", "action", "Remove this folder from the library",
-                f"The folder's {n} games leave the menu.\nNothing is deleted: the folder and its games stay in {folder}. "
+                f"The folder's {_games(n)} leave the menu.\nNothing is deleted: the folder and its games stay in {folder}. "
                 "You can add it again any time.", icon="delete", heading="Remove from library",
                 confirm=f"Remove {folder} from the library? Its games leave the menu; no file is deleted.")]}
     if head == "library" and rest.startswith("system/"):
@@ -433,7 +433,7 @@ def do(pid: str, rid: str, value=None) -> dict:
     if rid.startswith("remove:"):
         from . import library
         n = library.remove_folder(rid[7:])
-        return {"message": [f"Taken out of the library ({n} games left the menu). Restart TeknoArcade to see it."]}
+        return {"message": [f"Taken out of the library ({_games(n)} left the menu). Restart TeknoArcade to see it."]}
     if rid == "refresh" or rid.startswith("use:"):
         from . import esde, library
         from .__main__ import profile_names, sync_library
@@ -500,6 +500,10 @@ def _system_name(sid: str | None, games: bool = True) -> str:
         return "Systems found by file type" if not games else "Systems found by file type (added before you picked systems)"
     name = launcher.load_data("systems.yaml").get(sid, {}).get("name", sid)
     return f"{name} games" if games else name
+
+
+def _games(n: int) -> str:
+    return f"{n} game" if n == 1 else f"{n} games"
 
 
 def _short_name(sid: str | None) -> str:
