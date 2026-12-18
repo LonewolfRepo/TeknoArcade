@@ -216,8 +216,8 @@ spice2x:
   verified: false
 
 openparrot:
-  license: see upstream (to check before bundling)
-  ship: user-download
+  license: GPL-3.0  # its LICENSE file (checked 2026-12-18)
+  ship: bundle
   homepage: https://github.com/teknogods/OpenParrot
   windows_only: true
   exe: {windows: OpenParrotLoader64.exe}
