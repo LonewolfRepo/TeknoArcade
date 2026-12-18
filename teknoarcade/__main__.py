@@ -147,20 +147,14 @@ def main(argv: list[str] | None = None) -> int:
                     status = "not installed"
                 print(f"{emu_id:22} {emu['ship']:14} {emu['license'][:28]:30} {status}")
         elif args.cmd in ("controls", "settings"):
-            from . import controls_ui
-            return controls_ui.main(page=getattr(args, "page", None))
+            print("Settings are inside the menu now: start it (python -m teknoarcade menu) and open the Settings tile.")
+            return 0
         elif args.cmd == "outputs":
             from . import feedback, outputs
             port = args.port or feedback.resolve({}, launcher.user_settings())["outputs"]["port"]
             sink = outputs.serial_sink(args.serial) if args.serial else None
             return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
         elif args.cmd == "menu":
-            if not launcher.user_settings().get("setup_done"):
-                try:
-                    from . import controls_ui
-                    controls_ui.first_run()
-                except ImportError:
-                    pass  # no pygame: straight to the menu
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             esde.brand(exe)

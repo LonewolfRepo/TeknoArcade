@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from . import controls, feedback
+from . import controls, display, feedback, wheels
 
 class LaunchError(Exception):
     pass
@@ -169,6 +169,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
     conf = emu.get("config")
     panel = controls.resolve(emu_id, profile, user_settings())
     # later wins: emulator defaults, pad mapping, the user's per-emulator settings, the game's own
+    shown = display.resolve(user_settings())  # Settings > Display and Sound, for every game
     settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()},
                 **(controls.retroarch(panel) if panel and emu_id == "retroarch" else {}),
                 **(controls.supermodel(panel) if panel and emu_id == "supermodel" else {}),
@@ -176,6 +177,8 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **(_bezel(launch, profile, work_dir) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("bezel") else {}),
                 **({"apply_cheats_after_load": "true", "cheat_database_path": str(data_home() / "cheats")}
                    if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("cheats") else {}),
+                **(display.retroarch(shown, _crt(exe.parent)) if emu_id == "retroarch" else {}),
+                **(display.supermodel(shown) if emu_id == "supermodel" else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -199,12 +202,16 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
     fb = feedback.resolve(profile, user_settings())
     if emu_id == "windowsarcadeloader":
         wal_layer = feedback.wal(fb)
+        wal_layer.setdefault("env", {}).update(display.wal_env(shown))
         if panel:
             wal_layer["input"].update(controls.wal(panel)["input"])
         if panel:
             wal_layer["input"]["pad_layout"] = False  # our table is by panel position already: WAL must not move it
         _deep_merge(wal_layer, user_settings().get("wal") or {})  # every game's (devices per player...)
         _deep_merge(wal_layer, profile.get("wal") or {})  # the game's own settings (game_settings.py)
+        wheel_file = wheels.file(exe.parent, user_settings().get("wheels"))  # Settings > Controllers > Wheel
+        if wheel_file:
+            launch.files[str(wheel_file[0])] = wheel_file[1]
         layer = work_dir / "teknoarcade.yaml"
         launch.files[str(layer)] = yaml.safe_dump(wal_layer, sort_keys=False)
         cmd += ["--profile", str(layer)]
@@ -213,7 +220,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
             launch.files[str(script)] = "1.0 p1 test\n5.0 p1 -\n"
             cmd += ["--input-script", str(script)]
     elif emu_id == "mame":
-        cmd += feedback.mame_args(fb)
+        cmd += feedback.mame_args(fb) + display.mame_args(shown)
     elif emu_id == "supermodel":
         cmd += feedback.supermodel_args(fb)
     if emu_id == "mame":

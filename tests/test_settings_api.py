@@ -35,7 +35,7 @@ def test_a_folder_is_added_with_its_system(tmp_path, monkeypatch):
     lib = library.settings()
     assert lib["systems"] == {str(games.resolve()): "nes"}
     assert library.sync(tmp_path / "roms", log=lambda m: None) == [("nes", tmp_path / "roms" / "nes" / "Contra.zip")]
-    folder_row = settings_api.handle({"page": "library"})["rows"][3]
+    folder_row = settings_api.handle({"page": "library/folders"})["rows"][0]
     assert folder_row["heading"] == "Nintendo Entertainment System" and folder_row["help"].startswith(str(games.resolve()))
     page = settings_api.handle({"page": f"library/folder/{games.resolve()}"})
     assert [r["label"] for r in page["rows"]] == ["System", "Remove this folder from the library"]
@@ -45,3 +45,32 @@ def test_a_folder_is_added_with_its_system(tmp_path, monkeypatch):
     # picking another system relinks the folder's games there
     settings_api.handle({"page": f"library/system/{games.resolve()}", "do": f"use:snes|{games.resolve()}"})
     assert library.settings()["systems"] == {str(games.resolve()): "snes"}
+
+
+def test_six_groups_display_sound_guns_and_wheel(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path))
+    from teknoarcade import display, wheels
+    assert [r["label"] for r in settings_api.handle({"page": ""})["rows"]] == \
+        ["Games", "Controllers", "Display", "Sound", "Emulators", "System"]
+    for pid in ["library", "library/folders", "controls/panel", "controls/wheel", "controls/shifter", "controls/guns",
+                "display", "sound", "emulators", "system"]:
+        assert settings_api.handle({"page": pid})["rows"], pid
+    settings_api.handle({"page": "display", "set": {"shape": "stretch", "pixels": "smooth", "scanlines": True}})
+    settings_api.handle({"page": "sound", "set": {"volume": "50"}})
+    settings_api.handle({"page": "controls/guns", "set": {"guns.enabled": True, "guns.mouse": False, "guns.crosshair": True}})
+    rest = {"name": "G29", "rest": 0}
+    settings_api.handle({"page": "controls/wheel", "do": "wheel-cal", "value": {
+        "left": {**rest, "axis": 0, "value": -32768}, "right": {**rest, "axis": 0, "value": 32767},
+        "gas": {"name": "G29", "axis": 2, "rest": 32767, "value": -32768}}})
+    settings_api.handle({"page": "controls/shifter", "do": "shift",
+                         "value": {"r1": {"guid": "x", "name": "G29", "raw": "b4"}, "l1": {"guid": "x", "name": "G29", "raw": "h0.4"}}})
+    saved = yaml.safe_load((tmp_path / "settings.yaml").read_text())
+    assert saved["display"] == {"shape": "stretch", "pixels": "smooth", "scanlines": True} and saved["sound"] == {"volume": 50}
+    assert saved["wal"] == {"input": {"guns_mouse": False}, "env": {"WAL_CROSSHAIR": "1"}}
+    assert saved["wheels"]["G29"] == {"steering": {"axis": 0, "left": -32768, "center": 0, "right": 32767},
+                                      "gas": {"axis": 2, "rest": 32767, "full": -32768},
+                                      "buttons": {"r1": "button4", "l1": "hat0down"}}
+    d = display.resolve(saved)
+    assert display.mame_args(d)[:3] == ["-nokeepaspect", "-filter", "-volume"] and display.wal_env(d)["WAL_VOLUME"] == "50"
+    path, text = wheels.file(tmp_path / "wal", saved["wheels"])
+    assert path.name == "wheels.yaml" and yaml.safe_load(text)["G29"]["steering"]["right"] == 32767
