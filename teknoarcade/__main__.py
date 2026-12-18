@@ -169,7 +169,8 @@ def main(argv: list[str] | None = None) -> int:
             esde.collections(esde_settings_file(exe))
             esde.set_command(esde_settings_file(exe))
             esde.customize(esde.default_path(exe).parent.parent / "themes" / "elementerial-es-de")
-            return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
+            return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}),
+                                  log=launcher.log_path().with_name("menu.log"))  # keeps the last game's log
         elif args.cmd == "update":
             import subprocess
             repo = Path(__file__).resolve().parent.parent

@@ -323,12 +323,12 @@ def log_path() -> Path:
     return data_home() / "logs" / "last-launch.log"
 
 
-def run(launch: Launch) -> int:
-    """Start it; its output goes to <data>/logs/last-launch.log (the troubleshooting screen's)."""
+def run(launch: Launch, log: Path | None = None) -> int:
+    """Start it; its output goes to <data>/logs/last-launch.log (the troubleshooting screen's), or to `log`."""
     write_files(launch)
     if "WINEPREFIX" in launch.env:
         Path(launch.env["WINEPREFIX"]).mkdir(parents=True, exist_ok=True)
-    log = log_path()
+    log = log or log_path()
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "w", encoding="utf-8", errors="replace") as out:
         out.write(f"cmd: {subprocess.list2cmdline(launch.cmd)}\ncwd: {launch.cwd or '.'}\n")
