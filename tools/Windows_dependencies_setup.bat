@@ -92,29 +92,28 @@ cd ..
 echo:
 echo Setting up curl
 
-if exist curl-8.20.0_5-win64-mingw\ (
-  rmdir /S /Q curl-8.20.0_5-win64-mingw
-)
+for /d %%d in (curl-*-win64-mingw) do rmdir /S /Q %%d
 
 if exist curl\ (
   rmdir /S /Q curl
 )
 
-if exist curl-8.20.0_5-win64-mingw.zip (
-  del curl-8.20.0_5-win64-mingw.zip
+if exist curl-win64-mingw.zip (
+  del curl-win64-mingw.zip
 )
 
-curl -O https://curl.se/windows/dl-8.20.0_5/curl-8.20.0_5-win64-mingw.zip
+rem curl.se keeps only its newest build at a fixed address (dl-<version> folders go away)
+curl -L -o curl-win64-mingw.zip "https://curl.se/windows/latest.cgi?p=win64-mingw.zip"
 
-7z x curl-8.20.0_5-win64-mingw.zip
+7z x curl-win64-mingw.zip
 
-if not exist curl-8.20.0_5-win64-mingw\bin\ (
+for /d %%d in (curl-*-win64-mingw) do rename %%d curl
+
+if not exist curl\bin\ (
   echo curl directory is missing, aborting.
   cd ..
   goto end
 )
-
-rename curl-8.20.0_5-win64-mingw curl
 
 cd curl\bin
 
