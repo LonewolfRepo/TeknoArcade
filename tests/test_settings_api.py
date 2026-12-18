@@ -74,3 +74,13 @@ def test_six_groups_display_sound_guns_and_wheel(tmp_path, monkeypatch):
     assert display.mame_args(d)[:3] == ["-nokeepaspect", "-filter", "-volume"] and display.wal_env(d)["WAL_VOLUME"] == "50"
     path, text = wheels.file(tmp_path / "wal", saved["wheels"])
     assert path.name == "wheels.yaml" and yaml.safe_load(text)["G29"]["steering"]["right"] == 32767
+
+
+def test_game_files_stop_at_a_game_folder(tmp_path):
+    from teknoarcade.game_settings import _game_files
+    (tmp_path / "JLA" / "data" / "deep").mkdir(parents=True)
+    (tmp_path / "JLA" / "jla.windowsloader").touch()
+    (tmp_path / "JLA" / "data" / "deep" / "other.windowsloader").touch()  # inside a game: not searched
+    (tmp_path / "Batman").mkdir()
+    (tmp_path / "Batman" / "batman.windowsloader").touch()
+    assert [p.name for p in _game_files(tmp_path, {".windowsloader"})] == ["batman.windowsloader", "jla.windowsloader"]

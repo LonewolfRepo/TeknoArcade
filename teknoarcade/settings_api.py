@@ -198,10 +198,9 @@ def page(pid: str) -> dict:
         from . import library
         lib = library.settings()
         rows = []
-        for f in lib["folders"]:
+        for f in lib["folders"]:  # no scan here: a folder's games are counted on its own page
             sid = lib["systems"].get(f)
-            n = len(library.find_games(Path(f), system=sid)) if Path(f).is_dir() else 0
-            rows.append(row(f"library/folder/{f}", "page", Path(f).name or f, f"{f}\n{_games(n)} in the menu from this folder.\n"
+            rows.append(row(f"library/folder/{f}", "page", Path(f).name or f, f"{f}\n"
                             "Select it to change its system or remove it from the library.",
                             value=_short_name(sid), heading=_system_name(sid, games=False), **_logo(sid)))
         return {"title": "Your game folders", "rows": rows or [
