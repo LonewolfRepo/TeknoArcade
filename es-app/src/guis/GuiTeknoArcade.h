@@ -69,6 +69,8 @@ private:
     void captured(const std::string& json); // "" when skipped, by a timeout
     void endCapture();
     std::string currentStepPanel() const;
+    void updateCalibration(int deltaTime); // a "calibrate" row: axes held at each step, live bars
+    void calibrated(const std::string& json); // "" when a step is skipped
 
     float mScale;
     std::string mPage;
@@ -96,6 +98,10 @@ private:
     int mLeft;
     size_t mStep;
     std::vector<std::pair<std::string, std::string>> mGot; // panel id, value json
+    std::vector<std::vector<int>> mRest; // a calibration's resting axes, per device
+    std::vector<std::pair<std::string, float>> mBars; // live: an axis's name, 0..1
+    int mBarPad {-1};
+    int mHoldPad {-1}, mHoldAxis {-1}, mHoldValue {0}, mHoldTime {0};
 
     // a long action on another thread
     std::thread mThread;

@@ -193,7 +193,7 @@ namespace
 
     // The look (in 1280x720 units, scaled to the screen): the mockup Satish approved.
     const unsigned int TEXT {0xE8E6F2FF}, DIM {0xA9A6BDFF}, SOFT {0xCFCBE3FF}, ICON {0xB9B4D6FF};
-    const unsigned int GRAD_A {0x1FA2E6FF}, GRAD_B {0x8E44D8FF};
+    const unsigned int GRAD_A {0x1877C4FF}, GRAD_B {0x8E44D8FF};
     const int VISIBLE {9};
     const std::string FONT_REG {":/fonts/teknoarcade/Inter-Regular.otf"};
     const std::string FONT_BOLD {":/fonts/teknoarcade/Inter-Bold.otf"};
@@ -341,8 +341,10 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
                     if (c.IsString())
                         row.items.push_back(c.GetString());
             row.startValue = row.type == "switch" ? (row.on ? "true" : "false") : row.value;
-            row.labelText = std::make_shared<TextComponent>(row.label, Font::get(22 * s, FONT_REG),
-                                                            TEXT);
+            row.labelText = row.type == "header" ?
+                std::make_shared<TextComponent>(Utils::String::toUpper(row.label),
+                                                Font::get(15 * s, FONT_REG), DIM) :
+                std::make_shared<TextComponent>(row.label, Font::get(22 * s, FONT_REG), TEXT);
             row.valueText = std::make_shared<TextComponent>("", Font::get(19 * s, FONT_REG), SOFT,
                                                             ALIGN_RIGHT);
             row.iconImage = std::make_shared<ImageComponent>();
@@ -368,8 +370,10 @@ void GuiTeknoArcade::showValue(Row& row)
         text = row.value.empty() ? row.help : row.value; // the short state; help goes beside
     const bool isCursor {!mRows.empty() && &row == &mRows[mCursor]};
     if (isCursor && mMode == Mode::CAPTURE)
-        text = (row.type == "wizard" ? _("PRESS") : _("PRESS A KEY")) + "...  " +
-               std::to_string((mLeft + 999) / 1000);
+        text = row.type == "calibrate" ?
+                   _("STEP") + " " + std::to_string(mStep + 1) + " / " + std::to_string(row.steps.size()) :
+                   (row.type == "wizard" ? _("PRESS") : _("PRESS A KEY")) + "...  " +
+                       std::to_string((mLeft + 999) / 1000);
     else if (isCursor && mMode == Mode::CONFIRM)
         text = _("PRESS A AGAIN");
     else if (isCursor && mMode == Mode::KEEP)
@@ -414,6 +418,8 @@ void GuiTeknoArcade::showSide()
         text = row.confirm + " " + _("Press A again to go ahead.");
     else if (mMode == Mode::BUSY)
         text = row.busy;
+    else if (mMode == Mode::CAPTURE && row.type == "calibrate" && mStep < row.steps.size())
+        text = row.steps[mStep].second + "\n" + _("Hold it there: it moves on by itself. Esc stops.");
     else if (mMode == Mode::CAPTURE && row.type == "wizard" && mStep < row.steps.size())
         text = row.steps[mStep].second + "\n" + _("No such button? Wait, it skips. Esc stops.");
     else if (mMode == Mode::CAPTURE)
@@ -438,7 +444,25 @@ void GuiTeknoArcade::move(int dir)
         return;
     }
     const int last {static_cast<int>(mRows.size()) - 1};
+    const int was {mCursor};
     mCursor = std::clamp(mCursor + dir, 0, last);
+    // section headers are never highlighted: step past them (back where it was at an end)
+    const int step {dir < 0 ? -1 : 1};
+    while (mRows[mCursor].type == "header") {
+        if (mCursor + step < 0 || mCursor + step > last) {
+            mCursor = mRows[was].type == "header" ? mCursor : was;
+            break;
+        }
+        mCursor += step;
+    }
+    if (mRows[mCursor].type == "header" && dir == 0) // a page that starts with headers only
+        for (int i {0}; i <= last; ++i)
+            if (mRows[i].type != "header") {
+                mCursor = i;
+                break;
+            }
+    if (mCursor - 1 >= 0 && mCursor - 1 < mFirst && mRows[mCursor - 1].type == "header")
+        mFirst = mCursor - 1; // keep a section's header in view above its first row
     if (mCursor < mFirst)
         mFirst = mCursor;
     if (mCursor >= mFirst + VISIBLE)
@@ -508,10 +532,13 @@ void GuiTeknoArcade::accept()
     else if (row.type == "key") {
         startCapture(false);
     }
-    else if (row.type == "wizard") {
+    else if (row.type == "wizard" || row.type == "calibrate") {
         mGot.clear();
         mStep = 0;
         startCapture(true);
+        mRest.clear();
+        for (auto& pad : mPads)
+            mRest.push_back(pad.axes); // the wheel centred, the pedals up: what every step is measured from
     }
     else if (row.type == "text") {
         const std::string id {row.id};
@@ -660,10 +687,21 @@ bool GuiTeknoArcade::input(InputConfig* config, Input input)
         }
         return true;
     }
+    if (mMode == Mode::CAPTURE && mRows[mCursor].type == "calibrate" &&
+        config->isMappedTo("b", input) && input.value != 0) {
+        endCapture();
+        mBars.clear();
+        mMode = Mode::LIST;
+        showValue(mRows[mCursor]);
+        showSide();
+        updateHelpPrompts();
+        return true;
+    }
     if (mMode == Mode::CAPTURE) {
         if (input.type == TYPE_KEY && input.value != 0) {
             if (input.id == SDLK_ESCAPE) {
                 endCapture();
+                mBars.clear();
                 mMode = Mode::LIST;
                 showValue(mRows[mCursor]);
                 showSide();
@@ -768,6 +806,10 @@ void GuiTeknoArcade::update(int deltaTime)
         showSide();
         return;
     }
+    if (mMode == Mode::CAPTURE && mRows[mCursor].type == "calibrate") {
+        updateCalibration(deltaTime);
+        return;
+    }
     if (mMode == Mode::CAPTURE) {
         for (auto& pad : mPads) {
             std::string raw;
@@ -824,6 +866,93 @@ void GuiTeknoArcade::update(int deltaTime)
     }
 }
 
+void GuiTeknoArcade::updateCalibration(int deltaTime)
+{
+    // the axis that moved furthest from rest, on any device; once it holds still for a moment, that's the step's answer
+    const int MOVED {8000}, STILL {600}, HOLD_MS {700};
+    mBars.clear();
+    int bestPad {-1}, bestAxis {-1}, bestDist {0};
+    for (size_t p {0}; p < mPads.size() && p < mRest.size(); ++p) {
+        for (size_t a {0}; a < mPads[p].axes.size() && a < mRest[p].size(); ++a) {
+            const int now {SDL_JoystickGetAxis(mPads[p].js, static_cast<int>(a))};
+            const int dist {std::abs(now - mRest[p][a])};
+            if (dist > bestDist) {
+                bestDist = dist;
+                bestPad = static_cast<int>(p);
+                bestAxis = static_cast<int>(a);
+            }
+        }
+    }
+    // the bars: each axis of the device that is moving (the first one before anything moves)
+    const int barPad {bestPad >= 0 && bestDist > MOVED ? bestPad : (mPads.empty() ? -1 : 0)};
+    if (barPad >= 0) {
+        mBarPad = barPad;
+        for (size_t a {0}; a < mPads[barPad].axes.size() && mBars.size() < 6; ++a) {
+            const int now {SDL_JoystickGetAxis(mPads[barPad].js, static_cast<int>(a))};
+            std::string name {_("Axis") + " " + std::to_string(a)};
+            for (auto& [step, json] : mGot)
+                if (json.find("\"axis\":" + std::to_string(a) + ",") != std::string::npos &&
+                    json.find("\"pad\":" + std::to_string(barPad) + ",") != std::string::npos)
+                    name = step == "left" || step == "right" ? _("Steering") :
+                           step == "gas" ? _("Gas") : step == "brake" ? _("Brake") :
+                           step == "clutch" ? _("Clutch") : step;
+            mBars.push_back({name, (now + 32768) / 65535.0f});
+        }
+    }
+    if (bestPad >= 0 && bestDist > MOVED) {
+        const int now {SDL_JoystickGetAxis(mPads[bestPad].js, bestAxis)};
+        if (bestPad == mHoldPad && bestAxis == mHoldAxis && std::abs(now - mHoldValue) < STILL) {
+            mHoldTime += deltaTime;
+            if (mHoldTime >= HOLD_MS) {
+                char guid[64];
+                SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(mPads[bestPad].js), guid, sizeof(guid));
+                const char* name {SDL_JoystickName(mPads[bestPad].js)};
+                const std::string json {"{\"pad\":" + std::to_string(bestPad) + ",\"axis\":" +
+                                        std::to_string(bestAxis) + ",\"rest\":" +
+                                        std::to_string(mRest[bestPad][bestAxis]) + ",\"value\":" +
+                                        std::to_string(now) + ",\"guid\":" + jsonQuote(guid) +
+                                        ",\"name\":" + jsonQuote(name ? name : "") + "}"};
+                mHoldPad = mHoldAxis = -1;
+                mHoldTime = 0;
+                calibrated(json);
+                return;
+            }
+        }
+        else {
+            mHoldPad = bestPad;
+            mHoldAxis = bestAxis;
+            mHoldValue = now;
+            mHoldTime = 0;
+        }
+    }
+    else {
+        mHoldPad = mHoldAxis = -1;
+        mHoldTime = 0;
+    }
+    mLeft -= deltaTime;
+    if (mLeft <= 0) // nothing held: this step is skipped (no clutch)
+        calibrated("");
+}
+
+void GuiTeknoArcade::calibrated(const std::string& json)
+{
+    Row& row {mRows[mCursor]};
+    if (!json.empty())
+        mGot.push_back({row.steps[mStep].first, json});
+    if (++mStep < row.steps.size()) {
+        mLeft = row.seconds * 1000;
+        showValue(row);
+        showSide();
+        return;
+    }
+    endCapture();
+    mBars.clear();
+    mMode = Mode::KEEP;
+    showValue(row);
+    showSide();
+    updateHelpPrompts();
+}
+
 void GuiTeknoArcade::render(const glm::mat4& parentTrans)
 {
     const float s {mScale};
@@ -844,6 +973,11 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
         const float y {140 * s + (i - mFirst) * rowH};
         const bool sel {i == mCursor};
         Renderer::getInstance()->setMatrix(trans);
+        if (row.type == "header") {
+            row.labelText->setPosition(x0 + 18 * s, y + rowH - row.labelText->getSize().y - 8 * s);
+            row.labelText->render(trans);
+            continue;
+        }
         if (sel)
             roundRect(trans, x0, y, w, rowH, GRAD_A, GRAD_B, true, 12 * s);
         row.iconImage->setColorShift(sel ? 0xFFFFFFFF : ICON);
@@ -964,6 +1098,19 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
         mSideText->render(trans);
         mSideItems->setPosition(sx + 4 * s, sy + 220 * s + mSideText->getSize().y);
         mSideItems->render(trans);
+        // a calibration: what each axis does right now, live
+        float by {sy + 230 * s + mSideText->getSize().y};
+        for (auto& [name, frac] : mBars) {
+            TextComponent label {name, Font::get(16 * s, FONT_REG), SOFT};
+            label.setPosition(sx, by);
+            label.render(trans);
+            by += 24 * s;
+            Renderer::getInstance()->setMatrix(trans);
+            roundRect(trans, sx, by, 480 * s, 14 * s, 0x2F2B42FF, 0x2F2B42FF, false, 7 * s);
+            const float fw {std::max(14.0f * s, 480 * s * std::clamp(frac, 0.0f, 1.0f))};
+            roundRect(trans, sx, by, fw, 14 * s, GRAD_A, GRAD_B, true, 7 * s);
+            by += 30 * s;
+        }
     }
     else {
         mSideText->setPosition(56 * s, 150 * s);
@@ -978,7 +1125,8 @@ std::vector<HelpPrompt> GuiTeknoArcade::getHelpPrompts()
     if (mMode == Mode::BUSY)
         return {HelpPrompt("b", _("stop"))};
     if (mMode == Mode::CAPTURE)
-        return {};
+        return mRows[mCursor].type == "calibrate" ? std::vector<HelpPrompt> {HelpPrompt("b", _("cancel"))} :
+                                                     std::vector<HelpPrompt> {};
     if (mMode == Mode::KEEP)
         return {HelpPrompt("a", _("keep")), HelpPrompt("b", _("discard"))};
     std::vector<HelpPrompt> prompts {HelpPrompt("up/down", _("choose"))};
@@ -986,7 +1134,7 @@ std::vector<HelpPrompt> GuiTeknoArcade::getHelpPrompts()
         const std::string& type {mRows[mCursor].type};
         if (type == "switch" || type == "choice")
             prompts.push_back(HelpPrompt("left/right", _("change")));
-        if (type != "info")
+        if (type != "info" && type != "header")
             prompts.push_back(HelpPrompt("a", _("select")));
     }
     prompts.push_back(HelpPrompt("b", _("back")));
