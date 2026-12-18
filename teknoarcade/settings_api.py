@@ -56,7 +56,8 @@ def page(pid: str) -> dict:
     if pid == "":
         rows = [row(i, "page", n, h) for i, n, h in ROOT]
         need = sum(1 for e, emu in launcher.load_data("emulators.yaml").items()
-                   if _emulator_state(e, emu, launcher.host_os())[0] not in ("Installed", "Windows only", "Linux only"))
+                   if emu.get("ship") != "user-download" and
+                   _emulator_state(e, emu, launcher.host_os())[0] not in ("Installed", "Windows only", "Linux only"))
         rows[4]["value"] = f"{need} need setup" if need else "Ready"
         return {"title": "Settings", "rows": rows}
     if pid == "controls":
@@ -96,7 +97,7 @@ def page(pid: str) -> dict:
         pads = _pads()
         rows = [row("h-dev", "header", name or (pads[0] if pads else "No wheel connected"))]
         rows += [row("wheel-cal", "calibrate", "Calibrate steering and pedals",
-                     "Turn and press when asked; the bars show what moves. Every emulator gets it when a game starts.",
+                     "Turn and press when asked; the bars show what moves. PC Arcade games read the wheel through it.",
                      steps=[list(st) for st in wheels.STEPS], seconds=8, value=wheels.summary(cal.get(name))),
                  row("wheel-buttons", "wizard", "Wheel buttons", "Press each button when asked. No such button? Wait, it skips.",
                      steps=[[b, f"PRESS {t.upper()}"] for b, t in wheels.BUTTONS], seconds=SKIP_SECONDS,
@@ -293,25 +294,26 @@ def page(pid: str) -> dict:
         return {"title": name, "rows": rows}
     if pid == "emulators":
         os_name = launcher.host_os()
-        ready, need = [], []
+        ready, need, optional = [], [], []
         for e, emu in launcher.load_data("emulators.yaml").items():
             state, how = _emulator_state(e, emu, os_name)
             if state.endswith(" only"):
                 continue  # can't run on this PC
             r = row(e, "info", emu.get("name") or EMU_NAMES.get(e, e), how, value=state, icon="videogame_asset")
-            (ready if state == "Installed" else need).append(r)
+            (ready if state == "Installed" else optional if emu.get("ship") == "user-download" else need).append(r)
         rows = [row("h-need", "header", "Need setup"),
                 row("install", "action", "Install the missing emulators", "From each project's official site",
                     confirm="Download and install the missing emulators?",
                     busy="Downloading the emulators... This can take a few minutes."), *need] if need else []
-        return {"title": "Emulators", "rows": rows + [row("h-ready", "header", "Ready"), *ready]}
+        return {"title": "Emulators", "rows": rows + [row("h-ready", "header", "Ready"), *ready] +
+                ([row("h-opt", "header", "Optional: tools you get yourself"), *optional] if optional else [])}
     if pid == "display":
         from . import display
         d = display.resolve(_settings())
         return {"title": "Display", "rows": [
             row("h-every", "header", "Every game"),
             row("shape", "choice", "Picture shape", "How games fill your screen. A game can differ: Games > Game settings",
-                value=d["shape"], choices=[["keep", "Keep the shape"], ["integer", "Sharpest (whole steps)"], ["stretch", "Fill the screen"]]),
+                value=d["shape"], choices=[["keep", "Keep the shape"], ["integer", "Sharpest (whole steps)"], ["stretch", "Fill the screen (not RetroArch yet)"]]),
             row("pixels", "choice", "Pixels", "Sharp keeps the arcade's pixels crisp; smooth blurs them a little",
                 value=d["pixels"], choices=[["sharp", "Sharp"], ["smooth", "Smooth"]]),
             row("scanlines", "switch", "CRT scanlines", "An arcade monitor's look, in RetroArch and MAME games", value=d["scanlines"]),
@@ -322,7 +324,7 @@ def page(pid: str) -> dict:
         d = display.resolve(_settings())
         return {"title": "Sound", "rows": [
             row("h-every", "header", "Every game"),
-            row("volume", "choice", "Game volume", "The volume games start at, in every emulator. A game can differ: Games > Game settings",
+            row("volume", "choice", "Game volume", "The volume games start at, in RetroArch, MAME, Supermodel and PC Arcade games. A game can differ: Games > Game settings",
                 value=str(d["volume"]), choices=[[str(v), f"{v}%"] for v in (0, 25, 50, 60, 70, 80, 90, 100)])]}
     if pid == "system":
         from .installer import update_available
@@ -564,7 +566,7 @@ def do(pid: str, rid: str, value=None) -> dict:
             buttons.update({b: wheels.source(inp["raw"]) for b, inp in got.items()})
             done = f"{name}: {len(got)} buttons saved."
         _save(settings)
-        return {"message": [done, "Every emulator gets it when a game starts."]}
+        return {"message": [done, "PC Arcade games get it when they start."]}
     if rid == "reset":
         settings = _settings()
         settings.pop("controls", None)
