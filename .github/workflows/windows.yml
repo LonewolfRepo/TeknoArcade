@@ -4,8 +4,16 @@ on:
   push:
     branches: [menu]
   workflow_dispatch:
+    inputs:
+      publish_run:
+        description: "Only publish this earlier run's build to the menu-builds branch (no new build)"
+        required: false
+permissions:
+  contents: write
+  actions: read
 jobs:
   build:
+    if: ${{ !inputs.publish_run }}
     runs-on: windows-2022
     timeout-minutes: 240
     steps:
@@ -41,3 +49,29 @@ jobs:
         with:
           name: teknoarcade-menu-windows
           path: "*.zip"
+
+  # The program and its Settings graphics on the menu-builds branch: the cabinet PC gets a new
+  # menu with a plain `git fetch` (its git login), no browser download of the artifact.
+  publish:
+    needs: build
+    if: ${{ always() && (needs.build.result == 'success' || inputs.publish_run) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: teknoarcade-menu-windows
+          path: art
+          run-id: ${{ inputs.publish_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Commit to menu-builds
+        run: |
+          set -e
+          cd art && unzip -q *.zip && cd ..
+          exe=$(find art -iname 'TeknoArcadeUI.exe' -o -iname 'ES-DE.exe' | head -1)
+          root=$(dirname "$exe")
+          mkdir out && cp "$exe" out/ && mkdir -p out/resources/graphics && cp -r "$root/resources/graphics/teknoarcade" out/resources/graphics/
+          cd out
+          git init -q -b menu-builds
+          git -c user.name=teknoarcade-ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=teknoarcade-ci -c user.email=ci@users.noreply.github.com commit -qm "menu build ${{ inputs.publish_run || github.run_id }} (${{ github.sha }})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" menu-builds
