@@ -5,3 +5,10 @@ wal-699a8d4-win64.zip: windowsarcadeloader upstream (github.com/aderumier/window
 GPL-3.0) at commit 699a8d4, built unchanged for Windows x64 (arcade-launcher.exe, payloads,
 systemprofiles; mount.exe not included: keep the installed one).
 sha256 c2b9072ed89356f3e3c84f617fc53bdcb3d0811f55293b011e6d2fba202e6eea
+
+payloads-699a8d4-fix1.zip: the payloads of 699a8d4 plus two shared fixes (patch in project
+files): WAL_DDRAW_SCALE's DirectDraw set-up at the game's first DirectDrawCreate, not under the
+loader lock (every 32-bit family); Mario Kart DX's API hooks (no D3D10WARP, fixed 1360x768 back
+buffer) for every build. WAL.DirectInput.dll built against .NET 2.0 (Microsoft's net35
+reference assemblies), as TMNT's Mono needs.
+sha256 c8fc1657a7fd9e07b97e48d0adfd608e2433eb2be2920103a2df9c330d457f19
