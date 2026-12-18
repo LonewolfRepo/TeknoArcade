@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import configparser
+import copy
+import functools
 import os
 import shutil
 import subprocess
@@ -45,8 +47,14 @@ def user_settings() -> dict:
     return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
 
 
-def load_data(name: str) -> dict:
+@functools.lru_cache(maxsize=None)
+def _data(name: str) -> dict:
     return yaml.safe_load(resources.files("teknoarcade").joinpath("data", name).read_text())
+
+
+def load_data(name: str) -> dict:
+    """A data file (read once per run; a copy, so a caller's change stays its own)."""
+    return copy.deepcopy(_data(name))
 
 
 def load_profile(path: str | Path) -> dict:
