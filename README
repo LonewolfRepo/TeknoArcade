@@ -1,2 +1,7 @@
 Test builds of windowsarcadeloader payloads (GPL-3.0, built from source; not for merging).
 wal_globalvr.dll: aderumier/windowsarcadeloader master + hercules stand-in (sha256 14cdf8fa2a4cc5c21f19fc855ad67c322a01c434a021c6333116a1abe285e860)
+
+wal-699a8d4-win64.zip: windowsarcadeloader upstream (github.com/aderumier/windowsarcadeloader,
+GPL-3.0) at commit 699a8d4, built unchanged for Windows x64 (arcade-launcher.exe, payloads,
+systemprofiles; mount.exe not included: keep the installed one).
+sha256 c2b9072ed89356f3e3c84f617fc53bdcb3d0811f55293b011e6d2fba202e6eea
