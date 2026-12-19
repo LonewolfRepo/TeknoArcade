@@ -45,6 +45,49 @@ def ask_install(game: str, key: str) -> bool:
     return choice == "ok"
 
 
+def unknown_version(profile: dict) -> str | None:
+    """The game's exe when windowsarcadeloader knows this game but not this copy's version (size and MD5)."""
+    from . import verify
+    import yaml
+    loader = Path(profile["rom"])
+    index_file = (library._wal_profiles() or Path("/nonexistent")) / "exe-index.yaml"
+    if loader.suffix.lower() != ".windowsloader" or not index_file.is_file() or not loader.is_file():
+        return None
+    ok, why = verify.check_wal(yaml.safe_load(index_file.read_text(encoding="utf-8")) or [], loader)
+    return loader.read_text(encoding="utf-8", errors="replace").strip() if not ok and "differs from every known" in why else None
+
+
+def version_ok(profile: dict) -> bool:
+    """Before a game the loader doesn't know in this version: say it may stop at an error screen (Mario Kart DX's
+    dongle check), Start anyway or Back. A Start anyway is kept for that copy, not asked again."""
+    exe = unknown_version(profile)
+    if not exe:
+        return True
+    import yaml
+    from . import verify
+    record = launcher.data_home() / "unknown-versions-ok.yaml"
+    seen = (yaml.safe_load(record.read_text(encoding="utf-8")) or []) if record.is_file() else []
+    digest = verify.md5(Path(profile["rom"]).parent / exe)
+    if digest in seen:
+        return True
+    try:
+        from . import controls_ui
+    except ImportError:
+        return True
+    scr = controls_ui.Screen()
+    scr.message(f"This version of {profile['name']} isn't supported", [
+        f"The arcade loader knows {profile['name']}, but not this copy's version of {exe.rsplit('/', 1)[-1]}.", "",
+        "It may stop at an error screen, such as a missing dongle or a crash. A version the loader supports works best.", "",
+        "B4 (OK)  Start anyway          B5 (Back)  Back to the menu"])
+    while (choice := scr.nav(timeout=120)) not in ("ok", "back"):
+        pass
+    controls_ui.pygame.quit()
+    if choice == "ok":
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(yaml.safe_dump(seen + [digest]), encoding="utf-8")
+    return choice == "ok"
+
+
 def install_or_stop(game: str, key: str) -> None:
     """Install a runtime the user said yes to; when it doesn't take, stop before a game that would hang without it."""
     from . import runtimes
@@ -213,6 +256,8 @@ def main(argv: list[str] | None = None) -> int:
                 for key in runtimes.missing(verbs, dump) if args.show_errors else []:
                     if ask_install(profile["name"], key):
                         install_or_stop(profile["name"], key)
+                if args.show_errors and not version_ok(profile):
+                    return 0
                 missing = library.fill_extras(dump)
                 if missing:
                     name = missing[0].rsplit("/", 1)[-1]
