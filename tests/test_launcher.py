@@ -20,6 +20,7 @@ def home(tmp_path, monkeypatch):
 
 
 def install(home, emu_id, exe):
+    exe = exe[0] if isinstance(exe, list) else exe
     p = home / "emulators" / emu_id / exe
     p.parent.mkdir(parents=True, exist_ok=True)
     # both names: tests prepare for a given OS, the UI for the host's
@@ -476,3 +477,24 @@ def test_curl_env_lets_windowsarcadeloader_download_when_revocation_servers_are_
     from pathlib import Path
     env = launcher.curl_env()
     assert (Path(env["CURL_HOME"]) / "_curlrc").read_text() == "ssl-revoke-best-effort\n"
+
+
+def test_menu_exe_renamed_or_stock(tmp_path, monkeypatch):
+    from teknoarcade import launcher
+    monkeypatch.setattr(launcher, "data_home", lambda: tmp_path)
+    monkeypatch.setattr(launcher, "user_settings", lambda: {})
+    emu = {"exe": {"windows": ["TeknoArcadeUI.exe", "ES-DE.exe"]}}
+    d = tmp_path / "emulators" / "es-de"; d.mkdir(parents=True); (d / "ES-DE.exe").touch()
+    assert launcher.find_exe("es-de", emu, "windows") == d / "ES-DE.exe"
+    (d / "TeknoArcadeUI.exe").touch()
+    assert launcher.find_exe("es-de", emu, "windows") == d / "TeknoArcadeUI.exe"
+
+
+def test_program_alone_missing_points_at_antivirus(home):
+    # the folder's other files there, the program gone (Avast quarantined arcade-launcher.exe)
+    emu = {"exe": {"windows": "arcade-launcher.exe"}}
+    folder = launcher.data_home() / "emulators" / "wal"
+    folder.mkdir(parents=True)
+    (folder / "payloads").mkdir()
+    with pytest.raises(launcher.LaunchError, match="antivirus"):
+        launcher.find_exe("wal", emu, "windows")

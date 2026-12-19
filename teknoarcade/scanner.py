@@ -34,7 +34,8 @@ def profile_for_file(path: str | Path, system: str | None, profiles_dir: str | P
     saved = Path(profiles_dir) / f"{system}-{_slug(path.stem)}.yaml"
     if saved.exists():
         return load_profile(saved)
-    return {"id": f"{system}-{_slug(path.stem)}", "name": path.stem, "system": system, "rom": str(path)}
+    name = path.parent.name if path.suffix.lower() == ".windowsloader" else path.stem  # a dump: its folder's name
+    return {"id": f"{system}-{_slug(path.stem)}", "name": name, "system": system, "rom": str(path)}
 
 
 def write_profiles(games: list[dict], profiles_dir: str | Path) -> list[Path]:

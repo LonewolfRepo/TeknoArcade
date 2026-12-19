@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import shlex
 import sys
-import textwrap
 import time
 from pathlib import Path
 
@@ -24,6 +23,81 @@ def profile_names(profiles_dir: Path) -> dict[str, str]:
     return names
 
 
+def ask_install(game: str, key: str) -> bool:
+    """The full-screen 'this game needs a runtime' prompt: True to install it now."""
+    from . import runtimes
+    try:
+        from . import controls_ui
+    except ImportError:
+        return False
+    rt = runtimes.RUNTIMES[key]
+    maker = rt["maker"].split()[0]
+    how = ("TeknoArcade can switch it on in Windows (it comes from Windows Update)" if not rt["files"] else
+           f"TeknoArcade can download it from {maker} (about {rt['size']}), check that {maker} signed it, and install it")
+    scr = controls_ui.Screen()
+    scr.message(f"{game} needs {'a' if maker != 'Microsoft' else 'a Microsoft'} runtime", [
+        f"It needs {rt['name']}, a free runtime that this PC doesn't have yet.", "",
+        f"{how}. Windows will ask you to allow the install. You only do this once; every game that needs it can use it.", "",
+        "B4 (OK)  Install it now          B5 (Back)  Not now"])
+    while (choice := scr.nav(timeout=120)) not in ("ok", "back"):
+        pass
+    controls_ui.pygame.quit()  # gone before the installer or the game: no frozen window left behind
+    return choice == "ok"
+
+
+def unknown_version(profile: dict) -> str | None:
+    """The game's exe when windowsarcadeloader knows this game but not this copy's version (size and MD5)."""
+    from . import verify
+    import yaml
+    loader = Path(profile["rom"])
+    index_file = (library._wal_profiles() or Path("/nonexistent")) / "exe-index.yaml"
+    if loader.suffix.lower() != ".windowsloader" or not index_file.is_file() or not loader.is_file():
+        return None
+    ok, why = verify.check_wal(yaml.safe_load(index_file.read_text(encoding="utf-8")) or [], loader)
+    return loader.read_text(encoding="utf-8", errors="replace").strip() if not ok and "differs from every known" in why else None
+
+
+def version_ok(profile: dict) -> bool:
+    """Before a game the loader doesn't know in this version: say it may stop at an error screen (Mario Kart DX's
+    dongle check), Start anyway or Back. A Start anyway is kept for that copy, not asked again."""
+    exe = unknown_version(profile)
+    if not exe:
+        return True
+    import yaml
+    from . import verify
+    record = launcher.data_home() / "unknown-versions-ok.yaml"
+    seen = (yaml.safe_load(record.read_text(encoding="utf-8")) or []) if record.is_file() else []
+    digest = verify.md5(Path(profile["rom"]).parent / exe)
+    if digest in seen:
+        return True
+    try:
+        from . import controls_ui
+    except ImportError:
+        return True
+    scr = controls_ui.Screen()
+    scr.message(f"This version of {profile['name']} isn't supported", [
+        f"The arcade loader knows {profile['name']}, but not this copy's version of {exe.rsplit('/', 1)[-1]}.", "",
+        "It may stop at an error screen, such as a missing dongle or a crash. A version the loader supports works best.", "",
+        "B4 (OK)  Start anyway          B5 (Back)  Back to the menu"])
+    while (choice := scr.nav(timeout=120)) not in ("ok", "back"):
+        pass
+    controls_ui.pygame.quit()
+    if choice == "ok":
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(yaml.safe_dump(seen + [digest]), encoding="utf-8")
+    return choice == "ok"
+
+
+def install_or_stop(game: str, key: str) -> None:
+    """Install a runtime the user said yes to; when it doesn't take, stop before a game that would hang without it."""
+    from . import runtimes
+    if not runtimes.install(key):
+        raise launcher.LaunchError(
+            f"{runtimes.RUNTIMES[key]['name']} didn't install, so {game} wasn't started. "
+            f"If Windows asked to allow the install, it needs a Yes. The details are in "
+            f"{launcher.data_home() / 'logs' / 'runtimes.log'}.")
+
+
 def show_error(title: str, log: Path | None, reason: str = "") -> None:
     """Full screen, so a failure started from the menu isn't a silent flash back to it."""
     lines = [reason] if reason else []
@@ -35,9 +109,10 @@ def show_error(title: str, log: Path | None, reason: str = "") -> None:
     except ImportError:
         return  # no pygame: the message above is all
     scr = controls_ui.Screen()
-    scr.message(title, [*(textwrap.shorten(line, 110) for line in lines),
+    scr.message(title, [*lines,
                         "", "Press any button to go back. Settings > Troubleshooting has the details."])
-    scr.nav()
+    scr.nav(timeout=60)  # never leaves the menu waiting on a screen nobody sees
+    controls_ui.pygame.quit()
 
 
 def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool, only: str | None = None) -> None:
@@ -115,20 +190,14 @@ def main(argv: list[str] | None = None) -> int:
                     status = "not installed"
                 print(f"{emu_id:22} {emu['ship']:14} {emu['license'][:28]:30} {status}")
         elif args.cmd in ("controls", "settings"):
-            from . import controls_ui
-            return controls_ui.main(page=getattr(args, "page", None))
+            print("Settings are inside the menu now: start it (python -m teknoarcade menu) and open the Settings tile.")
+            return 0
         elif args.cmd == "outputs":
             from . import feedback, outputs
             port = args.port or feedback.resolve({}, launcher.user_settings())["outputs"]["port"]
             sink = outputs.serial_sink(args.serial) if args.serial else None
             return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
         elif args.cmd == "menu":
-            if not launcher.user_settings().get("setup_done"):
-                try:
-                    from . import controls_ui
-                    controls_ui.first_run()
-                except ImportError:
-                    pass  # no pygame: straight to the menu
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             esde.brand(exe)
@@ -137,7 +206,8 @@ def main(argv: list[str] | None = None) -> int:
             esde.collections(esde_settings_file(exe))
             esde.set_command(esde_settings_file(exe))
             esde.customize(esde.default_path(exe).parent.parent / "themes" / "elementerial-es-de")
-            return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}))
+            return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}),
+                                  log=launcher.log_path().with_name("menu.log"))  # keeps the last game's log
         elif args.cmd == "update":
             import subprocess
             repo = Path(__file__).resolve().parent.parent
@@ -179,6 +249,23 @@ def main(argv: list[str] | None = None) -> int:
                 profile = launcher.load_profile(path)
             else:
                 profile = scanner.profile_for_file(path, args.system, profiles_dir)
+            if profile["system"] == "windows-arcade" and profile.get("rom"):
+                from . import runtimes
+                dump = Path(profile["rom"]).parent
+                verbs = library.wal_profile(dump)["tricks"] + runtimes.remembered(profile["id"])
+                for key in runtimes.missing(verbs, dump) if args.show_errors else []:
+                    if ask_install(profile["name"], key):
+                        install_or_stop(profile["name"], key)
+                if args.show_errors and not version_ok(profile):
+                    return 0
+                missing = library.fill_extras(dump)
+                if missing:
+                    name = missing[0].rsplit("/", 1)[-1]
+                    what = library.EXTRA_INFO.get(name.lower(), "a file its loader needs")
+                    more = f" (and {len(missing) - 1} more)" if len(missing) > 1 else ""
+                    raise launcher.LaunchError(
+                        f"{profile['name']} needs {name}{more}, {what}. This copy of the game doesn't have it. "
+                        f"Put it in {library.extras_dir()} once, and every game that needs it will find it there.")
             launch = launcher.prepare(profile, test_menu=args.test_menu)
             for w in launch.warnings:
                 print(f"warning: {w}", file=sys.stderr)
@@ -203,6 +290,14 @@ def main(argv: list[str] | None = None) -> int:
             finally:
                 if presence:
                     presence.close()
+            if profile["system"] == "windows-arcade" and launcher.log_path().exists():
+                from . import runtimes
+                found = runtimes.from_log(launcher.log_path().read_text(encoding="utf-8", errors="replace"))
+                runtimes.remember(profile["id"], found)
+                for key in runtimes.missing(found, Path(profile["rom"]).parent) if args.show_errors else []:  # seen only once it ran: offer it now
+                    if ask_install(profile["name"], key):
+                        install_or_stop(profile["name"], key)
+                        code = 0  # the error below would only repeat what was just fixed
             if code and time.monotonic() - started < 10 and args.show_errors:  # it never really started
                 show_error(f"{profile['name']} did not start", launcher.log_path())
             return code

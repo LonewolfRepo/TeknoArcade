@@ -30,7 +30,7 @@ _UNIQUE = {".nes": "nes", ".sfc": "snes", ".smc": "snes", ".z64": "n64", ".n64":
            ".cdi": "dreamcast", ".gdi": "dreamcast", ".xbe": "chihiro", ".sms": "mastersystem", ".gg": "gamegear",
            ".32x": "sega32x", ".pce": "pcengine", ".gb": "gb", ".gbc": "gbc", ".nds": "nds", ".vb": "virtualboy",
            ".ngp": "ngp", ".ngc": "ngpc", ".ws": "wswan", ".wsc": "wswanc", ".a26": "atari2600", ".a78": "atari7800",
-           ".lnx": "lynx", ".col": "colecovision", ".d64": "c64", ".adf": "amiga500", ".wbfs": "wii",
+           ".lnx": "lynx", ".d64": "c64", ".adf": "amiga500", ".wbfs": "wii",
            ".wua": "wiiu", ".rpx": "wiiu", ".3ds": "3ds", ".cci": "3ds", ".vpk": "psvita"}
 _ALIASES = [("nintendo entertainment system", "nes"), ("famicom", "nes"), ("super nintendo", "snes"),
             ("super famicom", "snes"), ("nintendo 64", "n64"), ("game boy advance", "gba"),
@@ -38,8 +38,12 @@ _ALIASES = [("nintendo entertainment system", "nes"), ("famicom", "nes"), ("supe
             ("ps2", "ps2"), ("playstation portable", "psp"), ("playstation", "psx"), ("ps1", "psx"), ("psx", "psx"), ("gamecube", "gamecube"),
             ("dreamcast", "dreamcast"), ("neo geo", "neogeo"), ("master system", "mastersystem"), ("game gear", "gamegear"),
             ("sega cd", "segacd"), ("mega cd", "segacd"), ("saturn", "saturn"), ("pc engine", "pcengine"),
-            ("turbografx", "pcengine"), ("wii u", "wiiu"), ("arcade", "mame")]
+            ("turbografx", "pcengine"), ("wii u", "wiiu"), ("arcade", "mame"), ("coleco", "colecovision")]
 _SKIP_DIRS = {"bepinex", "__macosx", ".git", "appdata", "node_modules", "$recycle.bin"}
+# a folder holding one of these is an emulator's or loader's own install: its files (BIOS, test discs) are no games
+_EMU_MARKERS = {"teknoparrotui.exe", "dolphin.exe", "retroarch.exe", "mame.exe", "pcsx2.exe", "pcsx2-qt.exe",
+                "duckstation-qt-x64-releaseltcg.exe", "ppsspp.exe", "flycast.exe", "supermodel.exe", "cemu.exe",
+                "rpcs3.exe", "xemu.exe", "es-de.exe", "teknoarcadeui.exe", "openparrotloader.exe", "openparrotloader64.exe"}
 
 # libretro-thumbnails playlists per system (github.com/libretro-thumbnails, one repository each)
 LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo - Super Nintendo Entertainment System",
@@ -72,6 +76,7 @@ _REGIONS = ["USA", "World", "Europe", "Japan"]
 def settings() -> dict:
     lib = dict(user_settings().get("library") or {})
     lib.setdefault("folders", [])
+    lib.setdefault("systems", {})  # folder -> the system the user chose for it (a folder without one: detected)
     lib["roms"] = Path(lib.get("roms") or data_home() / "roms")
     return lib
 
@@ -92,16 +97,69 @@ def system_for(path: Path, systems: dict) -> str | None:
     return None
 
 
-def find_games(folder: Path, skip=()) -> list[tuple[str, Path]]:
-    """(system, file or dump folder) for every game under folder; skip: folders not to enter (the menu's own)."""
+def _wal_profiles() -> Path | None:
+    """windowsarcadeloader's systemprofiles folder, if it is installed."""
+    from .launcher import find_exe, LaunchError
+    try:
+        exe = find_exe("windowsarcadeloader", load_data("emulators.yaml")["windowsarcadeloader"], "windows")
+    except LaunchError:
+        return None
+    return next((d / "systemprofiles" for d in (exe.parent, exe.parent.parent)  # next to the launcher, or above dist/
+                 if (d / "systemprofiles").is_dir()), None)
+
+
+def wal_index() -> dict[str, list[dict]]:
+    """windowsarcadeloader's known game executables (its exe-index.yaml), by file name in lower case."""
+    import yaml
+    f = (_wal_profiles() or Path("/nonexistent")) / "exe-index.yaml"
+    index = {}
+    for e in (yaml.safe_load(f.read_text(encoding="utf-8")) if f.is_file() else None) or []:
+        index.setdefault(e["exe"].rsplit("/", 1)[-1].lower(), []).append(e)
+    return index
+
+
+def wal_game(root: Path, name: str, index: dict, loose: bool = False) -> dict | None:
+    """The exe-index entry of a dump without its .windowsloader file: its exe by name and size, a marker file if several."""
+    def has(rel, size):
+        try:
+            return (root / rel).stat().st_size == size
+        except OSError:
+            return False
+    hits = [e for e in index.get(name.lower(), []) if has(e["exe"], e["size"])]
+    if len(hits) > 1:
+        hits = [e for e in hits if e.get("marker") and has(e["marker"], e["marker_size"])]
+    if not hits and (loose or root.name.lower().endswith(".teknoparrot")):
+        # a TeknoParrot dump: often another revision of the exe (Mario Kart DX's, 400 KB smaller): its name alone, if only one game has it
+        by_name = [e for e in index.get(name.lower(), []) if "/" not in e["exe"] and (root / e["exe"]).is_file()]
+        hits = by_name if len({e["game"] for e in by_name}) == 1 else []
+    return hits[0] if len(hits) == 1 or (hits and len({e["game"] for e in hits}) == 1) else None  # shortcut: no MD5 check (size + name + marker), add it if a false match shows up
+
+
+def find_games(folder: Path, skip=(), system: str | None = None) -> list[tuple[str, Path]]:
+    """(system, file or dump folder) for every game under folder; skip: folders not to enter (the menu's own);
+    system: the one the user chose for the folder, nothing detected."""
     systems = load_data("systems.yaml")
+    if system:
+        return _games_of(folder, system, systems, {Path(p).resolve() for p in skip})
     exts = set(_UNIQUE) | {e.lower() for s in systems.values() for e in s.get("extensions") or []}
     skip = {Path(p).resolve() for p in skip}
-    found = []
+    found, index = [], wal_index()
     for root, dirs, files in os.walk(folder):
         here = Path(root)
         if any(f.lower().endswith(".windowsloader") for f in files):  # windowsarcadeloader dump: the whole folder
             found.append(("windows-arcade", here))
+            dirs[:] = []
+            continue
+        game = next((g for f in files if f.lower() in index and (g := wal_game(here, f, index))), None)
+        # shortcut: only dumps whose exe sits at their root (most); a nested exe needs the root found from its path
+        if game and "/" not in game["exe"]:  # a dump with no .windowsloader file, known by its exe
+            found.append(("windows-arcade", here))
+            dirs[:] = []
+            continue
+        if any(f.lower() in _EMU_MARKERS for f in files):  # e.g. TeknoParrot's Triforce BIOS segaboot.gcm
+            dirs[:] = []
+            continue
+        if here.name.lower().endswith(".teknoparrot"):  # a PC arcade dump: its data files are no console games
             dirs[:] = []
             continue
         dirs[:] = sorted(d for d in dirs if d.lower() not in _SKIP_DIRS and not d.startswith(".")
@@ -111,6 +169,26 @@ def find_games(folder: Path, skip=()) -> list[tuple[str, Path]]:
             sid = system_for(f, systems) if f.suffix.lower() in exts else None  # most files: no game extension
             if sid:
                 found.append((sid, f))
+    return found
+
+
+def _games_of(folder: Path, sid: str, systems: dict, skip: set) -> list[tuple[str, Path]]:
+    """The games of a folder the user said holds `sid` games."""
+    if sid == "windows-arcade":  # the folder is one game, or each folder in it is
+        index = wal_index()
+        known = lambda d: any(d.glob("*.windowsloader")) or any(
+            f.is_file() and f.name.lower() in index and wal_game(d, f.name, index, loose=True) for f in d.iterdir())
+        dirs = [folder] if known(folder) else [d for d in sorted(folder.iterdir()) if d.is_dir() and known(d)]
+        return [(sid, d) for d in dirs]
+    exts = {e.lower() for e in systems.get(sid, {}).get("extensions") or []} | {e for e, s in _UNIQUE.items() if s == sid}
+    found = []
+    for root, dirs, files in os.walk(folder):
+        if any(f.lower() in _EMU_MARKERS for f in files) or Path(root).name.lower().endswith(".teknoparrot"):
+            dirs[:] = []
+            continue
+        dirs[:] = sorted(d for d in dirs if d.lower() not in _SKIP_DIRS and not d.startswith(".")
+                         and (Path(root) / d).resolve() not in skip)
+        found += [(sid, Path(root) / f) for f in sorted(files) if Path(f).suffix.lower() in exts]
     return found
 
 
@@ -132,20 +210,73 @@ def _link(src: Path, dst: Path) -> str:
         return "symlink"
 
 
+_MIRROR = "# TeknoArcade: links to "
+
+
+def _mirror(src: Path, dst: Path) -> str:
+    """A PC arcade dump: a folder of links to its files plus our own .windowsloader file, so the dump stays
+    untouched and files it lacks can be added beside the links."""
+    marker = next(src.glob("*.windowsloader"), None)
+    if marker:
+        exe = next(l.strip() for l in marker.read_text(encoding="utf-8", errors="replace").splitlines()
+                   if l.strip() and not l.strip().startswith("#"))
+        game = {"game": marker.stem, "exe": exe}
+    else:
+        game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index(), loose=True)))
+    dst.mkdir(parents=True, exist_ok=True)  # a game taken out before keeps what it wrote here
+    for f in src.iterdir():
+        if f != marker and f.name.lower() not in _SYSTEM_DIRS and not (dst / f.name).exists():
+            _link(f, dst / f.name)
+    (dst / f"{game['game']}.windowsloader").write_text(f"{_MIRROR}{src}\n{game['exe']}\n", encoding="utf-8")
+    return "links"
+
+
+_SYSTEM_DIRS = {"$recycle.bin", "system volume information"}  # a dump copied from a whole drive brings these
+
+
+def _wal_name(gid: str, fallback: str | None = None) -> str:
+    """A game's folder name: the loader profile's name ("Mario Kart Arcade GP DX"), else fallback or its id title-cased."""
+    import yaml
+    f = next((_wal_profiles() or Path("/nonexistent")).glob(f"*/{gid}.yaml"), None)
+    name = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("name") if f else None
+    return re.sub(r'[<>"/\\|?*]', "", str(name or fallback or gid.replace("-", " ").title()).replace(":", " -")).strip()
+
+
+def _dump_id(src: Path) -> str | None:
+    marker = next(src.glob("*.windowsloader"), None)
+    if marker:
+        return marker.stem
+    game = next((g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index(), loose=True))), None)
+    return game and game["game"]
+
+
+def _menu_ids(roms: Path) -> set[str]:
+    return {m.stem for m in (roms / "windows-arcade").glob("*/*.windowsloader")}
+
+
 def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[tuple[str, Path]]:
     """Link every game of the library folders (or only one of them) into the ROM folder; what was added."""
     lib = settings()
     roms, added = Path(roms or lib["roms"]), []
+    # the files the menu already holds, wherever the user put them: a game moved to the right system's folder stays there
+    placed = {(st.st_dev, st.st_ino) for f in (roms.glob("*/*") if roms.is_dir() else []) if f.is_file() and (st := f.stat())}
     for folder in map(Path, [only] if only else lib["folders"]):
         if not folder.is_dir():
             log(f"missing folder: {folder}")
             continue
-        for sid, src in find_games(folder, skip=[roms]):
+        for sid, src in find_games(folder, skip=[roms], system=lib["systems"].get(str(folder))):
             dst = roms / sid / src.name
-            if dst.exists() or dst.is_symlink():
+            if sid == "windows-arcade" and src.is_dir():
+                gid = _dump_id(src)
+                if gid in _menu_ids(roms):
+                    continue  # the menu already has this game (e.g. a set-up copy with its input patch)
+                dst = roms / sid / _wal_name(gid, src.name)  # named after the game, not the download's folder
+                if dst.is_symlink() or (dst / f"{gid}.windowsloader").exists():
+                    continue  # (a folder left by a game taken out, with only what it wrote: filled again)
+            elif dst.exists() or dst.is_symlink() or (src.stat().st_dev, src.stat().st_ino) in placed:
                 continue
             try:
-                how = _link(src, dst)
+                how = _link(src, dst) if not (sid == "windows-arcade" and src.is_dir()) else _mirror(src, dst)
             except OSError as e:
                 log(f"could not add {src.name}: {e}")
                 continue
@@ -163,13 +294,29 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
     lib = settings()
     roms, removed = Path(roms or lib["roms"]), 0
     src_dir = Path(os.path.realpath(folder))
-    inside = lambda p: p == src_dir or src_dir in p.parents
+    # TeknoArcade's own folders (its data, its install with games\ copies) hold set-up games: a broad Remove keeps them
+    own = [Path(os.path.realpath(p)) for p in (data_home(), Path(__file__).parents[1])]
+    inside = lambda p: (p == src_dir or src_dir in p.parents) and not any(o == p or o in p.parents for o in own)
     hard = {}  # (device, inode) -> the menu's hard link: its source is found by walking the folder
     # every link the menu holds, whatever rule made it (rules change; a removed folder leaves nothing)
     for dst in (roms.glob("*/*") if roms.is_dir() else []):
         try:
+            marker = next(dst.glob("*.windowsloader"), None) if dst.is_dir() and not _is_link(dst) else None
+            head = marker.read_text(encoding="utf-8").partition("\n")[0] if marker else ""
+            if head.startswith(_MIRROR):
+                if inside(Path(os.path.realpath(head[len(_MIRROR):]))):
+                    for c in dst.iterdir():  # links only: the game's own files stay where they are
+                        if c.is_symlink() or _is_link(c):
+                            c.unlink() if c.is_symlink() else os.rmdir(c)  # rmdir: the junction only
+                        elif c.is_file() and (c.stat().st_nlink > 1 or c == marker):
+                            c.unlink()
+                    # what the game or TeknoArcade wrote here (saves, settings, extra files) stays, off the menu
+                    if not any(dst.iterdir()):
+                        os.rmdir(dst)
+                    removed += 1
+                continue
             real = Path(os.path.realpath(dst))
-            if real != Path(os.path.realpath(dst.parent)) / dst.name:  # a symlink or junction
+            if _is_link(dst):
                 if inside(real):
                     dst.unlink() if dst.is_symlink() else os.rmdir(dst)  # rmdir: the junction only
                     removed += 1
@@ -196,8 +343,111 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
     data = user_settings()
     folders = data.setdefault("library", {}).setdefault("folders", [])
     data["library"]["folders"] = [f for f in folders if f != folder]
+    (data["library"].get("systems") or {}).pop(folder, None)
     path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return removed
+
+
+def _is_link(p: Path) -> bool:
+    return Path(os.path.realpath(p)) != Path(os.path.realpath(p.parent)) / p.name  # a symlink or junction
+
+
+# --- extra files a game's loader profile takes from its dump (codecs, cabinet DLLs) --------------
+EXTRA_INFO = {"ir50_32.dll": "the Indeo 5 video codec, for its movies",
+              "msvcr71.dll": "the Visual C++ 2003 runtime", "msvcp71.dll": "the Visual C++ 2003 runtime",
+              "mfc71.dll": "the Visual C++ 2003 MFC runtime"}
+
+
+def extras_dir() -> Path:
+    """One folder for files games lack: what is dropped here once serves every game that needs it."""
+    d = data_home() / "extra-files"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def wal_profile(dump: Path) -> dict:
+    """The game's windowsarcadeloader profile (system layer, then the user's), as far as TeknoArcade reads it."""
+    import yaml
+    marker, profiles = next(dump.glob("*.windowsloader"), None), _wal_profiles()
+    out = {"files": {}, "tricks": []}
+    if not marker or not profiles:
+        return out
+    for layer in (profiles, profiles.parent / "userprofiles"):  # the user's layer can add files
+        for f in layer.glob(f"*/{marker.stem}.yaml"):
+            d = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            out["files"].update(d.get("files") or {})
+            out["tricks"] += [t for t in (d.get("tricks") or []) + (d.get("prefix_tricks") or []) if isinstance(t, str)]
+    return out
+
+
+def needed_extras(dump: Path) -> list[str]:
+    """The files (paths in the dump) the game's windowsarcadeloader profiles take from its dump."""
+    files = wal_profile(dump)["files"]
+    return [v.split("/", 1)[1] for v in files.values() if isinstance(v, str) and v.startswith("{dump}/")]
+
+
+def _find_file(name: str, folders) -> Path | None:
+    name = name.lower()
+    for folder in folders:
+        for root, dirs, files in os.walk(folder):
+            dirs[:] = [d for d in dirs if d.lower() not in _SKIP_DIRS and not d.startswith(".")]
+            hit = next((f for f in files if f.lower() == name), None)
+            if hit:
+                return Path(root) / hit
+    return None
+
+
+def fill_extras(dump: Path, log=print) -> list[str]:
+    """Put in the files the game's profile wants from its dump and this copy lacks, found by name in the
+    extra-files folder, the game's own download, the library folders and Windows; the ones still missing."""
+    missing = [rel for rel in needed_extras(dump) if not (dump / rel).exists()]
+    if _is_link(dump):  # a dump of the user's own (a junction): never written into
+        return missing
+    _add_codecs(dump, log)
+    if not missing:
+        return missing
+    marker = next(dump.glob("*.windowsloader")).read_text(encoding="utf-8").partition("\n")[0]
+    own = [Path(marker[len(_MIRROR):])] if marker.startswith(_MIRROR) else []
+    windir = os.environ.get("WINDIR")
+    where = [extras_dir(), *own, *(p for p in map(Path, settings()["folders"]) if p.is_dir()),
+             *([Path(windir) / "SysWOW64", Path(windir) / "System32"] if windir else [])]
+    still = []
+    for rel in missing:
+        found = _find_file(rel.rsplit("/", 1)[-1], where)
+        if not found:
+            still.append(rel)
+            continue
+        _put(found, dump / rel)
+        log(f"{dump.name}: {rel} from {found}")
+    return still
+
+
+def _put(found: Path, target: Path):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(found, target)
+    except OSError:
+        shutil.copy2(found, target)  # another drive
+
+
+# Video codecs the loader installs for a game when they sit next to its exe (windowsarcadeloader's vfw.rs),
+# with the names they have in the extra-files folder (Indeo XP's Indeo 4 decoder is ir41_32.ax)
+CODECS = {"ir50_32.dll": ("ir50_32.dll",), "ir41_32.dll": ("ir41_32.dll", "ir41_32.ax"), "ir32_32.dll": ("ir32_32.dll",)}
+
+
+def _add_codecs(dump: Path, log):
+    """The extra-files folder's video codecs next to the game's exe, for any game whose movies need one."""
+    marker = next(dump.glob("*.windowsloader"), None)
+    lines = marker.read_text(encoding="utf-8", errors="replace").splitlines() if marker else []
+    exe = next((l.strip() for l in lines if l.strip() and not l.strip().startswith("#")), "")
+    folder = (dump / exe.replace("\\", "/")).parent
+    if not exe or not folder.resolve().is_relative_to(dump.resolve()):  # a linked folder: the user's own files
+        return
+    for name, sources in CODECS.items():
+        found = next(filter(None, (_find_file(s, [extras_dir()]) for s in sources)), None)
+        if found and not (folder / name).exists():
+            _put(found, folder / name)
+            log(f"{dump.name}: {name} from {found}")
 
 
 def broad(folder: Path) -> bool:
@@ -310,7 +560,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
     return saved
 
 
-def add_folder(folder: str | Path) -> None:
+def add_folder(folder: str | Path, system: str | None = None) -> None:
     import yaml
     path = data_home() / "settings.yaml"
     data = user_settings()
@@ -319,5 +569,7 @@ def add_folder(folder: str | Path) -> None:
     folder = str(Path(folder).resolve())
     if folder not in folders:
         folders.append(folder)
+    if system:
+        lib.setdefault("systems", {})[folder] = system
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")

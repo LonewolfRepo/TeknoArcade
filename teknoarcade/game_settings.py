@@ -207,6 +207,19 @@ def options_for(profile: dict) -> list[Option]:
     return []
 
 
+def _game_files(folder: Path, exts: set, depth: int = 3) -> list[Path]:
+    """Game files under a system's folder. A folder that holds one is a game: not searched further
+    (a PC game's thousands of files), and nothing deeper than `depth` (Settings opens at once)."""
+    import os
+    out = []
+    for root, dirs, files in os.walk(folder):
+        hits = [Path(root) / f for f in files if Path(f).suffix.lower() in exts]
+        out += hits
+        if hits or Path(root).relative_to(folder).parts.__len__() >= depth:
+            dirs.clear()
+    return sorted(out)
+
+
 def games(roms: Path, profiles_dir: Path | None = None) -> list[tuple[str, Path, dict]]:
     """(name, profile file, profile) for every game in the ROM folder and every saved profile."""
     profiles_dir = profiles_dir or data_home() / "profiles"
@@ -228,8 +241,8 @@ def games(roms: Path, profiles_dir: Path | None = None) -> list[tuple[str, Path,
         folder = roms / sid
         if not exts or not folder.is_dir() or sid == "pc":  # store games: no emulator settings
             continue
-        for f in sorted(folder.rglob("*")):
-            if f.suffix.lower() in exts and key(f) not in roms_seen:
+        for f in _game_files(folder, exts):
+            if key(f) not in roms_seen:
                 path = profiles_dir / f"{sid}-{scanner._slug(f.stem)}.yaml"
                 if path not in seen:
                     seen.add(path)

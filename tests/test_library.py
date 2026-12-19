@@ -30,6 +30,8 @@ def test_find_games(tmp_path):
     make(src / "TMNT" / "BepInEx" / "plugin.zip")
     make(src / "TeknoArcade" / "tools.zip")          # "arcade" inside a word is no system
     make(src / "jre" / "legal" / "LICENSE.md")         # .md is Markdown unless the folder says Mega Drive
+    make(src / "TeknoParrotUi-2" / "TeknoParrotUi.exe")  # an emulator's own install: its BIOS is no game
+    make(src / "TeknoParrotUi-2" / "CrediarDolphin" / "Sys" / "Triforce" / "segaboot.gcm")
     found = {(s, p.relative_to(src).as_posix()) for s, p in library.find_games(src)}
     assert found == {("nes", "NES ROMS/Super Mario Bros.zip"), ("nes", "loose/Zelda.nes"),
                      ("mame", "MAME/sf2.zip"), ("windows-arcade", "TMNT")}
@@ -160,3 +162,140 @@ def test_store_games(tmp_path):
     assert stores.sync(roms, log=lambda m: None, found=found) == []      # nothing new the second time
     stores.sync(roms, log=lambda m: None, found=found[:1])               # the others were uninstalled
     assert [p.name for p in (roms / "pc").iterdir()] == ["Portal 2.pcgame"]
+
+
+def test_dump_known_by_its_exe(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml",
+         "- {game: batman, exe: sdaemon.exe, size: 5, md5: x}\n- {game: other, exe: game.exe, size: 1, md5: y}\n")
+    src = tmp_path / "Downloads"
+    make(src / "Batman" / "sdaemon.exe", "12345")
+    make(src / "Batman" / "Movies" / "intro.zip")
+    make(src / "Fake" / "sdaemon.exe", "1234")  # another size: not Batman
+    assert [(s, p.name) for s, p in library.find_games(src)] == [("windows-arcade", "Batman")]
+    roms = tmp_path / "roms"
+    library.sync(roms, log=lambda m: None, only=str(src))
+    dump = roms / "windows-arcade" / "Batman"  # named after the game id
+    assert (dump / "batman.windowsloader").read_text().splitlines()[1] == "sdaemon.exe"
+    assert (dump / "Movies" / "intro.zip").exists() and (dump / "sdaemon.exe").read_text() == "12345"
+    assert sorted(p.name for p in (src / "Batman").iterdir()) == ["Movies", "sdaemon.exe"]  # the dump untouched
+    make(dump / "F" / "settings.dat", "the game's own save")  # written by the game on its first run
+    assert library.remove_folder(str(src), roms, log=lambda m: None) == 1
+    assert [p.name for p in dump.iterdir()] == ["F"] and (src / "Batman" / "Movies" / "intro.zip").exists()
+    library.sync(roms, log=lambda m: None, only=str(src))  # added again: its save is still there
+    assert (dump / "batman.windowsloader").exists() and (dump / "F" / "settings.dat").read_text() == "the game's own save"
+
+
+def test_remove_keeps_teknoarcades_own_games(tmp_path, home):
+    roms = tmp_path / "roms"
+    mine = home / "games" / "TMNT"  # a set-up copy inside TeknoArcade's own folder
+    make(mine / "tmnt.windowsloader")
+    (roms / "windows-arcade").mkdir(parents=True)
+    os.symlink(mine, roms / "windows-arcade" / "TMNT")
+    assert library.remove_folder(str(tmp_path), roms, log=lambda m: None) == 0
+    assert (roms / "windows-arcade" / "TMNT").exists()
+
+
+def test_sync_skips_a_game_the_menu_has(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml", "- {game: tmnt, exe: TMNT.exe, size: 3, md5: x}\n")
+    roms = tmp_path / "roms"
+    make(roms / "windows-arcade" / "TMNT" / "tmnt.windowsloader", "TMNT.exe")  # the set-up copy
+    src = tmp_path / "Downloads"
+    make(src / "TMNT (1.59)" / "TMNT.exe", "abc")  # the original download of the same game
+    assert library.sync(roms, log=lambda m: None, only=str(src)) == []
+
+
+def test_extra_files_found_for_every_game(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml", "- {game: jla, exe: JLA.exe, size: 3, md5: x}\n")
+    make(wal / "systemprofiles" / "globalvr" / "jla.yaml",
+         'files:\n  ir50_32.dll: "{dump}/System Files/ir50_32.dll"\n  x.dll: "{payloads}/x.dll"\n')
+    src = tmp_path / "Downloads"
+    make(src / "JLA" / "JLA.exe", "abc")
+    roms = tmp_path / "roms"
+    library.sync(roms, log=lambda m: None, only=str(src))
+    dump = roms / "windows-arcade" / "JLA"  # no profile name: the download folder's
+    assert library.fill_extras(dump, log=lambda m: None) == ["System Files/ir50_32.dll"]  # nowhere yet
+    make(library.extras_dir() / "IR50_32.DLL", "codec")  # dropped once, any case
+    assert library.fill_extras(dump, log=lambda m: None) == []
+    assert (dump / "System Files" / "ir50_32.dll").read_text() == "codec"
+    assert not (src / "JLA" / "System Files").exists()  # the download untouched
+    make(library.extras_dir() / "ir41_32.ax", "indeo 4")  # Indeo XP's name: any game's movies get it
+    library.fill_extras(dump, log=lambda m: None)
+    assert (dump / "ir41_32.dll").read_text() == "indeo 4" and not (src / "JLA" / "ir41_32.dll").exists()
+
+
+def test_runtimes_from_profile_tricks(tmp_path, home):
+    from teknoarcade import runtimes
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "unis" / "after-dark.yaml", "tricks: [d3dx9_43, vcrun2008]\nprefix_tricks: [dotnet20]\n")
+    dump = tmp_path / "AD"
+    make(dump / "after-dark.windowsloader", "GamePlayer.exe")
+    verbs = library.wal_profile(dump)["tricks"]
+    assert runtimes.for_verbs(verbs + ["vcrun2019", "vcrun2022"]) == ["vcrun2008", "dotnet35", "vcrun2022"]
+
+
+def test_runtimes_wal_reported(tmp_path, home):
+    from teknoarcade import runtimes
+    log = "x\nlauncher: runtimes: install on this PC if the game needs them: physx: NVIDIA PhysX System Software; vcrun2005: the Visual C++ 2005 redistributable\n"
+    assert runtimes.from_log(log) == ["physx", "vcrun2005"]
+    assert runtimes.from_log("nothing") == []
+    runtimes.remember("windows-arcade-jla", ["physx"])
+    assert runtimes.remembered("windows-arcade-jla") == ["physx"]
+
+
+def test_physx_not_offered_when_the_game_has_its_own(tmp_path, monkeypatch):
+    from teknoarcade import runtimes
+    monkeypatch.setattr(runtimes, "installed", lambda k: False)
+    make(tmp_path / "JLA" / "PhysXCore.dll")
+    assert runtimes.missing(["physx", "vcrun2008"], tmp_path / "JLA") == ["vcrun2008"]
+    # the loader names PhysX for every game: only a game importing PhysXLoader.dll gets it
+    (tmp_path / "MKDX").mkdir()
+    (tmp_path / "MKDX" / "game.exe").write_bytes(b"MZ d3d10.dll")
+    assert runtimes.missing(["physx"], tmp_path / "MKDX") == []
+    (tmp_path / "Batman").mkdir()
+    (tmp_path / "Batman" / "game.exe").write_bytes(b"MZ PhysXLoader.dll")
+    assert runtimes.missing(["physx"], tmp_path / "Batman") == ["physx"]
+
+
+def test_pc_dump_data_files_are_no_console_games(tmp_path, home):
+    make(tmp_path / "MKDX" / "MKDXUSA.teknoparrot" / "Data" / "stage" / "JR_HIT.col")  # a track's collision mesh
+    make(tmp_path / "Coleco" / "Frogger.col")
+    assert library.find_games(tmp_path) == [("colecovision", tmp_path / "Coleco" / "Frogger.col")]
+
+
+def test_teknoparrot_dump_with_another_exe_revision(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml", "- {game: mario-kart-arcade-gp-dx, exe: MK_AGP3_FINAL.exe, size: 9, md5: x}\n")
+    make(tmp_path / "MKDXUSA.teknoparrot" / "MK_AGP3_FINAL.exe", "other")
+    make(tmp_path / "Other" / "MK_AGP3_FINAL.exe", "other")  # outside a TeknoParrot dump: size must match
+    assert library.find_games(tmp_path) == [("windows-arcade", tmp_path / "MKDXUSA.teknoparrot")]
+    make(wal / "systemprofiles" / "globalvr" / "jla.yaml", 'name: "Justice League: Heroes United"\n')
+    assert library._wal_name("jla") == "Justice League - Heroes United"
+    assert library._wal_name("mario-kart-arcade-gp-dx") == "Mario Kart Arcade Gp Dx"  # no profile: its id
+
+
+def test_a_game_moved_to_another_system_stays_there(tmp_path, home):
+    src, roms = tmp_path / "Downloads", tmp_path / "roms"
+    make(src / "Coleco" / "Game.col")
+    assert [d for _, d in library.sync(roms, log=lambda m: None, only=str(src))] == [roms / "colecovision" / "Game.col"]
+    (roms / "msx").mkdir()
+    (roms / "colecovision" / "Game.col").rename(roms / "msx" / "Game.col")  # the user's fix: really an MSX game
+    assert library.sync(roms, log=lambda m: None, only=str(src)) == []
+
+
+def test_pc_arcade_folder_chosen_by_the_user(tmp_path, home):
+    wal = home / "emulators" / "windowsarcadeloader"
+    make(wal / "arcade-launcher.exe")
+    make(wal / "systemprofiles" / "exe-index.yaml", "- {game: jla, exe: JLA.exe, size: 9, md5: x}\n")
+    make(tmp_path / "Arcade" / "Justice League" / "JLA.exe", "another revision")
+    make(tmp_path / "Arcade" / "Justice League" / "Data" / "x.col")
+    make(tmp_path / "Arcade" / "Not a game" / "readme.txt")
+    assert library.find_games(tmp_path / "Arcade", system="windows-arcade") == [("windows-arcade", tmp_path / "Arcade" / "Justice League")]
+    assert library.find_games(tmp_path / "Arcade" / "Justice League", system="windows-arcade") == [("windows-arcade", tmp_path / "Arcade" / "Justice League")]
