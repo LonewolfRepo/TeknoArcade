@@ -254,7 +254,13 @@ def test_physx_not_offered_when_the_game_has_its_own(tmp_path, monkeypatch):
     monkeypatch.setattr(runtimes, "installed", lambda k: False)
     make(tmp_path / "JLA" / "PhysXCore.dll")
     assert runtimes.missing(["physx", "vcrun2008"], tmp_path / "JLA") == ["vcrun2008"]
-    assert runtimes.missing(["physx"], tmp_path) == ["physx"]
+    # the loader names PhysX for every game: only a game importing PhysXLoader.dll gets it
+    (tmp_path / "MKDX").mkdir()
+    (tmp_path / "MKDX" / "game.exe").write_bytes(b"MZ d3d10.dll")
+    assert runtimes.missing(["physx"], tmp_path / "MKDX") == []
+    (tmp_path / "Batman").mkdir()
+    (tmp_path / "Batman" / "game.exe").write_bytes(b"MZ PhysXLoader.dll")
+    assert runtimes.missing(["physx"], tmp_path / "Batman") == ["physx"]
 
 
 def test_pc_dump_data_files_are_no_console_games(tmp_path, home):

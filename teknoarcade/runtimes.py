@@ -70,10 +70,20 @@ def installed(key: str) -> bool:
     return False
 
 
+def uses_system_physx(game_dir: Path | None) -> bool:
+    """Whether the game's programs import PhysXLoader.dll and it carries no PhysX engine of its own. The loader
+    names PhysX for every game ("if the game needs them"), so its line alone is no reason to install it."""
+    if not game_dir or not game_dir.is_dir():
+        return True  # nothing to look at: keep the loader's word
+    files = [f for f in list(game_dir.iterdir()) + list(game_dir.glob("*/*")) if f.is_file()]
+    if any(f.name.lower() == "physxcore.dll" for f in files):
+        return False
+    return any(b"physxloader" in f.read_bytes().lower() for f in files if f.suffix.lower() in (".exe", ".dll", ".dlo"))
+
+
 def missing(verbs, game_dir: Path | None = None) -> list[str]:
-    """Installer runtimes the game needs and this PC lacks; PhysX not when the game carries its own engine."""
-    own = {f.name.lower() for f in game_dir.iterdir()} if game_dir and game_dir.is_dir() else set()
-    return [k for k in for_verbs(verbs) if not installed(k) and not (k == "physx" and "physxcore.dll" in own)]
+    """Installer runtimes the game needs and this PC lacks."""
+    return [k for k in for_verbs(verbs) if not installed(k) and not (k == "physx" and not uses_system_physx(game_dir))]
 
 
 _WAL_SAYS = "runtimes: install on this PC if the game needs them: "
