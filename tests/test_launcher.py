@@ -488,3 +488,13 @@ def test_menu_exe_renamed_or_stock(tmp_path, monkeypatch):
     assert launcher.find_exe("es-de", emu, "windows") == d / "ES-DE.exe"
     (d / "TeknoArcadeUI.exe").touch()
     assert launcher.find_exe("es-de", emu, "windows") == d / "TeknoArcadeUI.exe"
+
+
+def test_program_alone_missing_points_at_antivirus(home):
+    # the folder's other files there, the program gone (Avast quarantined arcade-launcher.exe)
+    emu = {"exe": {"windows": "arcade-launcher.exe"}}
+    folder = launcher.data_home() / "emulators" / "wal"
+    folder.mkdir(parents=True)
+    (folder / "payloads").mkdir()
+    with pytest.raises(launcher.LaunchError, match="antivirus"):
+        launcher.find_exe("wal", emu, "windows")

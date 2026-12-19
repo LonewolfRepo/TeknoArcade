@@ -82,6 +82,10 @@ def find_exe(emu_id: str, emu: dict, os_name: str) -> Path:
         if found:
             return Path(found)
     exe = names[0]
+    if local.parent.is_dir() and any(local.parent.iterdir()):
+        # the rest of the install is there: the program alone went missing
+        raise LaunchError(f"{emu_id}: {exe} is missing from {local.parent}. Your antivirus may have "
+                          f"quarantined it: check its quarantine and restore that one file.")
     where = emu.get("homepage") or "its official source"
     raise LaunchError(f"{emu_id} is not installed: put {exe} in {local.parent} (get it from {where})")
 
