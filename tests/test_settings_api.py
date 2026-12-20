@@ -95,3 +95,12 @@ def test_wheel_calibration_reaches_supermodel():
         "InputSteering": '"JOY1_XAXIS"', "InputAccelerator": '"JOY1_ZAXIS_INV"', "InputBrake": '"JOY1_RZAXIS"',
         "InputGearShiftUp": '"JOY1_BUTTON5"', "InputGearShiftDown": '"JOY1_BUTTON6"'}
     assert wheels.supermodel(None) == {}
+
+
+def test_driving_game_keeps_its_arrow_keys():
+    from teknoarcade import controls
+    panel = {"keyboard": {"p1": {"up": "up", "down": "down", "left": "left", "right": "right", "b1": "lctrl"}}}
+    batman = {"p1": {"KEY_LEFT": "-lx", "KEY_RIGHT": "lx", "KEY_UP": "accel", "KEY_DOWN": "brake", "KEY_PAGEUP": "up"}}
+    keys = controls.wal(panel, batman)["input"]["keyboard"]["p1"]
+    assert keys["KEY_UP"] == "accel" and keys["KEY_LEFT"] == "-lx" and keys["KEY_LEFTCTRL"] == "b1"
+    assert controls.wal(panel)["input"]["keyboard"]["p1"]["KEY_UP"] == "up"  # a joystick game: our panel

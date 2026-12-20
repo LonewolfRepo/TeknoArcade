@@ -113,13 +113,19 @@ _WAL_PAD = {"x": "b1", "y": "b2", "r1": "b3", "a": "b4", "b": "b5", "r2": "b6", 
             "start": "start", "back": "coin"}
 
 
-def wal(controls: dict) -> dict:
+def wal(controls: dict, game_keys: dict | None = None) -> dict:
     """A windowsarcadeloader profile layer (`--profile`), merged last: its default keys cleared,
-    ours bound straight to the game's buttons (bN = the game's button N)."""
+    ours bound straight to the game's buttons (bN = the game's button N). game_keys: the game's own
+    keyboard table (its loader profile); a key it gives a wheel, pedal or other analog stays (Batman's
+    arrows steer and drive: our arrows-as-joystick made them its volume buttons)."""
     evdev = lambda k: "KEY_" + _EVDEV.get(k, k.upper())
     tables = {p: {f"KEY_{k}": "none" for k in keys.split()} for p, keys in WAL_DEFAULT_KEYS.items()}
     for p, keys in controls["keyboard"].items():
         tables.setdefault(p, {}).update({evdev(key): panel for panel, key in keys.items() if key})
+    for p, keys in (game_keys or {}).items():
+        for key, target in (keys or {}).items():
+            if isinstance(target, str) and target.lstrip("+-") not in PANEL and target != "none":
+                tables.setdefault(p, {})[key] = target
     return {"input": {"keyboard": tables, "gamepad": dict(_WAL_PAD)}}
 
 

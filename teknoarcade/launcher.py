@@ -217,7 +217,11 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         wal_layer = feedback.wal(fb)
         wal_layer.setdefault("env", {}).update(display.wal_env(shown))
         if panel:
-            wal_layer["input"].update(controls.wal(panel)["input"])
+            from .game_settings import wal_profile
+            rom = Path(profile.get("rom", ""))
+            marker = next(rom.parent.glob("*.windowsloader"), None) if rom.name else None
+            game_keys = ((wal_profile(marker.stem, exe.parent).get("input") or {}).get("keyboard") or {}) if marker else {}
+            wal_layer["input"].update(controls.wal(panel, game_keys)["input"])
         if panel:
             wal_layer["input"]["pad_layout"] = False  # our table is by panel position already: WAL must not move it
         _deep_merge(wal_layer, user_settings().get("wal") or {})  # every game's (devices per player...)
