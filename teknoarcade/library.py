@@ -152,6 +152,9 @@ def find_games(folder: Path, skip=(), system: str | None = None) -> list[tuple[s
         return _games_of(folder, system, systems, {Path(p).resolve() for p in skip})
     exts = set(_UNIQUE) | {e.lower() for s in systems.values() for e in s.get("extensions") or []}
     skip = {Path(p).resolve() for p in skip}
+    # shortcut: a skip folder is recognised by name first (resolving every folder cost a quarter of a sync);
+    # a link to it under another name would be entered, check links too if that ever shows up
+    skip_names = {p.name.lower() for p in skip}
     found, index = [], wal_index()
     for root, dirs, files in os.walk(folder):
         here = Path(root)
@@ -172,12 +175,12 @@ def find_games(folder: Path, skip=(), system: str | None = None) -> list[tuple[s
             dirs[:] = []
             continue
         dirs[:] = sorted(d for d in dirs if d.lower() not in _SKIP_DIRS and not d.startswith(".")
-                         and not (skip and (here / d).resolve() in skip))
+                         and not (d.lower() in skip_names and (here / d).resolve() in skip))
         for name in sorted(files):
-            f = here / name
-            sid = system_for(f, systems) if f.suffix.lower() in exts else None  # most files: no game extension
-            if sid:
-                found.append((sid, f))
+            if os.path.splitext(name)[1].lower() in exts:  # most files: no game extension, no Path made
+                sid = system_for(here / name, systems)
+                if sid:
+                    found.append((sid, here / name))
     return found
 
 
@@ -319,7 +322,10 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
     roms, added = Path(roms or lib["roms"]), []
     # the files the menu already holds, wherever the user put them: a game moved to the right system's folder stays there
     placed = {(st.st_dev, st.st_ino) for f in (roms.glob("*/*") if roms.is_dir() else []) if f.is_file() and (st := f.stat())}
-    for folder in map(Path, [only] if only else lib["folders"]):
+    folders = [Path(f) for f in ([only] if only else lib["folders"])]
+    for folder in folders:
+        if not only and not lib["systems"].get(str(folder)) and any(o in folder.parents and not lib["systems"].get(str(o)) for o in folders):
+            continue  # inside another library folder, which finds its games already
         if not folder.is_dir():
             log(f"missing folder: {folder}")
             continue
