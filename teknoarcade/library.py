@@ -11,6 +11,7 @@ settings.yaml:
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -110,10 +111,18 @@ def _wal_profiles() -> Path | None:
 
 def wal_index() -> dict[str, list[dict]]:
     """windowsarcadeloader's known game executables (its exe-index.yaml), by file name in lower case."""
-    import yaml
     f = (_wal_profiles() or Path("/nonexistent")) / "exe-index.yaml"
+    return _wal_index(str(f), f.stat().st_mtime if f.is_file() else 0)
+
+
+@functools.lru_cache(maxsize=2)
+def _wal_index(path: str, mtime: float) -> dict[str, list[dict]]:
+    """Read once per version of the file (a loader update is still seen): a sync looked it up 53 times."""
+    import yaml
+    f = Path(path)
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
     index = {}
-    for e in (yaml.safe_load(f.read_text(encoding="utf-8")) if f.is_file() else None) or []:
+    for e in (yaml.load(f.read_text(encoding="utf-8"), Loader=loader) if mtime else None) or []:
         index.setdefault(e["exe"].rsplit("/", 1)[-1].lower(), []).append(e)
     return index
 
