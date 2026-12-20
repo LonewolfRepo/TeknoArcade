@@ -54,7 +54,7 @@ def unknown_version(profile: dict) -> str | None:
     if loader.suffix.lower() != ".windowsloader" or not index_file.is_file() or not loader.is_file():
         return None
     ok, why = verify.check_wal(yaml.safe_load(index_file.read_text(encoding="utf-8")) or [], loader)
-    return loader.read_text(encoding="utf-8", errors="replace").strip() if not ok and "differs from every known" in why else None
+    return verify.loader_exe(loader) if not ok and "differs from every known" in why else None
 
 
 def version_ok(profile: dict) -> bool:

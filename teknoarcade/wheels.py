@@ -66,3 +66,34 @@ def file(wal_root: Path, wheels: dict | None) -> tuple[Path, str] | None:
         return None
     return path, ("# Wheel calibrations, by device name: read as gamepads (written by TeknoArcade's Settings)\n"
                   + yaml.safe_dump(merged, sort_keys=False))
+
+
+# Supermodel's joystick axes by SDL axis number
+_SM_AXES = ["XAXIS", "YAXIS", "ZAXIS", "RXAXIS", "RYAXIS", "RZAXIS", "SLIDER1", "SLIDER2"]
+
+
+def supermodel(wheels: dict | None) -> dict:
+    """Supermodel.ini lines for the calibrated wheel (Model 3 racers: Daytona 2, Scud Race, Sega Rally 2):
+    steering, pedals (an axis going down from rest to full read inverted), shift paddles."""
+    cal = next(iter((wheels or {}).values()), None)
+    if not cal:
+        return {}
+    joy = "JOY1"  # shortcut: the wheel taken as the first SDL joystick, pick it by name when a pad and a wheel are both plugged in
+    out = {}
+
+    def axis(n: int, inverted: bool) -> str | None:
+        return f'"{joy}_{_SM_AXES[n]}{"_INV" if inverted else ""}"' if 0 <= n < len(_SM_AXES) else None
+
+    steer = cal.get("steering")
+    if steer and (line := axis(steer["axis"], steer["left"] > steer["right"])):
+        out["InputSteering"] = line
+    for pedal, name in (("gas", "InputAccelerator"), ("brake", "InputBrake")):
+        p = cal.get(pedal)
+        if p and (line := axis(p["axis"], p["full"] < p["rest"])):
+            out[name] = line
+    buttons = cal.get("buttons") or {}
+    for pad, name in (("r1", "InputGearShiftUp"), ("l1", "InputGearShiftDown")):
+        raw = buttons.get(pad, "")
+        if raw.startswith("button") and raw[6:].isdigit():
+            out[name] = f'"{joy}_BUTTON{int(raw[6:]) + 1}"'  # Supermodel counts buttons from 1
+    return out

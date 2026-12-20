@@ -191,6 +191,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                    if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("cheats") else {}),
                 **(display.retroarch(shown, _crt(exe.parent)) if emu_id == "retroarch" else {}),
                 **(display.supermodel(shown) if emu_id == "supermodel" else {}),
+                **(wheels.supermodel(user_settings().get("wheels")) if emu_id == "supermodel" else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:

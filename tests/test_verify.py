@@ -59,7 +59,7 @@ def test_unknown_version_of_a_known_game_found_before_launch(tmp_path, monkeypat
     dump.mkdir()
     (dump / "MK_AGP3_FINAL.exe").write_bytes(b"MZ other build")
     loader = dump / "mario-kart-arcade-gp-dx.windowsloader"
-    loader.write_text("MK_AGP3_FINAL.exe\n")
+    loader.write_text("# TeknoArcade: links to D:\\games\\MKDX\nMK_AGP3_FINAL.exe\n")  # our linked copies start with a comment
     profiles = tmp_path / "systemprofiles"
     profiles.mkdir()
     entry = "- {game: mario-kart-arcade-gp-dx, exe: MK_AGP3_FINAL.exe, size: 7432704, md5: %s}\n"

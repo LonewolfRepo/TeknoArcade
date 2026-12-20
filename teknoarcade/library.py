@@ -218,8 +218,8 @@ def _mirror(src: Path, dst: Path) -> str:
     untouched and files it lacks can be added beside the links."""
     marker = next(src.glob("*.windowsloader"), None)
     if marker:
-        exe = next(l.strip() for l in marker.read_text(encoding="utf-8", errors="replace").splitlines()
-                   if l.strip() and not l.strip().startswith("#"))
+        from .verify import loader_exe
+        exe = loader_exe(marker)
         game = {"game": marker.stem, "exe": exe}
     else:
         game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index(), loose=True)))

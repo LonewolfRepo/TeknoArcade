@@ -84,3 +84,14 @@ def test_game_files_stop_at_a_game_folder(tmp_path):
     (tmp_path / "Batman").mkdir()
     (tmp_path / "Batman" / "batman.windowsloader").touch()
     assert [p.name for p in _game_files(tmp_path, {".windowsloader"})] == ["batman.windowsloader", "jla.windowsloader"]
+
+
+def test_wheel_calibration_reaches_supermodel():
+    from teknoarcade import wheels
+    cal = {"steering": {"axis": 0, "left": -32768, "center": 0, "right": 32767},
+           "gas": {"axis": 2, "rest": 32767, "full": -32768}, "brake": {"axis": 5, "rest": -32768, "full": 32767},
+           "buttons": {"r1": "button4", "l1": "button5"}}
+    assert wheels.supermodel({"G29": cal}) == {
+        "InputSteering": '"JOY1_XAXIS"', "InputAccelerator": '"JOY1_ZAXIS_INV"', "InputBrake": '"JOY1_RZAXIS"',
+        "InputGearShiftUp": '"JOY1_BUTTON5"', "InputGearShiftDown": '"JOY1_BUTTON6"'}
+    assert wheels.supermodel(None) == {}
