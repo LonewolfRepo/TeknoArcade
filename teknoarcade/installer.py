@@ -190,10 +190,8 @@ def setup(ids: list[str] | None = None, log=print) -> list[str]:
         except (LaunchError, OSError, zipfile.BadZipFile) as e:
             problems.append(f"{step}: {e}")
     try:
-        try:
-            icon = find_exe("es-de", emus["es-de"], os_name)  # the menu program carries the app's icon
-        except LaunchError:
-            icon = None
+        # its own icon file: Windows' icon cache keeps an exe's old icon after the exe changes
+        icon = Path(__file__).parent / "data" / "brand" / ("teknoarcade.ico" if os_name == "windows" else "window_icon_256.png")
         shortcut(icon, log)
     except (OSError, subprocess.SubprocessError) as e:
         problems.append(f"shortcut: {e}")
