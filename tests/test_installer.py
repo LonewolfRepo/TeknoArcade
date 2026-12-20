@@ -95,3 +95,12 @@ def test_source_from_an_update_feed(monkeypatch):
     feed = {"artifacts": [{"system": "Windows x64", "url": "https://dl/d-x64.7z"}, {"system": "macOS", "url": "m"}]}
     monkeypatch.setattr(installer, "_get", lambda url: json.dumps(feed).encode())
     assert installer.source({"json": "https://f", "artifact": "Windows x64"}) == "https://dl/d-x64.7z"
+
+
+def test_linux_shortcut_made_once(tmp_path, monkeypatch):
+    from teknoarcade import installer
+    monkeypatch.setattr(installer, "host_os", lambda: "linux")
+    monkeypatch.setattr(installer.Path, "home", lambda: tmp_path)
+    link = installer.shortcut(None, log=lambda *_: None)
+    assert "-m teknoarcade menu" in link.read_text()
+    assert installer.shortcut(None, log=lambda *_: None) is None  # the user's own stays
