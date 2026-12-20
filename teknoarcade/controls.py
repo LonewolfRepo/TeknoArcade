@@ -129,6 +129,12 @@ def wal(controls: dict, game_keys: dict | None = None, game_pad: dict | None = N
                 tables.setdefault(p, {})[key] = target
     pad = dict(_WAL_PAD)
     pad.update({src: t for src, t in (game_pad or {}).items() if analog(t)})  # Batman's triggers: gas and brake
+    # a panel button a pedal pushed off its trigger (shift up on b6) moves to a d-pad direction the
+    # game leaves free: a stick-steered game has no use for them
+    free = [d for d in ("dpright", "dpleft", "dpup", "dpdown") if d not in (game_pad or {})]
+    for button in [_WAL_PAD[src] for src in ("r2", "l2") if pad[src] != _WAL_PAD[src]]:
+        if free:
+            pad[free.pop(0)] = button
     return {"input": {"keyboard": tables, "gamepad": pad}}
 
 

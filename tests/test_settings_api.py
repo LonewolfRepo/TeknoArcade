@@ -106,3 +106,6 @@ def test_driving_game_keeps_its_arrow_keys():
     assert controls.wal(panel)["input"]["keyboard"]["p1"]["KEY_UP"] == "up"  # a joystick game: our panel
     pad = controls.wal(panel, batman, {"r2": "accel", "l2": "brake"})["input"]["gamepad"]
     assert pad["r2"] == "accel" and pad["l2"] == "brake" and pad["a"] == "b4"
+    assert pad["dpright"] == "b6" and pad["dpleft"] == "b8"  # shift up / down still on the pad
+    nfs = controls.wal(panel, None, {"r2": "accel", "l2": "brake", "dpdown": "b4"})["input"]["gamepad"]
+    assert nfs["dpright"] == "b6" and "dpdown" not in nfs  # the game's own d-pad button stays its own

@@ -216,10 +216,13 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
     if emu_id == "windowsarcadeloader":
         wal_layer = feedback.wal(fb)
         wal_layer.setdefault("env", {}).update(display.wal_env(shown))
+        rom = Path(profile.get("rom", ""))
+        marker = next(rom.parent.glob("*.windowsloader"), None) if rom.name else None
+        if marker:
+            from . import first_run
+            launch.files.update(first_run.files(marker.parent, marker.stem))  # e.g. a cabinet's wheel calibration
         if panel:
             from .game_settings import wal_profile
-            rom = Path(profile.get("rom", ""))
-            marker = next(rom.parent.glob("*.windowsloader"), None) if rom.name else None
             game_input = (wal_profile(marker.stem, exe.parent).get("input") or {}) if marker else {}
             wal_layer["input"].update(controls.wal(panel, game_input.get("keyboard"), game_input.get("gamepad"))["input"])
         if panel:

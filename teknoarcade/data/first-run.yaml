@@ -1,0 +1,31 @@
+# Settings a game asks for on its first start that a home setup can't give it (a cabinet's
+# wheel calibration), written into the game's own copy (never the original dump) before it
+# starts. By windowsarcadeloader game id (the .windowsloader file's name).
+#   file: the settings file, from the game folder; changed only where it already names a key
+#   unless: key: value - already set up (by this or by the player in the game's menu): left alone
+#   set: key: value - each set as `key=value`, commented-out defaults included
+#   checksum: rawthrills - the last line `checksum=0x%08x`: the sum of the bytes above 0x20 before it
+
+# Raw Thrills RIO board: 12-bit wheel and gas, the range windowsarcadeloader sends (0-4095, rest
+# 2047); the game's 8-bit defaults read the wheel as full right. Calibration screen skipped.
+rawthrills-rio: &rio
+  file: RuntimeData/LocalSettings.txt
+  checksum: rawthrills
+  unless: {Calibration.JammaWheel.NeedToCalibrate2: "false"}
+  set:
+    Calibration.JammaWheel.Min: 160
+    Calibration.JammaWheel.Max: 3934
+    Calibration.JammaWheel.DeadMin: 2017
+    Calibration.JammaWheel.DeadMax: 2077
+    Calibration.JammaWheel.NeedToCalibrate2: "false"
+    Calibration.JammaGas.Min: 160
+    Calibration.JammaGas.Max: 3934
+    Calibration.JammaGas.DeadMin: 2017
+    Calibration.JammaGas.DeadMax: 2077
+    Calibration.JammaGas.NeedToCalibrate2: "false"
+    Calibration.JammaThrottle.NeedToCalibrate2: "false"
+    Calibration.JammaBone.NeedToCalibrate2: "false"
+
+batman: *rio
+# shortcut: Cars uses the same RIO board but no copy was here to check its file, upgrade when tested
+cars: *rio

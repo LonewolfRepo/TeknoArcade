@@ -498,3 +498,19 @@ def test_program_alone_missing_points_at_antivirus(home):
     (folder / "payloads").mkdir()
     with pytest.raises(launcher.LaunchError, match="antivirus"):
         launcher.find_exe("wal", emu, "windows")
+
+
+def test_first_start_skips_the_cabinet_wheel_calibration(tmp_path):
+    from teknoarcade import first_run
+    settings = tmp_path / "RuntimeData" / "LocalSettings.txt"
+    settings.parent.mkdir()
+    settings.write_text("[x]\n; Calibration.JammaWheel.Min=10\n; Calibration.JammaWheel.NeedToCalibrate2=true\n"
+                        "checksum=0x00000000\n", encoding="latin-1")
+    out = first_run.files(tmp_path, "batman")[str(settings)]
+    assert "\nCalibration.JammaWheel.Min=160\n" in out and "NeedToCalibrate2=false" in out
+    head = out.rpartition("checksum=")[0]
+    assert out.endswith(f"checksum=0x{sum(b for b in head.encode() if b > 0x20):08x}\n")
+    assert "JammaGas" not in out  # only keys the file already names
+    settings.write_text(out, encoding="latin-1")
+    assert first_run.files(tmp_path, "batman") == {}  # set up once: left alone after
+    assert first_run.files(tmp_path, "tmnt") == {}
