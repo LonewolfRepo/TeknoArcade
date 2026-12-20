@@ -70,7 +70,7 @@ def write_gamelists(appdata: Path, roms: Path, names: dict[str, str]) -> None:
                     root.remove(g)
         entries = {g.findtext("path"): g for g in root.iter("game")}
         for f in sorted(system_dir.rglob("*")):
-            if not f.is_file() or f.suffix.lower() not in ok:
+            if f.suffix.lower() not in ok or not f.is_file():  # extension first: a stat per file is slow on Windows
                 continue
             rel = "./" + f.relative_to(system_dir).as_posix()
             name, desc = SETTINGS.get(f.stem, (names.get(f.stem) or nice_name(f.stem), ""))
