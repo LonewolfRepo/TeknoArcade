@@ -184,7 +184,7 @@ def page(pid: str) -> dict:
         n = len(library.settings()["folders"])
         return {"title": "Games", "rows": [
             row("h-lib", "header", "Library"),
-            row("library/browse", "page", "Add a game folder", "Games are linked into the menu, never copied or changed"),
+            row("library/browse", "page", "Add a game folder", "Your original game files are never changed"),
             row("library/folders", "page", "Your game folders", "Change a folder's system, or take it out of the library",
                 value=f"{n} folder{'s' if n != 1 else ''}"),
             row("library/defaults", "page", "Default game folders",

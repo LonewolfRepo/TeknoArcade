@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from teknoarcade import library
+from teknoarcade import library, verify
 
 
 @pytest.fixture(autouse=True)
@@ -178,7 +178,7 @@ def test_dump_known_by_its_exe(tmp_path, home):
     roms = tmp_path / "roms"
     library.sync(roms, log=lambda m: None, only=str(src))
     dump = roms / "windows-arcade" / "Batman"  # named after the game id
-    assert (dump / "batman.windowsloader").read_text().splitlines()[1] == "sdaemon.exe"
+    assert verify.loader_exe(dump / "batman.windowsloader") == "sdaemon.exe"
     assert (dump / "Movies" / "intro.zip").exists() and (dump / "sdaemon.exe").read_text() == "12345"
     assert sorted(p.name for p in (src / "Batman").iterdir()) == ["Movies", "sdaemon.exe"]  # the dump untouched
     make(dump / "F" / "settings.dat", "the game's own save")  # written by the game on its first run
@@ -308,7 +308,6 @@ def test_pc_arcade_saves_never_written_into_the_dump(tmp_path, home, monkeypatch
     make(dump / "batman.windowsloader", "sdaemon.exe")
     make(dump / "sdaemon.exe", "a big game file")
     score = make(dump / "RuntimeData" / "ScoreTable.txt", "old scores")
-    monkeypatch.setattr(library, "_COPY_MAX", 12)  # the exe (15 bytes) counts as big here: hard linked
     roms = tmp_path / "roms"
     library.add_folder(src)
     library.sync(roms, log=lambda m: None)
@@ -320,12 +319,13 @@ def test_pc_arcade_saves_never_written_into_the_dump(tmp_path, home, monkeypatch
     # an older version's mirror (the folder linked, the small file hard linked): repaired, scores kept
     shutil.rmtree(mine / "RuntimeData")
     os.symlink(dump / "RuntimeData", mine / "RuntimeData", target_is_directory=True)
-    monkeypatch.setattr(library, "_COPY_MAX", 4 << 20)
+    marker = mine / "batman.windowsloader"
+    marker.write_text("\n".join(l for l in marker.read_text().splitlines() if l != library._LAYOUT) + "\n")
     (mine / "sdaemon.exe").unlink()
-    os.link(dump / "sdaemon.exe", mine / "sdaemon.exe")
+    shutil.copy2(dump / "sdaemon.exe", mine / "sdaemon.exe")  # an older version's copy of game data: linked again
     library.sync(roms, log=lambda m: None)
     assert not (mine / "RuntimeData").is_symlink() and (mine / "RuntimeData" / "ScoreTable.txt").read_text() == "old scores"
-    assert (mine / "sdaemon.exe").stat().st_nlink == 1 and (dump / "sdaemon.exe").read_text() == "a big game file"
+    assert (mine / "sdaemon.exe").stat().st_nlink == 2 and (dump / "sdaemon.exe").read_text() == "a big game file"  # game data: linked
     # taken out: links and untouched copies go, what the game changed stays, the dump stays whole
     (mine / "RuntimeData" / "ScoreTable.txt").write_text("played")
     library.remove_folder(str(src.resolve()), roms, log=lambda m: None)

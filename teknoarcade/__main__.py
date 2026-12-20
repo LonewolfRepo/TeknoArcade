@@ -160,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     ip.add_argument("emulators", nargs="*", help="only these (default: every one with an official download)")
     lb = sub.add_parser("library", help="your game folders in the menu, with covers, screenshots and title screens")
     lsub = lb.add_subparsers(dest="action", required=True)
-    la = lsub.add_parser("add", help="add a game folder (games are linked, never copied or changed)")
+    la = lsub.add_parser("add", help="add a game folder (your original game files are never changed)")
     la.add_argument("folder")
     ls = lsub.add_parser("sync", help="bring new games into the menu and download missing art")
     ls.add_argument("--no-art", action="store_true")

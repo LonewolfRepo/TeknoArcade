@@ -1,6 +1,6 @@
 """The game library: the user's game folders brought into ES-DE's ROM folder, with art.
 
-Games are linked, never copied or changed: files as hard links (symbolic links across drives),
+Your original game files are never changed: files as hard links (symbolic links across drives),
 game dumps (folders) as directory junctions. Art (covers, screenshots, title screens) comes
 from libretro's thumbnail collection, by game name, into ES-DE's downloaded_media folder.
 
@@ -224,15 +224,23 @@ def _mirror(src: Path, dst: Path) -> str:
     else:
         game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index(), loose=True)))
     _fill(src, dst, skip=marker)
-    (dst / f"{game['game']}.windowsloader").write_text(f"{_MIRROR}{src}\n{game['exe']}\n", encoding="utf-8")
+    (dst / f"{game['game']}.windowsloader").write_text(f"{_MIRROR}{src}\n{_LAYOUT}\n{game['exe']}\n", encoding="utf-8")
     return "links"
 
 
 _SYSTEM_DIRS = {"$recycle.bin", "system volume information"}
-# Files up to this size are copied, bigger ones hard linked: what a game writes (scores, settings, audits:
-# Batman's 888 KB ScoreTable.txt) lands in the menu's copy, never in the user's dump.
-# shortcut: a game rewriting a big file in place (over 4 MB) would still write through, copy it too if one shows up
+# Files a game writes (scores, settings, audits: Batman's 888 KB ScoreTable.txt, Justice League's JLH.ini) are
+# copied, up to this size; the rest is hard linked. So writes land in the menu's copy, never in the user's dump,
+# and game data isn't duplicated (copying every small file cost 2.7 GB on the test PC).
+# shortcut: a save of another type, or a big file rewritten in place, still writes through; add its type if one shows up
 _COPY_MAX = 4 << 20
+_WRITTEN = {"", ".ini", ".txt", ".cfg", ".conf", ".xml", ".json", ".dat", ".sav", ".bak", ".db", ".sqlite", ".log",
+            ".nv", ".nvram", ".eep", ".hst", ".csv", ".reg", ".prefs"}
+_LAYOUT = "# layout: real folders, written files copied (2)"
+
+
+def _copied(f: Path) -> bool:
+    return f.suffix.lower() in _WRITTEN and f.stat().st_size <= _COPY_MAX
 
 
 def _fill(src: Path, dst: Path, skip: Path | None = None) -> None:
@@ -248,10 +256,15 @@ def _fill(src: Path, dst: Path, skip: Path | None = None) -> None:
                 d.unlink() if d.is_symlink() else os.rmdir(d)  # rmdir: the junction only, never what it points to
             _fill(f, d)
         elif not d.exists():
-            shutil.copy2(f, d) if f.stat().st_size <= _COPY_MAX else _link(f, d)
-        elif d.is_file() and d.stat().st_nlink > 1 and d.stat().st_size <= _COPY_MAX and os.path.samefile(f, d):
-            tmp = d.with_name(d.name + ".teknoarcade-copy")
+            shutil.copy2(f, d) if _copied(f) else _link(f, d)
+        elif d.is_file() and d.stat().st_nlink > 1 and _copied(f) and os.path.samefile(f, d):
+            tmp = d.with_name(d.name + ".teknoarcade-copy")  # content first, then the switch
             shutil.copy2(f, tmp)
+            os.replace(tmp, d)
+        elif (d.is_file() and d.stat().st_nlink == 1 and not _copied(f) and d.stat().st_size == f.stat().st_size
+              and int(d.stat().st_mtime) == int(f.stat().st_mtime)):
+            tmp = d.with_name(d.name + ".teknoarcade-link")  # an untouched copy of game data: a link again (space)
+            _link(f, tmp)
             os.replace(tmp, d)
 
 
@@ -306,11 +319,12 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
             if sid == "windows-arcade" and src.is_dir():
                 gid = _dump_id(src)
                 mine = roms / sid / _wal_name(gid, src.name)
-                head = (mine / f"{gid}.windowsloader").read_text(encoding="utf-8").partition("\n")[0] \
-                    if (mine / f"{gid}.windowsloader").is_file() else ""
-                if head == f"{_MIRROR}{src}":
-                    try:  # this dump's mirror, maybe made by an older version: its links made safe
-                        _fill(src, mine, skip=next(src.glob("*.windowsloader"), None))
+                lines = (mine / f"{gid}.windowsloader").read_text(encoding="utf-8").splitlines() \
+                    if (mine / f"{gid}.windowsloader").is_file() else []
+                if lines and lines[0] == f"{_MIRROR}{src}":
+                    try:  # this dump's mirror, made by an older version: its links made safe, once
+                        if _LAYOUT not in lines:
+                            _mirror(src, mine)
                     except OSError as e:
                         log(f"could not update {mine.name}: {e}")
                     continue
