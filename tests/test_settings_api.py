@@ -104,3 +104,5 @@ def test_driving_game_keeps_its_arrow_keys():
     keys = controls.wal(panel, batman)["input"]["keyboard"]["p1"]
     assert keys["KEY_UP"] == "accel" and keys["KEY_LEFT"] == "-lx" and keys["KEY_LEFTCTRL"] == "b1"
     assert controls.wal(panel)["input"]["keyboard"]["p1"]["KEY_UP"] == "up"  # a joystick game: our panel
+    pad = controls.wal(panel, batman, {"r2": "accel", "l2": "brake"})["input"]["gamepad"]
+    assert pad["r2"] == "accel" and pad["l2"] == "brake" and pad["a"] == "b4"
