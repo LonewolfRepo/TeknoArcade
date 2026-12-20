@@ -223,15 +223,52 @@ def _mirror(src: Path, dst: Path) -> str:
         game = {"game": marker.stem, "exe": exe}
     else:
         game = next(g for f in src.iterdir() if (g := wal_game(src, f.name, wal_index(), loose=True)))
-    dst.mkdir(parents=True, exist_ok=True)  # a game taken out before keeps what it wrote here
-    for f in src.iterdir():
-        if f != marker and f.name.lower() not in _SYSTEM_DIRS and not (dst / f.name).exists():
-            _link(f, dst / f.name)
+    _fill(src, dst, skip=marker)
     (dst / f"{game['game']}.windowsloader").write_text(f"{_MIRROR}{src}\n{game['exe']}\n", encoding="utf-8")
     return "links"
 
 
-_SYSTEM_DIRS = {"$recycle.bin", "system volume information"}  # a dump copied from a whole drive brings these
+_SYSTEM_DIRS = {"$recycle.bin", "system volume information"}
+# Files up to this size are copied, bigger ones hard linked: what a game writes (scores, settings, audits:
+# Batman's 888 KB ScoreTable.txt) lands in the menu's copy, never in the user's dump.
+# shortcut: a game rewriting a big file in place (over 4 MB) would still write through, copy it too if one shows up
+_COPY_MAX = 4 << 20
+
+
+def _fill(src: Path, dst: Path, skip: Path | None = None) -> None:
+    """The dump's folders made as real folders in dst, its files copied or hard linked (_COPY_MAX). Also repairs
+    a mirror made by older versions: a linked folder becomes real, a small hard-linked file a copy, content first."""
+    dst.mkdir(parents=True, exist_ok=True)  # a game taken out before keeps what it wrote here
+    for f in src.iterdir():
+        d = dst / f.name
+        if f == skip or f.name.lower() in _SYSTEM_DIRS:
+            continue
+        if f.is_dir():
+            if d.is_symlink() or (d.exists() and _is_link(d)):
+                d.unlink() if d.is_symlink() else os.rmdir(d)  # rmdir: the junction only, never what it points to
+            _fill(f, d)
+        elif not d.exists():
+            shutil.copy2(f, d) if f.stat().st_size <= _COPY_MAX else _link(f, d)
+        elif d.is_file() and d.stat().st_nlink > 1 and d.stat().st_size <= _COPY_MAX and os.path.samefile(f, d):
+            tmp = d.with_name(d.name + ".teknoarcade-copy")
+            shutil.copy2(f, tmp)
+            os.replace(tmp, d)
+
+
+def _unmirror(dst: Path, src: Path | None, marker: Path | None = None) -> None:
+    """A mirror's links, and copies the game never changed, taken away; what the game wrote stays."""
+    for c in dst.iterdir():
+        s = src / c.name if src else None
+        if c.is_symlink() or _is_link(c):
+            c.unlink() if c.is_symlink() else os.rmdir(c)  # rmdir: the junction only
+        elif c.is_dir():
+            _unmirror(c, s)
+            if not any(c.iterdir()):
+                os.rmdir(c)
+        elif c == marker or c.stat().st_nlink > 1:
+            c.unlink()
+        elif s and s.is_file() and s.stat().st_size == c.stat().st_size and int(s.stat().st_mtime) == int(c.stat().st_mtime):
+            c.unlink()  # our copy, untouched since  # a dump copied from a whole drive brings these
 
 
 def _wal_name(gid: str, fallback: str | None = None) -> str:
@@ -268,6 +305,15 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
             dst = roms / sid / src.name
             if sid == "windows-arcade" and src.is_dir():
                 gid = _dump_id(src)
+                mine = roms / sid / _wal_name(gid, src.name)
+                head = (mine / f"{gid}.windowsloader").read_text(encoding="utf-8").partition("\n")[0] \
+                    if (mine / f"{gid}.windowsloader").is_file() else ""
+                if head == f"{_MIRROR}{src}":
+                    try:  # this dump's mirror, maybe made by an older version: its links made safe
+                        _fill(src, mine, skip=next(src.glob("*.windowsloader"), None))
+                    except OSError as e:
+                        log(f"could not update {mine.name}: {e}")
+                    continue
                 if gid in _menu_ids(roms):
                     continue  # the menu already has this game (e.g. a set-up copy with its input patch)
                 dst = roms / sid / _wal_name(gid, src.name)  # named after the game, not the download's folder
@@ -304,12 +350,9 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
             marker = next(dst.glob("*.windowsloader"), None) if dst.is_dir() and not _is_link(dst) else None
             head = marker.read_text(encoding="utf-8").partition("\n")[0] if marker else ""
             if head.startswith(_MIRROR):
-                if inside(Path(os.path.realpath(head[len(_MIRROR):]))):
-                    for c in dst.iterdir():  # links only: the game's own files stay where they are
-                        if c.is_symlink() or _is_link(c):
-                            c.unlink() if c.is_symlink() else os.rmdir(c)  # rmdir: the junction only
-                        elif c.is_file() and (c.stat().st_nlink > 1 or c == marker):
-                            c.unlink()
+                source = Path(os.path.realpath(head[len(_MIRROR):]))
+                if inside(source):
+                    _unmirror(dst, source if source.is_dir() else None, marker)
                     # what the game or TeknoArcade wrote here (saves, settings, extra files) stays, off the menu
                     if not any(dst.iterdir()):
                         os.rmdir(dst)

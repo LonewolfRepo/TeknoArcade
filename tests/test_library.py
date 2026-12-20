@@ -1,4 +1,5 @@
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -299,3 +300,34 @@ def test_pc_arcade_folder_chosen_by_the_user(tmp_path, home):
     make(tmp_path / "Arcade" / "Not a game" / "readme.txt")
     assert library.find_games(tmp_path / "Arcade", system="windows-arcade") == [("windows-arcade", tmp_path / "Arcade" / "Justice League")]
     assert library.find_games(tmp_path / "Arcade" / "Justice League", system="windows-arcade") == [("windows-arcade", tmp_path / "Arcade" / "Justice League")]
+
+
+def test_pc_arcade_saves_never_written_into_the_dump(tmp_path, home, monkeypatch):
+    src = tmp_path / "Downloads"
+    dump = src / "Batman"
+    make(dump / "batman.windowsloader", "sdaemon.exe")
+    make(dump / "sdaemon.exe", "a big game file")
+    score = make(dump / "RuntimeData" / "ScoreTable.txt", "old scores")
+    monkeypatch.setattr(library, "_COPY_MAX", 12)  # the exe (15 bytes) counts as big here: hard linked
+    roms = tmp_path / "roms"
+    library.add_folder(src)
+    library.sync(roms, log=lambda m: None)
+    mine = roms / "windows-arcade" / "Batman"
+    assert (mine / "sdaemon.exe").stat().st_ino == (dump / "sdaemon.exe").stat().st_ino  # big: linked
+    assert not (mine / "RuntimeData").is_symlink()
+    (mine / "RuntimeData" / "ScoreTable.txt").write_text("new scores")  # the game saving
+    assert score.read_text() == "old scores"  # the user's dump untouched
+    # an older version's mirror (the folder linked, the small file hard linked): repaired, scores kept
+    shutil.rmtree(mine / "RuntimeData")
+    os.symlink(dump / "RuntimeData", mine / "RuntimeData", target_is_directory=True)
+    monkeypatch.setattr(library, "_COPY_MAX", 4 << 20)
+    (mine / "sdaemon.exe").unlink()
+    os.link(dump / "sdaemon.exe", mine / "sdaemon.exe")
+    library.sync(roms, log=lambda m: None)
+    assert not (mine / "RuntimeData").is_symlink() and (mine / "RuntimeData" / "ScoreTable.txt").read_text() == "old scores"
+    assert (mine / "sdaemon.exe").stat().st_nlink == 1 and (dump / "sdaemon.exe").read_text() == "a big game file"
+    # taken out: links and untouched copies go, what the game changed stays, the dump stays whole
+    (mine / "RuntimeData" / "ScoreTable.txt").write_text("played")
+    library.remove_folder(str(src.resolve()), roms, log=lambda m: None)
+    assert (mine / "RuntimeData" / "ScoreTable.txt").read_text() == "played" and not (mine / "sdaemon.exe").exists()
+    assert score.read_text() == "old scores" and (dump / "sdaemon.exe").exists()
