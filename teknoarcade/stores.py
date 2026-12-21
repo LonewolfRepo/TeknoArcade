@@ -54,7 +54,7 @@ def steam_games(steam: Path | None = None) -> list[dict]:
                 continue
             appid, name = info.get("appid"), info.get("name")
             # StateFlags 4: fully installed (not downloading or half-uninstalled)
-            if not appid or not name or appid in seen or not int(info.get("stateflags", "0")) & 4 \
+            if not appid or not name or appid in seen or not (str(info.get("stateflags", "")).isdigit() and int(info["stateflags"]) & 4) \
                     or appid == "228980" or _NOT_GAMES.search(name):
                 continue
             seen.add(appid)
@@ -81,7 +81,7 @@ def itch_games(db: Path | None = None) -> list[dict]:
     if not db.is_file():
         return []
     games = []
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)  # read only: the itch app owns it
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)  # read only: the itch app owns it
     try:
         rows = con.execute("SELECT g.id, g.title, g.cover_url, c.verdict FROM caves c JOIN games g ON g.id = c.game_id").fetchall()
     except sqlite3.Error:
@@ -103,6 +103,14 @@ def itch_games(db: Path | None = None) -> list[dict]:
 
 def _filename(name: str) -> str:
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", name).strip(" .") or "game"
+
+
+def _ours(path: Path) -> bool:
+    """A .pcgame file sync wrote (it names its store), not one the user made."""
+    try:
+        return "store" in json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return False
 
 
 def sync(roms: Path, log=print, found: list[dict] | None = None) -> list[tuple[str, Path]]:
@@ -129,7 +137,7 @@ def sync(roms: Path, log=print, found: list[dict] | None = None) -> list[tuple[s
             folder.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
     for old in folder.glob(f"*{EXT}") if folder.is_dir() else []:
-        if old.name.lower() not in wanted:
+        if old.name.lower() not in wanted and _ours(old):
             old.unlink()
             log(f"removed pc/{old.name} (uninstalled)")
     return added
