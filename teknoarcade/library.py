@@ -573,9 +573,15 @@ def listing(playlist: str, kind: str) -> list[str]:
     if key not in _listings and cache.is_file() and time.time() - cache.stat().st_mtime < 30 * 86400:
         _listings[key] = json.loads(cache.read_text(encoding="utf-8"))
     if key not in _listings:
-        root = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/master"))
-        sha = next((t["sha"] for t in root["tree"] if t["path"] == kind), None)
-        tree = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/{sha}"))["tree"] if sha else []
+        try:
+            root = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/master"))
+            sha = next((t["sha"] for t in root["tree"] if t["path"] == kind), None)
+            tree = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/{sha}"))["tree"] if sha else []
+        except urllib.error.HTTPError as e:
+            if e.code not in (403, 429) or not cache.is_file():
+                raise
+            _listings[key] = json.loads(cache.read_text(encoding="utf-8"))  # limit reached: the old list still works
+            return _listings[key]
         _listings[key] = [t["path"][:-4] for t in tree if t["path"].endswith(".png")]
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(_listings[key]), encoding="utf-8")
