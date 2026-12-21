@@ -7,6 +7,8 @@ kept under the profile's `wal:` and laid over the loader's profile at launch.
 """
 from __future__ import annotations
 
+import subprocess
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -40,7 +42,9 @@ class Option:
         *parents, last = self.path.split(".")
         node = profile
         for part in parents:
-            node = node.setdefault(part, {})
+            if not isinstance(node.get(part), dict):
+                node[part] = {}  # a hand-edited plain value where a section belongs
+            node = node[part]
         if value == self.default:
             node.pop(last, None)  # back to the game's own default: nothing kept
         else:
@@ -63,7 +67,7 @@ class Option:
             return vals[(vals.index(str(value)) + 1) % len(vals)] if str(value) in vals else vals[0]
         if self.kind == "number":
             step = max(1, round((self.max - self.min) / 10))
-            n = float(value or self.min) + step
+            n = float(value if value not in (None, "") else self.min) + step
             n = self.min if n > self.max else n
             return str(int(n)) if isinstance(self.default, str) else int(n)
         return value
@@ -103,12 +107,15 @@ def wal_profile(gameid: str, wal_dir: Path) -> dict:
 
 def wal_options(sysprofile: dict) -> list[Option]:
     env = sysprofile.get("env") or {}
-    opts = [Option(c.path, c.label, c.kind, str(env[c.path[8:]]) if c.path[8:] in env else c.default, c.choices,
-                   c.min, c.max, c.description, c.labels)
+    env_key = lambda path: path[len("wal.env."):] if path.startswith("wal.env.") else None
+    opts = [Option(c.path, c.label, c.kind, str(env[env_key(c.path)]) if env_key(c.path) in env else c.default,
+                   c.choices, c.min, c.max, c.description, c.labels)
             for c in WAL_COMMON + ([_SPLIT] if sysprofile.get("splitscreen") else [])]
     seen = {o.path for o in opts}
     for group in sysprofile.get("options") or []:
         for o in group.get("options") or []:
+            if not isinstance(o, dict) or not o.get("key"):
+                continue  # a malformed entry in the loader's profile: nothing to set
             path = f"wal.env.{o['key']}"
             default = str(env.get(o["key"], ""))
             if path in seen:  # the game's own label and default for a common one
@@ -127,13 +134,12 @@ def wal_options(sysprofile: dict) -> list[Option]:
 def mame_dips(rom_name: str) -> list[dict]:
     """A MAME set's DIP switches from -listxml (cached): [{tag, mask, name, default, values: {value: name}}]."""
     import json
-    import subprocess
-    import xml.etree.ElementTree as ET
-    cache = data_home() / "cache" / "mame-dips" / f"{rom_name}.json"
-    if cache.exists():
-        return json.loads(cache.read_text(encoding="utf-8"))
     emu = load_data("emulators.yaml")["mame"]
     exe = find_exe("mame", emu, host_os())
+    st = exe.stat()  # a MAME update (new exe) reads the list again
+    cache = data_home() / "cache" / "mame-dips" / f"{rom_name}-{st.st_size}-{int(st.st_mtime)}.json"
+    if cache.exists():
+        return json.loads(cache.read_text(encoding="utf-8"))
     out = subprocess.run([str(exe), "-listxml", rom_name], capture_output=True, text=True, timeout=120, cwd=exe.parent).stdout
     machine = next((m for m in ET.fromstring(out).iter("machine") if m.get("name") == rom_name), None) if out else None
     dips = []
@@ -141,6 +147,8 @@ def mame_dips(rom_name: str) -> list[dict]:
         values = {v.get("value"): v.get("name") for v in d.iter("dipvalue")}
         default = next((v.get("value") for v in d.iter("dipvalue") if v.get("default") == "yes"), next(iter(values), "0"))
         dips.append({"tag": d.get("tag"), "mask": d.get("mask"), "name": d.get("name"), "default": default, "values": values})
+    if machine is None:
+        return dips  # MAME didn't know the set (or failed): ask again next time, nothing cached
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(dips), encoding="utf-8")
     return dips
@@ -154,15 +162,19 @@ def mame_options(rom_name: str) -> list[Option]:
 
 
 def mame_cfg(path: Path, rom_name: str, dips: dict) -> str:
-    """MAME's per-game cfg with these DIP switches set; whatever else MAME keeps there stays."""
-    import xml.etree.ElementTree as ET
+    """MAME's per-game cfg with these DIP switches set; whatever else MAME keeps there stays.
+    A DIP switch not in `dips` (set back to its default) loses its entry, so MAME uses its default."""
     root = ET.fromstring(path.read_text(encoding="utf-8")) if path.exists() else ET.Element("mameconfig", version="10")
-    system = root.find(f"system[@name='{rom_name}']")
+    system = next((s for s in root.findall("system") if s.get("name") == rom_name), None)  # no XPath: names hold '
     if system is None:
         system = ET.SubElement(root, "system", name=rom_name)
     inp = system.find("input")
     if inp is None:
         inp = ET.SubElement(system, "input")
+    wanted = {tuple(k.replace("_dot_", ".").split("@")[:2]) for k in dips}
+    for port in [p for p in inp.findall("port") if p.get("type") == "DIPSWITCH"]:
+        if (port.get("tag"), port.get("mask")) not in wanted:
+            inp.remove(port)
     for key, value in dips.items():
         tag, mask, default = key.replace("_dot_", ".").split("@")
         port = next((p for p in inp.iter("port") if p.get("tag") == tag and p.get("mask") == mask), None)
@@ -196,8 +208,8 @@ def options_for(profile: dict) -> list[Option]:
                         description="Needs cheat.7z (MAME's cheat collection) in MAME's folder")
         try:
             return [cheats] + mame_options(Path(profile.get("rom", "")).stem)
-        except Exception:  # no MAME, or a set it doesn't know: no DIP switches to show
-            return [cheats]
+        except (LaunchError, OSError, subprocess.SubprocessError, ET.ParseError):
+            return [cheats]  # no MAME, or it failed: no DIP switches to show
     if emu_id == "windowsarcadeloader":
         try:
             wal_dir = find_exe(emu_id, load_data("emulators.yaml")[emu_id], host_os()).parent
@@ -215,7 +227,7 @@ def _game_files(folder: Path, exts: set, depth: int = 3) -> list[Path]:
     for root, dirs, files in os.walk(folder):
         hits = [Path(root) / f for f in files if Path(f).suffix.lower() in exts]
         out += hits
-        if hits or Path(root).relative_to(folder).parts.__len__() >= depth:
+        if hits or len(Path(root).relative_to(folder).parts) >= depth:
             dirs.clear()
     return sorted(out)
 
@@ -244,6 +256,8 @@ def games(roms: Path, profiles_dir: Path | None = None) -> list[tuple[str, Path,
         for f in _game_files(folder, exts):
             if key(f) not in roms_seen:
                 path = profiles_dir / f"{sid}-{scanner._slug(f.stem)}.yaml"
+                if path in seen:  # another game's file with the same name: its own id, as the scanner gives it
+                    path = profiles_dir / f"{scanner._unique(path.stem, f.resolve())}.yaml"
                 if path not in seen:
                     seen.add(path)
                     name = f.parent.name if f.suffix.lower() == ".windowsloader" else f.stem
