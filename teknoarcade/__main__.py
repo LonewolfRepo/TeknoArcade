@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import shlex
 import sys
+import zipfile
 import time
 from pathlib import Path
 
@@ -158,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("update", help="update TeknoArcade itself (git pull)")
     ip = sub.add_parser("install", help="download missing emulators, RetroArch cores and the game-tiles theme")
     ip.add_argument("emulators", nargs="*", help="only these (default: every one with an official download)")
+    sub.add_parser("runtimes", help="install the Windows runtimes games need (Visual C++, PhysX) that are missing")
     lb = sub.add_parser("library", help="your game folders in the menu, with covers, screenshots and title screens")
     lsub = lb.add_subparsers(dest="action", required=True)
     la = lsub.add_parser("add", help="add a game folder (your original game files are never changed)")
@@ -200,6 +202,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "menu":
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
+            try:  # a fresh install: the tile theme comes from its own site (we may not ship it)
+                from .installer import install_theme
+                install_theme(exe)
+            except (OSError, zipfile.BadZipFile) as e:
+                print(f"theme: {e}", file=sys.stderr)
             esde.brand(exe)
             esde.retitle()
             from .installer import esde_settings_file
@@ -221,6 +228,10 @@ def main(argv: list[str] | None = None) -> int:
             for p in problems:
                 print(f"not installed: {p}", file=sys.stderr)
             return 1 if problems else 0
+        elif args.cmd == "runtimes":
+            from . import runtimes
+            keys = [k for k in ("vcrun2005", "vcrun2008", "vcrun2022", "physx") if not runtimes.installed(k)]
+            return 0 if all([runtimes.install(k, print) for k in keys]) else 1
         elif args.cmd == "library":
             if args.action == "add":
                 library.add_folder(args.folder)
