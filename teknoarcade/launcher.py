@@ -266,7 +266,8 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         missing = [p.name for p in x86 if not p.exists()]
         if missing:
             raise LaunchError(f"openparrot: this is a 32-bit game and {' and '.join(missing)} is missing from "
-                              f"{exe.parent} (put the x86 files beside the 64-bit ones)")
+                              f"{exe.parent}: put the x86 files beside the 64-bit ones, or check your antivirus' "
+                              "quarantine and restore them")
         cmd = [str(x86[0])] + [str(x86[1]) if Path(a).name.lower() == "openparrot64.dll" else a for a in cmd[1:]]
     if panel and panel["pads"]:
         launch.env["SDL_GAMECONTROLLERCONFIG"] = controls.sdl_mappings(panel["pads"])
