@@ -98,7 +98,7 @@ _SPLIT = Option("wal.env.WAL_SPLITSCREEN", "Split screen", "choice", "off", ["of
                 description="Two players, each with their own picture")
 
 
-def wal_profile(gameid: str, wal_dir: Path) -> dict:
+def wal_system_profile(gameid: str, wal_dir: Path) -> dict:
     """The loader's own profile of a game (systemprofiles/<system>/<gameid>.yaml), {} if none."""
     for path in sorted((wal_dir / "systemprofiles").glob(f"*/{gameid}.yaml")):
         return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -215,7 +215,7 @@ def options_for(profile: dict) -> list[Option]:
             wal_dir = find_exe(emu_id, load_data("emulators.yaml")[emu_id], host_os()).parent
         except LaunchError:
             return wal_options({})  # not installed: the common options only
-        return wal_options(wal_profile(Path(profile.get("rom", "")).stem, wal_dir))
+        return wal_options(wal_system_profile(Path(profile.get("rom", "")).stem, wal_dir))
     return []
 
 

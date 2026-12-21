@@ -18,6 +18,8 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -564,13 +566,25 @@ def _repo(playlist: str) -> str:
 
 
 def listing(playlist: str, kind: str) -> list[str]:
-    """Names (without .png) in one libretro thumbnail folder, from its GitHub repository."""
+    """Names (without .png) in one libretro thumbnail folder, from its GitHub repository.
+    Kept on disk for 30 days: GitHub's API allows 60 requests an hour per connection."""
     key = f"{playlist}/{kind}"
+    cache = data_home() / "cache" / "art-lists" / f"{_repo(playlist)}-{kind}.json"
+    if key not in _listings and cache.is_file() and time.time() - cache.stat().st_mtime < 30 * 86400:
+        _listings[key] = json.loads(cache.read_text(encoding="utf-8"))
     if key not in _listings:
-        root = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/master"))
-        sha = next((t["sha"] for t in root["tree"] if t["path"] == kind), None)
-        tree = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/{sha}"))["tree"] if sha else []
+        try:
+            root = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/master"))
+            sha = next((t["sha"] for t in root["tree"] if t["path"] == kind), None)
+            tree = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/{sha}"))["tree"] if sha else []
+        except urllib.error.HTTPError as e:
+            if e.code not in (403, 429) or not cache.is_file():
+                raise
+            _listings[key] = json.loads(cache.read_text(encoding="utf-8"))  # limit reached: the old list still works
+            return _listings[key]
         _listings[key] = [t["path"][:-4] for t in tree if t["path"].endswith(".png")]
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(_listings[key]), encoding="utf-8")
     return _listings[key]
 
 
@@ -598,7 +612,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
     names: file stem -> game title where the file name is not the title (arcade sets)."""
     misses_file = data_home() / "art-misses.json"
     misses = set(json.loads(misses_file.read_text(encoding="utf-8"))) if misses_file.exists() else set()
-    saved = 0
+    saved, limited = 0, False
     for sid, playlist in LIBRETRO.items():
         folder = roms / sid
         if not folder.is_dir() or (systems is not None and sid not in systems):
@@ -615,11 +629,24 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
                 if target.exists() or tag in misses:
                     continue
                 try:
-                    match = best_match(title, listing(playlist, kind))
+                    try:
+                        match = best_match(title, listing(playlist, kind))
+                    except urllib.error.HTTPError as e:
+                        if e.code not in (403, 429):
+                            raise
+                        if not limited:
+                            log("art: GitHub's hourly limit reached: exact names only for now, the rest next time")
+                            limited = True
+                        match = title  # no list to match against: try the name as it is
                     if match is None:
                         misses.add(tag)
                         continue
-                    data = image(playlist, kind, match)
+                    try:
+                        data = image(playlist, kind, match)
+                    except urllib.error.HTTPError as e:
+                        if not limited or e.code != 404:
+                            raise
+                        continue  # not under that name: tried again with the list next time
                 except OSError as e:
                     log(f"art: {e}")
                     return saved  # offline: try again next time
@@ -627,8 +654,70 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
                 target.write_bytes(data)
                 saved += 1
             log(f"art: {sid}/{game.name}")
+    if systems is None or "windows-arcade" in systems:
+        saved += wal_art(roms, media, log)
     misses_file.parent.mkdir(parents=True, exist_ok=True)
     misses_file.write_text(json.dumps(sorted(misses)), encoding="utf-8")
+    return saved
+
+
+TP_ICONS = "teknogods/TeknoParrotUIThumbnails"  # TeknoParrot UI's icons: fetched per PC, never shipped (no licence)
+
+
+def _tp_icons() -> list[str]:
+    """The icon names in TeknoParrot UI's collection (one API request, kept 30 days)."""
+    cache = data_home() / "cache" / "art-lists" / "teknoparrot-icons.json"
+    if cache.is_file() and time.time() - cache.stat().st_mtime < 30 * 86400:
+        return json.loads(cache.read_text(encoding="utf-8"))
+    try:
+        tree = json.loads(_get(f"https://api.github.com/repos/{TP_ICONS}/git/trees/master?recursive=1"))["tree"]
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429) or not cache.is_file():
+            raise
+        return json.loads(cache.read_text(encoding="utf-8"))  # limit reached: the old list still works
+    names = [t["path"][6:-4] for t in tree if t["path"].startswith("Icons/") and t["path"].endswith(".png")]
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(names), encoding="utf-8")
+    return names
+
+
+def _icon_for(title: str, icons: list[str]) -> str | None:
+    """The icon whose name is the title ("Batman"), else the longest one it starts with ("JusticeLeague")."""
+    key = _key(title)
+    # shortcut: names only, no per-game table; a game it misses gets its own cover.png
+    exact = [i for i in icons if _key(i) == key]
+    starts = sorted((i for i in icons if len(_key(i)) >= 6 and key.startswith(_key(i))), key=lambda i: -len(_key(i)))
+    return (exact or starts or [None])[0]
+
+
+def wal_art(roms: Path, media: Path, log=print) -> int:
+    """PC Arcade covers: a cover.png beside the game or in its dump wins, else TeknoParrot UI's icon by name."""
+    saved, icons, base = 0, None, roms / "windows-arcade"
+    for marker in sorted(base.glob("*/*.windowsloader")) if base.is_dir() else []:
+        target = media / "windows-arcade" / "covers" / marker.relative_to(base).with_suffix(".png")
+        first = (marker.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0]
+        dirs = [marker.parent] + ([Path(first[len(_MIRROR):])] if first.startswith(_MIRROR) else [])
+        own = next((d / "cover.png" for d in dirs if (d / "cover.png").is_file()), None)
+        try:
+            if own:
+                data = own.read_bytes()
+                if target.is_file() and target.read_bytes() == data:
+                    continue
+            elif target.exists():
+                continue
+            else:
+                icons = _tp_icons() if icons is None else icons
+                name = _icon_for(marker.parent.name, icons)
+                if not name:
+                    continue
+                data = _get(f"https://raw.githubusercontent.com/{TP_ICONS}/master/Icons/{urllib.parse.quote(name)}.png")
+        except OSError as e:
+            log(f"art: {e}")
+            return saved  # offline or GitHub's limit: try again next time
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        saved += 1
+        log(f"art: windows-arcade/{marker.parent.name}")
     return saved
 
 

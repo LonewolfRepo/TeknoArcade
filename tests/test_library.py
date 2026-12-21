@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 from pathlib import Path
@@ -84,7 +85,7 @@ def test_fetch_art(tmp_path, home, monkeypatch):
     assert library.fetch_art(roms, media, log=lambda m: None) == 0  # misses remembered, hits kept
 
 
-def test_listing_and_symlinked_image(monkeypatch):
+def test_listing_and_symlinked_image(monkeypatch, home):
     pages = {
         f"{library.API}/Nintendo_-_Nintendo_Entertainment_System/git/trees/master":
             '{"tree": [{"path": "Named_Boxarts", "sha": "abc"}]}',
@@ -99,6 +100,9 @@ def test_listing_and_symlinked_image(monkeypatch):
     nes = library.LIBRETRO["nes"]
     assert library.listing(nes, "Named_Boxarts") == ["Contra (USA)", "Contra (Japan)"]
     assert library.image(nes, "Named_Boxarts", "Contra (Japan)") == "\x89PNG...".encode()
+    library._listings.clear()
+    monkeypatch.setattr(library, "_get", lambda url: 1 / 0)  # no request: the list comes from the disk
+    assert library.listing(nes, "Named_Boxarts") == ["Contra (USA)", "Contra (Japan)"]
 
 
 def test_more_systems_from_folder_names(tmp_path):
@@ -332,3 +336,18 @@ def test_pc_arcade_saves_never_written_into_the_dump(tmp_path, home, monkeypatch
     library.remove_folder(str(src.resolve()), roms, log=lambda m: None)
     assert (mine / "RuntimeData" / "ScoreTable.txt").read_text() == "played" and not (mine / "sdaemon.exe").exists()
     assert score.read_text() == "old scores" and (dump / "sdaemon.exe").exists()
+
+
+def test_pc_arcade_covers(tmp_path, home, monkeypatch):
+    roms, media = tmp_path / "roms", tmp_path / "media"
+    for name in ("Batman", "Justice League Heroes United", "Mine"):
+        make(roms / "windows-arcade" / name / f"{name[:3].lower()}.windowsloader", "game.exe\n")
+    make(roms / "windows-arcade" / "Mine" / "cover.png", "my picture")
+    tree = {"tree": [{"path": "Icons/Batman.png"}, {"path": "Icons/JusticeLeague.png"}, {"path": "README.md"}]}
+    monkeypatch.setattr(library, "_get", lambda url: json.dumps(tree).encode() if "api.github" in url else url.encode())
+    assert library.wal_art(roms, media, log=lambda m: None) == 3
+    covers = media / "windows-arcade" / "covers"
+    assert (covers / "Batman" / "bat.png").read_text().endswith("/Icons/Batman.png")
+    assert (covers / "Justice League Heroes United" / "jus.png").read_text().endswith("/Icons/JusticeLeague.png")
+    assert (covers / "Mine" / "min.png").read_text() == "my picture"     # the user's own picture wins
+    assert library.wal_art(roms, media, log=lambda m: None) == 0         # nothing new the second time
