@@ -196,7 +196,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
 
     conf = emu.get("config")
     if conf:  # before the defaults: one may name {config}
-        ctx["config"] = _render(conf["file"], ctx)
+        ctx["config"] = str(Path(_render(conf["file"], ctx)))  # native separators, as before
     panel = controls.resolve(emu_id, profile, user_settings())
     # later wins: emulator defaults, pad mapping, the user's per-emulator settings, the game's own
     shown = display.resolve(user_settings())  # Settings > Display and Sound, for every game
