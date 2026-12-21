@@ -35,6 +35,11 @@ def host_os() -> str:
     return "windows" if sys.platform.startswith("win") else "linux"
 
 
+def ps_quote(value) -> str:
+    """A PowerShell single-quoted string: an apostrophe in a path (C:\\Users\\O'Brien) can't end it."""
+    return "'" + str(value).replace("'", "''") + "'"
+
+
 def data_home() -> Path:
     if os.environ.get("TEKNOARCADE_HOME"):
         return Path(os.environ["TEKNOARCADE_HOME"])
