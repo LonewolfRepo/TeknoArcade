@@ -619,3 +619,18 @@ def test_verify_finds_nested_games_and_scopes_mame_to_the_set(tmp_path):
     assert [s for s, _ in verify.games_in(tmp_path, systems)] == ["nes"]
     out = "romset sf2 is good\nromset sf2ce [sf2] is bad\n"
     assert verify.parse_mame(out, 2, "sf2ce")[0] is False and verify.parse_mame(out, 0, "sf2")[0] is True
+
+
+def test_review6_game_settings_edges(tmp_path):
+    from teknoarcade import game_settings as gs
+    opts = {o.path: o for o in gs.wal_options({"env": {"ut.guns_enabled": True},
+                                               "options": [{"options": [{"label": "no key"}]}]})}
+    assert opts["wal.input.guns_enabled"].default is False            # not read from env by a sliced name
+    assert gs.Option("x.n", "N", "number", 0, min=0, max=100).next(0) == 10   # 0 is a value, not unset
+    profile = {"wal": "oops"}
+    gs.Option("wal.env.A", "A", default="1").set(profile, "0")
+    assert profile == {"wal": {"env": {"A": "0"}}}
+    cfg = tmp_path / "o'brien.cfg"
+    cfg.write_text(gs.mame_cfg(cfg, "o'brien", {":DSWA@7@7": "0", ":DSWB@3@3": "1"}))
+    out = gs.mame_cfg(cfg, "o'brien", {":DSWA@7@7": "0"})              # DSWB set back to default
+    assert 'tag=":DSWA"' in out and ":DSWB" not in out

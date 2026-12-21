@@ -316,10 +316,10 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         cmd += ["-cfg_directory", str(cfg)]
         if (profile.get("mame") or {}).get("cheats"):
             cmd += ["-cheat"]
-        dips = (profile.get("mame") or {}).get("dips")
-        if dips:
+        dips = (profile.get("mame") or {}).get("dips") or {}
+        path = cfg / f"{ctx['rom_name']}.cfg"
+        if dips or path.exists():  # all set back to default: the old entries still come out
             from .game_settings import mame_cfg
-            path = cfg / f"{ctx['rom_name']}.cfg"
             launch.files[str(path)] = mame_cfg(path, ctx["rom_name"], dips)
     if panel and emu_id == "flycast" and profile["system"] in ("naomi", "naomi2", "atomiswave"):
         if os_name == "windows":

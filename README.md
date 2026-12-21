@@ -70,7 +70,7 @@ MAME keys as they are. Exit: Esc, or Coin + Start on a pad. On for every game; a
 `controls: native` keeps its emulator's own controls (racing games, whose pedals and wheel the
 loader maps itself).
 
-`teknoarcade controls` (needs `pip install -e .[ui]`) is a full-screen, pad-driven screen: set up a
+Settings > Controllers in the menu is a full-screen, pad-driven screen: set up a
 controller by pressing each button (pads become standard SDL gamepads for every emulator), or
 change keys for all emulators, one emulator, or one game. Translated today for RetroArch (all players),
 windowsarcadeloader (`--profile` layer), MAME (a `-ctrlr` file, plus its own cfg folder so another frontend's remaps stay out),

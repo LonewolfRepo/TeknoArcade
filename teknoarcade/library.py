@@ -98,11 +98,11 @@ def system_for(path: Path, systems: dict) -> str | None:
     return None
 
 
-def _wal_profiles() -> Path | None:
+def _wal_profiles(os_name: str = "windows") -> Path | None:
     """windowsarcadeloader's systemprofiles folder, if it is installed."""
     from .launcher import find_exe, LaunchError
     try:
-        exe = find_exe("windowsarcadeloader", load_data("emulators.yaml")["windowsarcadeloader"], "windows")
+        exe = find_exe("windowsarcadeloader", load_data("emulators.yaml")["windowsarcadeloader"], os_name)
     except LaunchError:
         return None
     return next((d / "systemprofiles" for d in (exe.parent, exe.parent.parent)  # next to the launcher, or above dist/
