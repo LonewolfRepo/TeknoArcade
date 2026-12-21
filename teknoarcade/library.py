@@ -654,8 +654,70 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
                 target.write_bytes(data)
                 saved += 1
             log(f"art: {sid}/{game.name}")
+    if systems is None or "windows-arcade" in systems:
+        saved += wal_art(roms, media, log)
     misses_file.parent.mkdir(parents=True, exist_ok=True)
     misses_file.write_text(json.dumps(sorted(misses)), encoding="utf-8")
+    return saved
+
+
+TP_ICONS = "teknogods/TeknoParrotUIThumbnails"  # TeknoParrot UI's icons: fetched per PC, never shipped (no licence)
+
+
+def _tp_icons() -> list[str]:
+    """The icon names in TeknoParrot UI's collection (one API request, kept 30 days)."""
+    cache = data_home() / "cache" / "art-lists" / "teknoparrot-icons.json"
+    if cache.is_file() and time.time() - cache.stat().st_mtime < 30 * 86400:
+        return json.loads(cache.read_text(encoding="utf-8"))
+    try:
+        tree = json.loads(_get(f"https://api.github.com/repos/{TP_ICONS}/git/trees/master?recursive=1"))["tree"]
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429) or not cache.is_file():
+            raise
+        return json.loads(cache.read_text(encoding="utf-8"))  # limit reached: the old list still works
+    names = [t["path"][6:-4] for t in tree if t["path"].startswith("Icons/") and t["path"].endswith(".png")]
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(names), encoding="utf-8")
+    return names
+
+
+def _icon_for(title: str, icons: list[str]) -> str | None:
+    """The icon whose name is the title ("Batman"), else the longest one it starts with ("JusticeLeague")."""
+    key = _key(title)
+    # shortcut: names only, no per-game table; a game it misses gets its own cover.png
+    exact = [i for i in icons if _key(i) == key]
+    starts = sorted((i for i in icons if len(_key(i)) >= 6 and key.startswith(_key(i))), key=lambda i: -len(_key(i)))
+    return (exact or starts or [None])[0]
+
+
+def wal_art(roms: Path, media: Path, log=print) -> int:
+    """PC Arcade covers: a cover.png beside the game or in its dump wins, else TeknoParrot UI's icon by name."""
+    saved, icons, base = 0, None, roms / "windows-arcade"
+    for marker in sorted(base.glob("*/*.windowsloader")) if base.is_dir() else []:
+        target = media / "windows-arcade" / "covers" / marker.relative_to(base).with_suffix(".png")
+        first = (marker.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0]
+        dirs = [marker.parent] + ([Path(first[len(_MIRROR):])] if first.startswith(_MIRROR) else [])
+        own = next((d / "cover.png" for d in dirs if (d / "cover.png").is_file()), None)
+        try:
+            if own:
+                data = own.read_bytes()
+                if target.is_file() and target.read_bytes() == data:
+                    continue
+            elif target.exists():
+                continue
+            else:
+                icons = _tp_icons() if icons is None else icons
+                name = _icon_for(marker.parent.name, icons)
+                if not name:
+                    continue
+                data = _get(f"https://raw.githubusercontent.com/{TP_ICONS}/master/Icons/{urllib.parse.quote(name)}.png")
+        except OSError as e:
+            log(f"art: {e}")
+            return saved  # offline or GitHub's limit: try again next time
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        saved += 1
+        log(f"art: windows-arcade/{marker.parent.name}")
     return saved
 
 
