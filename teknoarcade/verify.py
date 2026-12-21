@@ -2,6 +2,7 @@
 exe's MD5 against WAL's exe index, other games by opening the file. One line per game."""
 from __future__ import annotations
 
+import functools
 import hashlib
 import re
 import subprocess
@@ -50,6 +51,12 @@ def check_mame(mame: Path, rom: Path) -> tuple[bool, str]:
 
 
 def md5(path: Path) -> str:
+    st = Path(path).stat()
+    return _md5(str(path), st.st_size, st.st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=32)  # the launch check and its prompt hash the same big exe: read it once
+def _md5(path: str, size: int, mtime: int) -> str:
     h = hashlib.md5()
     with open(path, "rb") as f:
         for block in iter(lambda: f.read(1 << 20), b""):
@@ -130,8 +137,8 @@ def verify(targets: list[str] | None = None, roms: Path | None = None) -> list[t
                 mame = tool("mame")
                 ok, why = (False, str(mame)) if isinstance(mame, Exception) else check_mame(mame, path)
             elif emu == "windowsarcadeloader":
-                wal = tool("windowsarcadeloader")
-                index_file = None if isinstance(wal, Exception) else wal.parent / "systemprofiles" / "exe-index.yaml"
+                profiles = library._wal_profiles(os_name)  # the launch check's lookup (beside the exe, or above dist/)
+                index_file = profiles / "exe-index.yaml" if profiles else None
                 if index_file is None or not index_file.exists():
                     ok, why = False, "windowsarcadeloader's exe index not found (is it installed?)"
                 else:

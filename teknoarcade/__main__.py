@@ -30,6 +30,7 @@ def ask_install(game: str, key: str) -> bool:
     try:
         from . import controls_ui
     except ImportError:
+        print(f"{game} needs {runtimes.RUNTIMES[key]['name']}: install it with `teknoarcade runtimes`", file=sys.stderr)
         return False
     rt = runtimes.RUNTIMES[key]
     maker = rt["maker"].split()[0]
@@ -73,11 +74,14 @@ def version_ok(profile: dict) -> bool:
         return True
     try:
         from . import controls_ui
-    except ImportError:
+    except ImportError:  # no full-screen prompt: say it, then start as before
+        print(f"warning: the loader doesn't know this version of {profile['name']}; it may stop at an error screen",
+              file=sys.stderr)
         return True
+    exe_name = exe.replace("\\", "/").rsplit("/", 1)[-1]  # the loader file holds a Windows path
     scr = controls_ui.Screen()
     scr.message(f"This version of {profile['name']} isn't supported", [
-        f"The arcade loader knows {profile['name']}, but not this copy's version of {exe.rsplit('/', 1)[-1]}.", "",
+        f"The arcade loader knows {profile['name']}, but not this copy's version of {exe_name}.", "",
         "It may stop at an error screen, such as a missing dongle or a crash. A version the loader supports works best.", "",
         "B4 (OK)  Start anyway          B5 (Back)  Back to the menu"])
     while (choice := scr.nav(timeout=120)) not in ("ok", "back"):
@@ -147,10 +151,8 @@ def main(argv: list[str] | None = None) -> int:
     lp.add_argument("--dry-run", action="store_true", help="print the command and config files, start nothing")
     lp.add_argument("--test-menu", action="store_true", help="start in the cabinet's test (operator) menu")
     lp.add_argument("--show-errors", action="store_true", help="a full-screen message when the game fails (the menu's)")
-    sub.add_parser("controls", help="full-screen Settings screen (needs: pip install teknoarcade[ui])")
-    sp = sub.add_parser("settings", help="the same Settings screen; --page opens one page of it (the menu's rows)")
-    sp.add_argument("--page", choices=["controls", "feedback", "library", "games", "emulators", "lan",
-                                       "troubleshooting", "update"])
+    sub.add_parser("controls", help="Settings are in the menu now: says how to open them")
+    sub.add_parser("settings", help="Settings are in the menu now: says how to open them")
     op = sub.add_parser("outputs", help="show a game's lamps, recoil and force feedback live (MAME network outputs)")
     op.add_argument("--port", type=int, help="default: settings feedback.outputs.port, else 8000")
     op.add_argument("--serial", help="also send each change to an LED board on this serial port (COM3, /dev/ttyACM0)")
@@ -190,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
                     status = str(launcher.find_exe(emu_id, emu, os_name))
                 except launcher.LaunchError:
                     status = "not installed"
-                print(f"{emu_id:22} {emu['ship']:14} {emu['license'][:28]:30} {status}")
+                print(f"{emu_id:22} {emu['ship']:14} {emu['license']:30} {status}")
         elif args.cmd in ("controls", "settings"):
             print("Settings are inside the menu now: start it (python -m teknoarcade menu) and open the Settings tile.")
             return 0
@@ -200,7 +202,10 @@ def main(argv: list[str] | None = None) -> int:
             sink = outputs.serial_sink(args.serial) if args.serial else None
             return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
         elif args.cmd == "menu":
-            exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+            try:
+                exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+            except launcher.LaunchError as e:
+                raise launcher.LaunchError(f"{e}. Install it with: teknoarcade install es-de") from e
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             try:  # a fresh install: the tile theme comes from its own site (we may not ship it)
                 from .installer import install_theme
@@ -241,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
             except launcher.LaunchError:
                 exe = None
             sync_library(esde.default_path(exe), None, profile_names(profiles_dir),
-                         art=args.action == "add" or not args.no_art)
+                         art=not getattr(args, "no_art", False))
         elif args.cmd == "verify":
             from . import verify
             results = verify.verify(args.games)
