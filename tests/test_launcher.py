@@ -504,14 +504,14 @@ def test_first_start_skips_the_cabinet_wheel_calibration(tmp_path):
     from teknoarcade import first_run
     settings = tmp_path / "RuntimeData" / "LocalSettings.txt"
     settings.parent.mkdir()
-    settings.write_text("[x]\n; Calibration.JammaWheel.Min=10\n; Calibration.JammaWheel.NeedToCalibrate2=true\n"
-                        "checksum=0x00000000\n", encoding="latin-1")
-    out = first_run.files(tmp_path, "batman")[str(settings)]
+    settings.write_bytes(b"[x]\n; Calibration.JammaWheel.Min=10\n; Calibration.JammaWheel.NeedToCalibrate2=true\n"
+                         b"checksum=0x00000000\n")  # bytes: the same LF line ends on every OS
+    out = first_run.files(tmp_path, "batman")[str(settings)].decode("latin-1")
     assert "\nCalibration.JammaWheel.Min=160\n" in out and "NeedToCalibrate2=false" in out
     head = out.rpartition("checksum=")[0]
     assert out.endswith(f"checksum=0x{sum(b for b in head.encode() if b > 0x20):08x}\n")
     assert "JammaGas" not in out  # only keys the file already names
-    settings.write_text(out, encoding="latin-1")
+    settings.write_bytes(out.encode("latin-1"))
     assert first_run.files(tmp_path, "batman") == {}  # set up once: left alone after
     assert first_run.files(tmp_path, "tmnt") == {}
 
@@ -597,3 +597,25 @@ def test_segatools_wheel_from_hook_name(monkeypatch):
     assert launcher._segatools_wheel({"args": ["-k", "C:\\idz\\IDZHOOK.DLL"]}) == "Logitech G29"
     assert launcher._segatools_wheel({"args": ["-k", "chunihook.dll"]}) is None
     assert launcher._segatools_wheel({"args": ["idzhook.dll"], "wheel": "Thrustmaster"}) == "Thrustmaster"
+
+
+def test_first_run_keeps_the_file_bytes_so_the_checksum_holds(tmp_path):
+    from teknoarcade import first_run
+    settings = tmp_path / "RuntimeData" / "LocalSettings.txt"
+    settings.parent.mkdir()
+    settings.write_bytes("[x]\r\nName=Caf\u00e9\r\n; Calibration.JammaWheel.Min=10\r\nchecksum=0x0\r\n".encode("latin-1"))
+    launcher.write_files(launcher.Launch(cmd=[], cwd=None, env={}, files=first_run.files(tmp_path, "batman")))
+    disk = settings.read_bytes()
+    head, _, tail = disk.rpartition(b"checksum=")
+    assert b"Caf\xe9" in disk and tail == f"0x{sum(b for b in head if b > 0x20):08x}\r\n".encode()
+    assert disk.count(b"\r\n") == 4 and b"Calibration.JammaWheel.Min=160\r\n" in disk  # line ends kept
+
+
+def test_verify_finds_nested_games_and_scopes_mame_to_the_set(tmp_path):
+    from teknoarcade import verify
+    (tmp_path / "nes" / "a" / "b").mkdir(parents=True)
+    (tmp_path / "nes" / "a" / "b" / "g.nes").write_text("x")
+    systems = launcher.load_data("systems.yaml")
+    assert [s for s, _ in verify.games_in(tmp_path, systems)] == ["nes"]
+    out = "romset sf2 is good\nromset sf2ce [sf2] is bad\n"
+    assert verify.parse_mame(out, 2, "sf2ce")[0] is False and verify.parse_mame(out, 0, "sf2")[0] is True

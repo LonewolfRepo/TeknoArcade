@@ -27,7 +27,7 @@ class Launch:
     cmd: list[str]
     cwd: str | None
     env: dict[str, str]
-    files: dict[str, str] = field(default_factory=dict)  # path -> full new content
+    files: dict[str, str | bytes] = field(default_factory=dict)  # path -> full new content (bytes: written as is)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -300,6 +300,9 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
             cmd += ["--input-script", str(script)]
     elif emu_id == "mame":
         cmd += feedback.mame_args(fb) + display.mame_args(shown)
+        if fb["outputs"]["enabled"] and int(fb["outputs"]["port"]) != 8000:
+            launch.warnings.append("MAME always sends outputs on port 8000; your outputs port setting is only used by "
+                                   "windowsarcadeloader")
     elif emu_id == "supermodel":
         cmd += feedback.supermodel_args(fb)
     if emu_id == "mame":
@@ -402,7 +405,10 @@ def write_files(launch: Launch) -> None:
         backup = p.with_name(p.name + ".orig")
         if p.exists() and not backup.exists():
             shutil.copy2(p, backup)  # keep the user's original config once, before we first change it
-        p.write_text(content, encoding="utf-8")
+        if isinstance(content, bytes):
+            p.write_bytes(content)
+        else:
+            p.write_text(content, encoding="utf-8")
 
 
 def curl_env() -> dict[str, str]:

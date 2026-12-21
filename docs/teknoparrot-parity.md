@@ -1,6 +1,6 @@
 # TeknoParrot feature parity check (round 3)
 
-Date: 2026-12-14 (round 3; round 2 rows re-verified where they could have changed). TeknoParrot install examined read-only at `Downloads\TeknoParrotUi-2`.
+Date: 2026-12-14 (round 3; rows for Flycast, firewall, cheats and self-update updated 2026-12-21; round 2 rows re-verified where they could have changed). TeknoParrot install examined read-only at `Downloads\TeknoParrotUi-2`.
 Nothing in it was run, copied or modified. Clean room: this lists **features only**. It contains no
 TeknoParrot code, data or decompiled code.
 
@@ -26,7 +26,7 @@ Legend: ✅ have, tested on this PC · 🟡 have but untested on real hardware/f
 |---|---|---|
 | PC arcade: TeknoParrot (339), OpenParrot | 🟡 | WAL (449 profiles), segatools, spice2x, jconfig/rconfig/micetools. Only TMNT is tested, and its input needed a hand patch on Windows. |
 | TeknoCPS (641) | ✅ | RetroArch with FBNeo. |
-| TeknoNaomi (349) | 🟡 | Flycast is installed. No NAOMI game tested. Panel controls for Flycast are not done. |
+| TeknoNaomi (349) | 🟡 | Flycast is installed and gets the panel controls (keyboard and pads). No NAOMI game tested. |
 | TeknoMVS (287) | ✅ | RetroArch with FBNeo (same core as CPS). |
 | TeknoS11 (230), TeknoS21/22/23, TeknoSTV (69), TeknoSS32 (67), TeknoModel1 (6), TeknoHornet/Viper (10/10), TeknoCoJag (19), TeknoHNG64 (7), TeknoPsikyo (17), TeknoTZ/TZero, TeknoVegas (24), TeknoZeus, TeknoM2, TeknoHDrive, TeknoTJC/TPJC, TeknoG3D, TeknoCobra, TeknoVUnit | 🟡 | **New:** 27 MAME board systems, each checked against MAME 0.289's game list. Real game sets are untested (none on this PC). Emulation quality per MAME: good for CoJag, Hard Drivin', Psikyo, Vegas, V Unit. Imperfect for most of S11/S12/S22, ST-V, SS32, Seibu SPI. Preliminary for S23, Viper, Hikaru, Type Zero, Cobra. |
 | TeknoModel2 (36), TeknoModel3 (25) | 🟡 | model2 (MAME), model3 (Supermodel, not installed). |
@@ -93,7 +93,7 @@ Legend: ✅ have, tested on this PC · 🟡 have but untested on real hardware/f
 | Feature | TeknoArcade | Notes |
 |---|---|---|
 | LAN link play (cabinet count and ID, main cabinet address) | 🟡 | **New:** Game settings has "Cabinet number" and "Main cabinet's address", plus split screen where WAL supports it. Untested: one PC. |
-| Windows firewall prompt for LAN games (OfferFirewallAsync) **(newly found)** | ❌ | |
+| Windows firewall prompt for LAN games (OfferFirewallAsync) **(newly found)** | 🟡 | Settings > Linked cabinets adds the rules (one administrator prompt). No undo yet. |
 | TeknoParrot Online lobbies, party codes, matchmaking | ⛔ | Closed TeknoParrot service. |
 | Account, sign-in, Patreon subscription, activation | ⛔ | TeknoArcade is free. |
 | Score submission and YouTube upload | ❌ | **Partial:** MAME's hiscore plugin now keeps high scores locally, untested. No online leaderboard (⛔ if it needs TeknoParrot's server). |
@@ -119,7 +119,7 @@ Legend: ✅ have, tested on this PC · 🟡 have but untested on real hardware/f
 | Per-game settings screen | 🟡 | **New:** Game settings. Shows WAL options (free play, volume, screen, crosshair, guns, cabinet/LAN, plus each game's own WAL options), MAME DIP switches, and RetroArch look. Confirmed it lists TMNT's options. Changes are not tested in-game. |
 | DIP switches | 🟡 | **New:** MAME DIP switches read from MAME and written to its cfg. Untested on a real set. TeknoParrot's own-board DIPs (Appoooh, Bank Panic, Funky Bee, Mahjong…) aren't mapped. |
 | Free play, region | 🟡 | Free play in Game settings (WAL). Region only where a profile exposes it. |
-| Cheats | ❌ | MAME and RetroArch have their own cheat menus. |
+| Cheats | 🟡 | Per game: MAME `-cheat` and RetroArch `apply_cheats_after_load`. Untested. |
 | Open the test/operator menu (1,695 profiles) | 🟡 | **New:** "Open the test menu" in Game settings and `launch --test-menu`. WAL holds the test switch at boot through an input script; for APM3 games WAL starts the test program. Tried on TMNT: the game started, but I couldn't confirm the test menu appeared. |
 | Two-executable games, admin rights, 4 GB patch, BepInEx | 🟡 | WAL handles these per game. The TMNT BepInEx patch was done by hand. |
 | Compatibility presets per game (Wine GStreamer, portrait window, media…) **(newly found)** | 🟡 | WAL profiles carry per-game fixes (447 profiles). |
@@ -140,7 +140,7 @@ Legend: ✅ have, tested on this PC · 🟡 have but untested on real hardware/f
 | Feature | TeknoArcade | Notes |
 |---|---|---|
 | Emulator installer | ✅ | `teknoarcade install` (MAME, Flycast, PCSX2 installed and checked). Also in the first-start wizard. |
-| Self-update | 🟡 | **New:** `teknoarcade update` (git pull). No in-app "update available" check. |
+| Self-update | 🟡 | `teknoarcade update` (git pull) and Settings "Update available!" for a git copy. The installer copy has no update check yet. |
 | First-run setup wizard | 🟡 | **New:** controller, games, emulators, then the menu, each skippable. Waiting for Satish to see it. |
 | Troubleshooting / last run log | 🟡 | **New:** Troubleshooting shows the last launch log (command, exit code, output). A Contra launch was logged. WAL's console output didn't reach our redirect in one test, so it isn't confirmed for WAL games. |
 | Mods manager (ModInstaller, AvailableMod) | ❌ | |
