@@ -30,7 +30,7 @@ def files(game_dir: Path, game_id: str) -> dict[str, bytes]:
     if not path.is_file():
         return {}
     text = path.read_bytes().decode("latin-1")  # as is: CRLF line ends stay
-    if any(_value(text, k) == str(v) for k, v in (entry.get("unless") or {}).items()):
+    if any((_value(text, k) or "").lower() == str(v).lower() for k, v in (entry.get("unless") or {}).items()):
         return {}
     new = text
     for key, value in entry["set"].items():

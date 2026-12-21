@@ -104,3 +104,16 @@ def test_linux_shortcut_made_once(tmp_path, monkeypatch):
     link = installer.shortcut(None, log=lambda *_: None)
     assert "-m teknoarcade menu" in link.read_text()
     assert installer.shortcut(None, log=lambda *_: None) is None  # the user's own stays
+
+
+def test_download_name_stays_in_its_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(installer, "_get", lambda url: b"x")
+    assert installer._download("https://example.org/a/..", tmp_path).parent == tmp_path
+    assert installer._download("https://example.org/f/core.zip?x=1", tmp_path).name == "core.zip"
+
+
+def test_physx_word_found_across_blocks(tmp_path):
+    from teknoarcade import runtimes
+    f = tmp_path / "game.dll"
+    f.write_bytes(b"\0" * ((1 << 20) - 4) + b"PhysXLoader.dll")
+    assert runtimes._contains(f, b"physxloader") and not runtimes._contains(f, b"nvidia")

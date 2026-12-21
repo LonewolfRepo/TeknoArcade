@@ -4,7 +4,7 @@ Everything goes into <data>/emulators/<id>/ (found there by launcher.find_exe). 
 emulators.yaml under `download: {windows: ...}`:
     github: owner/repo   + asset: regex of the release file   (latest GitHub release)
     url:    direct link; {version} is the latest GitHub release tag of `version_from`
-    sfx:    true for a self-extracting 7-Zip .exe (MAME)
+    sfx:    true for a self-extracting 7-Zip .exe (MAME): unpacked like a .7z, never run
     portable: empty files that make the emulator keep its data in its own folder
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from .launcher import LaunchError, data_home, find_exe, host_os, load_data
+from .launcher import LaunchError, data_home, find_exe, host_os, load_data, ps_quote
 
 CORES = "https://buildbot.libretro.com/nightly/{os}/x86_64/latest/{core}_libretro.{ext}.zip"
 THEME = {"name": "elementerial-es-de", "variant": "gamelist-grid-large",
@@ -60,17 +60,15 @@ def source(spec: dict) -> str:
     raise LaunchError(f"no release file matching {spec['asset']} in {spec['github']}")
 
 
-def extract(archive: Path, dest: Path, sfx: bool = False) -> None:
+def extract(archive: Path, dest: Path) -> None:
     """Unpack into dest; one top folder in the archive is flattened away."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(dir=dest.parent))  # same drive as dest, so moves are renames
     try:
-        if sfx:
-            subprocess.run([str(archive), "-y", f"-o{tmp}"], check=True)
-        elif archive.suffix.lower() == ".zip":
+        if archive.suffix.lower() == ".zip":
             with zipfile.ZipFile(archive) as z:
                 z.extractall(tmp)
-        else:  # .7z: Windows 10+ ships bsdtar, which reads 7z
+        else:  # .7z or a 7-Zip self-extractor: Windows 10+ ships bsdtar (libarchive), which reads both
             subprocess.run(["tar", "-xf", str(archive), "-C", str(tmp)], check=True)
         top = list(tmp.iterdir())
         root = top[0] if len(top) == 1 and top[0].is_dir() else tmp
@@ -91,7 +89,8 @@ def extract(archive: Path, dest: Path, sfx: bool = False) -> None:
 
 def _download(url: str, folder: Path) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / url.rsplit("/", 1)[-1].split("?")[0]
+    name = Path(url.rsplit("/", 1)[-1].split("?")[0]).name
+    path = folder / (name if name not in ("", ".", "..") else "download")  # never outside folder
     path.write_bytes(_get(url))
     return path
 
@@ -114,7 +113,7 @@ def install(emu_id: str, log=print) -> Path:
             shutil.copyfile(archive, dest / exe)
             (dest / exe).chmod(0o755)
         else:
-            extract(archive, dest, spec.get("sfx", False))
+            extract(archive, dest)
     for marker in spec.get("portable", []):  # keep its settings beside it, not in Documents
         (dest / marker).touch()
     return dest
@@ -213,7 +212,7 @@ def shortcut(icon: Path | None = None, log=print) -> Path | None:
         if link.exists():
             return None
         pyw = py.with_name("pythonw.exe") if py.with_name("pythonw.exe").exists() else py
-        q = lambda v: "'" + str(v).replace("'", "''") + "'"
+        q = ps_quote
         script = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut({q(link)});"
                   f"$s.TargetPath={q(pyw)};$s.Arguments='-m teknoarcade menu';"
                   f"$s.WorkingDirectory={q(Path(__file__).resolve().parents[1])};"
@@ -260,6 +259,7 @@ def allow_lan(log=print) -> list[str]:
             pass
     script = data_home() / "lan-rules.cmd"
     script.write_text("\r\n".join(lan_rules(exes)) + "\r\n", encoding="utf-8")
+    cmd_args = ps_quote('/c ""' + str(script) + '""')
     subprocess.run(["powershell", "-NoProfile", "-Command",
-                    f"Start-Process cmd -ArgumentList '/c \"\"{script}\"\"' -Verb RunAs -Wait"], check=True)
+                    f"Start-Process cmd -ArgumentList {cmd_args} -Verb RunAs -Wait"], check=True)
     return [e.stem for e in exes]

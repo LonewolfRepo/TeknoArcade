@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .launcher import curl_env, data_home
+from .launcher import curl_env, data_home, ps_quote
 
 MS = "Microsoft Corporation"
 # shortcut: x86 + x64 files only where games use both; Windows 10/11 x64 assumed
@@ -46,11 +46,16 @@ def installed(key: str) -> bool:
     import winreg
     flag = {"dotnet35": (r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v3.5", "Install"),
             # the 2015+ runtime's own record (its uninstall name changes: 2015-2019, 2015-2022, v14); x86: arcade games are 32-bit
-            "vcrun2022": (r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x86", "Installed")}.get(key)
+            # both: 32-bit games need x86, 64-bit ones (TMNT) x64
+            "vcrun2022": [(r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x86", "Installed"),
+                          (r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64", "Installed")]}.get(key)
     if flag:
         try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, flag[0]) as k:
-                return winreg.QueryValueEx(k, flag[1])[0] == 1
+            for path, value in flag if isinstance(flag, list) else [flag]:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as k:
+                    if winreg.QueryValueEx(k, value)[0] != 1:
+                        return False
+            return True
         except OSError:
             return False
     want = RUNTIMES[key]["installed"].lower()
@@ -78,7 +83,18 @@ def uses_system_physx(game_dir: Path | None) -> bool:
     files = [f for f in list(game_dir.iterdir()) + list(game_dir.glob("*/*")) if f.is_file()]
     if any(f.name.lower() == "physxcore.dll" for f in files):
         return False
-    return any(b"physxloader" in f.read_bytes().lower() for f in files if f.suffix.lower() in (".exe", ".dll", ".dlo"))
+    return any(_contains(f, b"physxloader") for f in files if f.suffix.lower() in (".exe", ".dll", ".dlo"))
+
+
+def _contains(path: Path, word: bytes) -> bool:
+    """Whether the file holds word (any case), read 1 MB at a time: game DLLs can be large."""
+    tail = b""
+    with path.open("rb") as f:
+        while block := f.read(1 << 20):
+            if word in (tail + block).lower():
+                return True
+            tail = block[-(len(word) - 1):]
+    return False
 
 
 def missing(verbs, game_dir: Path | None = None) -> list[str]:
@@ -118,18 +134,19 @@ def remember(game: str, verbs: list[str]) -> None:
 
 def signed_by(path: Path, maker: str) -> bool:
     """Windows' own check: a valid Authenticode signature whose certificate names the maker."""
-    ps = (f"$s = Get-AuthenticodeSignature -LiteralPath '{path}'; "
-          f"if ($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -match 'O={maker}') {{ 'ok' }}")
+    # the subject's O= field equal to the maker (not a longer name starting with it)
+    ps = (f"$s = Get-AuthenticodeSignature -LiteralPath {ps_quote(path)}; "
+          f"if ($s.Status -eq 'Valid' -and (($s.SignerCertificate.Subject -split ',\\s*') -ccontains {ps_quote('O=' + maker)})) {{ 'ok' }}")
     out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True)
     return out.stdout.strip() == "ok"
 
 
 def _elevated(exe: str, args: str, log) -> int:
     """Runs exe as administrator (Windows asks the user) and waits; its exit code (-1: it never ran)."""
-    arg = f" -ArgumentList '{args}'" if args else ""
+    arg = f" -ArgumentList {ps_quote(args)}" if args else ""
     # the installer's own folder as working directory: from the menu's child, RunAs failed with "path not found"
     where = str(Path(exe).parent) if Path(exe).is_absolute() else os.environ.get("SystemRoot", "C:\\Windows")
-    ps = (f"try {{ $p = Start-Process -FilePath '{exe}'{arg} -WorkingDirectory '{where}' -Verb RunAs -Wait -PassThru "
+    ps = (f"try {{ $p = Start-Process -FilePath {ps_quote(exe)}{arg} -WorkingDirectory {ps_quote(where)} -Verb RunAs -Wait -PassThru "
           f"-ErrorAction Stop; exit $p.ExitCode }} catch {{ Write-Output \"$($_.Exception.Message) (in $PWD)\"; exit -1 }}")
     out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, cwd=where)
     if out.stdout.strip() or out.stderr.strip():
@@ -156,8 +173,11 @@ def install(key: str, log=_file_log) -> bool:
         exe = cache / url.rsplit("/", 1)[-1]
         if not (exe.is_file() and signed_by(exe, rt["maker"])):  # a good earlier download is kept
             log(f"downloading {url}")
-            r = subprocess.run(["curl", "-fL", "--retry", "3", "-o", str(exe), url],
-                               env={**os.environ, **curl_env()}, capture_output=True, text=True)
+            r = subprocess.run(["curl", "-fL", "--retry", "3", "-o", str(exe), url], capture_output=True, text=True)
+            if r.returncode == 35:  # a network that can't reach revocation servers: retry without that check;
+                # the maker's signature below is still required before anything runs
+                r = subprocess.run(["curl", "-fL", "--retry", "3", "-o", str(exe), url],
+                                   env={**os.environ, **curl_env()}, capture_output=True, text=True)
             if r.returncode:
                 log(f"download failed ({r.returncode}): {url} {r.stderr.strip()[-300:]}")
                 return False
