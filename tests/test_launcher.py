@@ -549,3 +549,20 @@ def test_scan_ids_multi_disc_and_nested(tmp_path):
     assert len(set(ids)) == 2 and "nes-street-fighter-ii" in ids
     nested = scanner.profile_for_file(tmp_path / "nes" / "sub" / "Street-Fighter II.nes", None, tmp_path / "p")
     assert nested["system"] == "nes"
+
+
+def test_segatools_and_spice2x_get_panel_keys(home, tmp_path):
+    install(home, "segatools", "inject.exe")
+    game = tmp_path / "idz"
+    game.mkdir()
+    (game / "segatools.ini").write_text("[vfs]\namfs=amfs\n")
+    prof = {"id": "idz", "name": "Initial D Zero", "system": "sega-nu", "emulator": "segatools", "game_dir": str(game),
+            "args": ["-d", "-k", "idzhook.dll", "amdaemon.exe"]}
+    launch = launcher.prepare(prof, "windows")
+    ini = launch.files[str(game / "segatools.ini")]
+    assert "amfs = amfs" in ini and "coin = 0x35" in ini and "scan = 0x73" in ini
+
+    install(home, "spice2x", "spice64.exe")
+    launch = launcher.prepare({**prof, "id": "popn", "emulator": "spice2x", "system": "konami-pc", "args": []}, "windows")
+    cfg = launch.cmd[launch.cmd.index("-cfgpath") + 1]
+    assert cfg.endswith("spicetools.xml") and 'name="Coin Mech" vkey="53"' in launch.files[cfg]
