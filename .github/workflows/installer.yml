@@ -1,0 +1,87 @@
+# TeknoArcade-Setup.exe: Python, the menu, the game loader with our fixes and the shortcut in one file.
+# Published as the workflow artifact and on the "installer" release (a fixed download link).
+name: installer
+on:
+  push:
+    branches: [main]
+  pull_request:     # a test build (artifact only) when the installer itself changes
+    paths: [".github/workflows/installer.yml", "tools/installer/**"]
+  workflow_dispatch:
+permissions:
+  contents: write   # the installer release
+  actions: read     # the menu build's artifact
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Python (embeddable build, private to TeknoArcade)
+        shell: pwsh
+        run: |
+          $v = python -c "import platform; print(platform.python_version())"
+          $py = "build\stage\python"
+          Invoke-WebRequest "https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip" -OutFile embed.zip
+          Expand-Archive embed.zip $py
+          # the embeddable build ignores PYTHONPATH: its ._pth file lists where modules are
+          $pth = Get-ChildItem "$py\python*._pth"
+          (Get-Content $pth) -replace '^#\s*import site', 'import site' | Set-Content $pth
+          Add-Content $pth "Lib\site-packages", "..\app"
+          python -m pip install --target "$py\Lib\site-packages" --only-binary=:all: PyYAML pygame-ce
+          New-Item -ItemType Directory build\stage\app | Out-Null
+          Copy-Item -Recurse teknoarcade build\stage\app\teknoarcade
+          Get-ChildItem -Recurse -Directory build\stage\app -Filter __pycache__ | Remove-Item -Recurse -Force
+          & "$py\python.exe" -c "import yaml, pygame, teknoarcade.launcher; print('python ok')"
+      - name: Menu (latest successful build of branch menu)
+        shell: pwsh
+        run: |
+          $run = gh api "repos/${{ github.repository }}/actions/workflows/windows.yml/runs?branch=menu&status=success&per_page=1" --jq '.workflow_runs[0].id'
+          gh run download $run -R ${{ github.repository }} -n teknoarcade-menu-windows -D menu-artifact
+          Expand-Archive (Get-ChildItem menu-artifact\*.zip | Select-Object -First 1) menu-unzipped
+          $top = Get-ChildItem menu-unzipped
+          $root = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { "menu-unzipped" }
+          Move-Item $root build\stage\menu
+          if (-not (Test-Path build\stage\menu\TeknoArcadeUI.exe)) { throw "TeknoArcadeUI.exe missing from menu build $run" }
+      - name: Game loader (windowsarcadeloader 699a8d4 + our shared fixes, branch wal-builds)
+        shell: pwsh
+        run: |
+          git fetch --depth 1 origin wal-builds
+          cmd /c "git show FETCH_HEAD:wal-699a8d4-win64.zip > wal.zip"
+          cmd /c "git show FETCH_HEAD:payloads-699a8d4-fix1.zip > payloads.zip"
+          Expand-Archive wal.zip wal-unzipped
+          Move-Item wal-unzipped\wal build\stage\wal
+          Expand-Archive payloads.zip build\stage\wal -Force   # payloads\ with our fixes over upstream's
+          if (-not (Test-Path build\stage\wal\arcade-launcher.exe)) { throw "arcade-launcher.exe missing" }
+      - name: One Games folder per system
+        shell: pwsh
+        run: |
+          build\stage\python\python.exe tools\installer\dirs.py | Set-Content build\stage\dirs.iss
+          Get-Content build\stage\dirs.iss -TotalCount 3
+      - name: Installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") { $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6" }
+            else { choco install innosetup --no-progress -y; $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6" }
+          }
+          $ver = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          iscc /DVersion=$ver tools\installer\teknoarcade.iss
+          Get-Item build\TeknoArcade-Setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TeknoArcade-Setup
+          path: build/TeknoArcade-Setup.exe
+      - name: Release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          gh release view installer -R ${{ github.repository }} 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create installer -R ${{ github.repository }} --title "TeknoArcade installer" --notes "The newest Windows installer, rebuilt on every change to main. Not code-signed: Windows shows More info, Run anyway the first time." --latest
+          }
+          gh release upload installer build\TeknoArcade-Setup.exe -R ${{ github.repository }} --clobber
