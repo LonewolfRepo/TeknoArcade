@@ -220,8 +220,10 @@ openparrot:
   ship: bundle
   homepage: https://github.com/teknogods/OpenParrot
   windows_only: true
+  # all four files in one folder: OpenParrotLoader64.exe + OpenParrot64.dll, OpenParrotLoader.exe + OpenParrot.dll
+  # (32-bit games get the x86 pair: launcher reads the game exe's header)
   exe: {windows: OpenParrotLoader64.exe}
-  args: ["OpenParrot64.dll", "{exe_path}"]
+  args: ["{emu_dir}/OpenParrot64.dll", "{exe_path}"]
   cwd: "{game_dir}"
   verified: false
 

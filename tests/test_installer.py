@@ -47,7 +47,7 @@ def test_install_flattens_the_top_folder_and_cores(home, monkeypatch):
     files = {"u/fly.zip": zipped({"flycast/flycast": "exe", "flycast/data/a.txt": "a"})}
     monkeypatch.setattr(installer, "_get", lambda url: files.get(url) or zipped({url.rsplit("/", 1)[1][:-4]: "core"}))
     monkeypatch.setattr(installer, "load_data", lambda name: {
-        "emulators.yaml": {"flycast": {"download": {"linux": {"github": "f/f", "asset": "win64", "portable": ["portable.ini"]}}}},
+        "emulators.yaml": {"flycast": {"ship": "bundle", "download": {"linux": {"github": "f/f", "asset": "win64", "portable": ["portable.ini"]}}}},
         "systems.yaml": {"nes": {"core": ["mesen", "nestopia"]}, "snes": {"core": "snes9x"}}}[name])
     dest = installer.install("flycast", log=lambda m: None)
     assert (dest / "flycast").read_text() == "exe" and (dest / "data" / "a.txt").exists()
@@ -76,7 +76,7 @@ def test_appimage_is_named_and_runnable(home, monkeypatch):
     monkeypatch.setattr(installer, "host_os", lambda: "linux")
     monkeypatch.setattr(installer, "latest", lambda repo: {"assets": [{"name": "x-2.7.AppImage", "browser_download_url": "u/x-2.7.AppImage"}]})
     monkeypatch.setattr(installer, "_get", lambda url: b"ELF")
-    monkeypatch.setattr(installer, "load_data", lambda name: {"flycast": {"exe": {"linux": "flycast"},
+    monkeypatch.setattr(installer, "load_data", lambda name: {"flycast": {"ship": "bundle", "exe": {"linux": "flycast"},
         "download": {"linux": {"github": "f/f", "asset": "AppImage$", "appimage": True}}}})
     exe = installer.install("flycast", log=lambda m: None) / "flycast"
     assert exe.read_bytes() == b"ELF" and os.access(exe, os.X_OK)

@@ -91,6 +91,27 @@ def find_exe(emu_id: str, emu: dict, os_name: str) -> Path:
     raise LaunchError(f"{emu_id} is not installed: put {exe} in {local.parent} (get it from {where})")
 
 
+def _pe_32bit(path: Path) -> bool:
+    """True for a 32-bit (x86) Windows exe: the machine field of its PE header."""
+    try:
+        with path.open("rb") as f:
+            head = f.read(4096)
+        pe = int.from_bytes(head[0x3C:0x40], "little")
+        return head[pe:pe + 4] == b"PE\0\0" and head[pe + 4:pe + 6] == b"\x4c\x01"
+    except OSError:
+        return False
+
+
+def _segatools_wheel(profile: dict) -> str | None:
+    """The wheel for a segatools game that reads one (Initial D Zero's idzhook): the profile's `wheel:`,
+    else the only calibrated wheel (with two or more, the profile must name one)."""
+    args = [*profile.get("args", []), *profile.get("extra_args", [])]
+    if not any(Path(str(a).replace("\\", "/")).name.lower() == "idzhook.dll" for a in args):
+        return None
+    wheels_ = list(user_settings().get("wheels") or {})
+    return profile.get("wheel") or (wheels_[0] if len(wheels_) == 1 else None)
+
+
 def _render(value: str, ctx: dict) -> str:
     try:
         return value.format(**ctx)
@@ -210,9 +231,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **(display.retroarch(shown, _crt(exe.parent)) if emu_id == "retroarch" else {}),
                 **(display.supermodel(shown) if emu_id == "supermodel" else {}),
                 **(wheels.supermodel(user_settings().get("wheels")) if emu_id == "supermodel" else {}),
-                **(controls.segatools(panel, next(iter(user_settings().get("wheels") or {}), None)
-                                    if "idzhook.dll" in profile.get("args", []) else None)
-                   if panel and emu_id == "segatools" else {}),
+                **(controls.segatools(panel, _segatools_wheel(profile)) if panel and emu_id == "segatools" else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -236,7 +255,12 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         launch.warnings.append(f"{emu_id}: has no config file, so profile settings are ignored")
 
     args = profile.get("args", emu.get("args", []))
+    if emu_id == "segatools" and not args:
+        raise LaunchError("segatools: this game's profile needs its args (the hook DLL and the game exe, "
+                          "e.g. -d -k idzhook.dll amdaemon.exe)")
     cmd = [str(exe)] + [_render(a, ctx) for a in args] + [_render(a, ctx) for a in profile.get("extra_args", [])]
+    if emu_id == "openparrot" and _pe_32bit(Path(ctx["exe_path"])):  # 32-bit game: OpenParrot's x86 loader and DLL
+        cmd[:2] = [str(exe.parent / "OpenParrotLoader.exe"), str(exe.parent / "OpenParrot.dll")]
     if panel and panel["pads"]:
         launch.env["SDL_GAMECONTROLLERCONFIG"] = controls.sdl_mappings(panel["pads"])
     fb = feedback.resolve(profile, user_settings())
@@ -282,13 +306,19 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
             path = cfg / f"{ctx['rom_name']}.cfg"
             launch.files[str(path)] = mame_cfg(path, ctx["rom_name"], dips)
     if panel and emu_id == "flycast" and profile["system"] in ("naomi", "naomi2", "atomiswave"):
-        if not (exe.parent / "emu.cfg").exists():  # empty emu.cfg beside it: Flycast reads mappings/ there
-            launch.files[str(exe.parent / "emu.cfg")] = ""
+        if os_name == "windows":
+            conf_dir = exe.parent  # portable: an emu.cfg beside it makes Flycast keep its config there
+            if not (conf_dir / "emu.cfg").exists():
+                launch.files[str(conf_dir / "emu.cfg")] = ""
+        else:  # Linux: $XDG_CONFIG_HOME/flycast; ours, so the user's own Flycast setup stays apart
+            launch.env["XDG_CONFIG_HOME"] = str(data_home() / "config")
+            conf_dir = data_home() / "config" / "flycast"
         for name, text in controls.flycast(panel).items():
-            launch.files[str(exe.parent / "mappings" / name)] = text  # Flycast's own folder (portable)
+            launch.files[str(conf_dir / "mappings" / name)] = text
     if panel and emu_id == "spice2x":  # our own config file: the user's %APPDATA%\spicetools.xml stays theirs
         cfg = work_dir / "spicetools.xml"
-        launch.files[str(cfg)] = controls.spice2x(panel, cfg.read_text(encoding="utf-8") if cfg.exists() else None)
+        launch.files[str(cfg)] = controls.spice2x(panel, cfg.read_text(encoding="utf-8") if cfg.exists() else None,
+                                                  (profile.get("spice2x") or {}).get("game"))
         cmd += ["-cfgpath", str(cfg)]
     if panel and emu_id == "mame":
         ctrlr = work_dir / "ctrlr"
