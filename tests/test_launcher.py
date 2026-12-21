@@ -579,8 +579,21 @@ def test_segatools_needs_args_and_openparrot_32bit(home, tmp_path):
     pe = bytearray(512); pe[0:2] = b"MZ"; pe[0x3C] = 0x80; pe[0x80:0x86] = b"PE\0\0\x4c\x01"
     game.write_bytes(bytes(pe))
     prof = {"id": "g", "name": "G", "system": "pc-arcade", "emulator": "openparrot", "game_dir": str(tmp_path), "exe": "game.exe"}
+    with pytest.raises(launcher.LaunchError, match="OpenParrotLoader.exe and OpenParrot.dll is missing"):
+        launcher.prepare(prof, "windows")
+    (exe.parent / "OpenParrotLoader.exe").touch(); (exe.parent / "OpenParrot.dll").touch()
     cmd = launcher.prepare(prof, "windows").cmd
-    assert cmd[:2] == [str(exe.parent / "OpenParrotLoader.exe"), str(exe.parent / "OpenParrot.dll")]
+    assert cmd[0] == str(exe.parent / "OpenParrotLoader.exe") and cmd[1].endswith("OpenParrot.dll")
+    assert cmd[2] == str(game)
+    assert not launcher._pe_32bit(Path(__file__))  # not an exe
     game.write_bytes(bytes(pe).replace(b"\x4c\x01", b"\x64\x86"))  # x64
     cmd = launcher.prepare(prof, "windows").cmd
     assert cmd[0] == str(exe) and cmd[1].endswith("OpenParrot64.dll") and str(exe.parent) in cmd[1]
+
+
+def test_segatools_wheel_from_hook_name(monkeypatch):
+    monkeypatch.setattr(launcher, "user_settings", lambda: {"wheels": {"Logitech G29": {}}})
+    assert launcher._segatools_wheel({"args": ["-d", "-k", "idzhook.dll", "amdaemon.exe"]}) == "Logitech G29"
+    assert launcher._segatools_wheel({"args": ["-k", "C:\\idz\\IDZHOOK.DLL"]}) == "Logitech G29"
+    assert launcher._segatools_wheel({"args": ["-k", "chunihook.dll"]}) is None
+    assert launcher._segatools_wheel({"args": ["idzhook.dll"], "wheel": "Thrustmaster"}) == "Thrustmaster"

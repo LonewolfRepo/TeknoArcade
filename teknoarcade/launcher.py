@@ -95,9 +95,11 @@ def _pe_32bit(path: Path) -> bool:
     """True for a 32-bit (x86) Windows exe: the machine field of its PE header."""
     try:
         with path.open("rb") as f:
-            head = f.read(4096)
-        pe = int.from_bytes(head[0x3C:0x40], "little")
-        return head[pe:pe + 4] == b"PE\0\0" and head[pe + 4:pe + 6] == b"\x4c\x01"
+            if f.read(2) != b"MZ":
+                return False
+            f.seek(0x3C)
+            f.seek(int.from_bytes(f.read(4), "little"))
+            return f.read(6) == b"PE\0\0\x4c\x01"
     except OSError:
         return False
 
@@ -260,7 +262,13 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                           "e.g. -d -k idzhook.dll amdaemon.exe)")
     cmd = [str(exe)] + [_render(a, ctx) for a in args] + [_render(a, ctx) for a in profile.get("extra_args", [])]
     if emu_id == "openparrot" and _pe_32bit(Path(ctx["exe_path"])):  # 32-bit game: OpenParrot's x86 loader and DLL
-        cmd[:2] = [str(exe.parent / "OpenParrotLoader.exe"), str(exe.parent / "OpenParrot.dll")]
+        x86 = [exe.parent / "OpenParrotLoader.exe", exe.parent / "OpenParrot.dll"]
+        missing = [p.name for p in x86 if not p.exists()]
+        if missing:
+            raise LaunchError(f"openparrot: this is a 32-bit game and {' and '.join(missing)} is missing from "
+                              f"{exe.parent}: put the x86 files beside the 64-bit ones, or check your antivirus' "
+                              "quarantine and restore them")
+        cmd = [str(x86[0])] + [str(x86[1]) if Path(a).name.lower() == "openparrot64.dll" else a for a in cmd[1:]]
     if panel and panel["pads"]:
         launch.env["SDL_GAMECONTROLLERCONFIG"] = controls.sdl_mappings(panel["pads"])
     fb = feedback.resolve(profile, user_settings())
