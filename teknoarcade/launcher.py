@@ -210,6 +210,9 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **(display.retroarch(shown, _crt(exe.parent)) if emu_id == "retroarch" else {}),
                 **(display.supermodel(shown) if emu_id == "supermodel" else {}),
                 **(wheels.supermodel(user_settings().get("wheels")) if emu_id == "supermodel" else {}),
+                **(controls.segatools(panel, next(iter(user_settings().get("wheels") or {}), None)
+                                    if "idzhook.dll" in profile.get("args", []) else None)
+                   if panel and emu_id == "segatools" else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -283,6 +286,10 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
             launch.files[str(exe.parent / "emu.cfg")] = ""
         for name, text in controls.flycast(panel).items():
             launch.files[str(exe.parent / "mappings" / name)] = text  # Flycast's own folder (portable)
+    if panel and emu_id == "spice2x":  # our own config file: the user's %APPDATA%\spicetools.xml stays theirs
+        cfg = work_dir / "spicetools.xml"
+        launch.files[str(cfg)] = controls.spice2x(panel, cfg.read_text(encoding="utf-8") if cfg.exists() else None)
+        cmd += ["-cfgpath", str(cfg)]
     if panel and emu_id == "mame":
         ctrlr = work_dir / "ctrlr"
         launch.files[str(ctrlr / "teknoarcade.cfg")] = controls.mame_ctrlr(panel)

@@ -252,6 +252,86 @@ def flycast(controls: dict) -> dict[str, str]:
     return files
 
 
+# Windows virtual-key codes of our key names (segatools, spice2x).
+_VK = {**{chr(c): c - 32 for c in range(ord("a"), ord("z") + 1)}, **{str(d): 0x30 + d for d in range(10)},
+       **{f"f{n}": 0x6F + n for n in range(1, 13)}, **{f"kp{d}": 0x60 + d for d in range(10)},
+       "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "space": 0x20, "enter": 0x0D, "kpenter": 0x0D,
+       "esc": 0x1B, "tab": 0x09, "lshift": 0xA0, "rshift": 0xA1, "lctrl": 0xA2, "rctrl": 0xA3, "lalt": 0xA4,
+       "ralt": 0xA5, "kpdot": 0x6E, "pageup": 0x21, "pagedown": 0x22}
+# The cabinet's switches on the same keys as windowsarcadeloader: Service F1, Test F2, card F4.
+_SERVICE, _TEST, _CARD = "f1", "f2", "f4"
+
+
+def segatools(controls: dict, wheel: str | None = None) -> dict:
+    """segatools.ini sections (SEGA Nu / ALLS): coin on player 1's Coin key, service, test and the
+    Aime card on the keys every other loader uses; a calibrated wheel read by DirectInput (Initial D Zero; wheel = its name, which segatools matches as part of the device name).
+    shortcut: game buttons stay on the pad's XInput layout; map them per game family (io4) once one is tested."""
+    coin = controls["keyboard"].get("p1", {}).get("coin")
+    out = {"io3": {"test": hex(_VK[_TEST]), "service": hex(_VK[_SERVICE])},
+           "aime": {"scan": hex(_VK[_CARD])}}
+    if coin in _VK:
+        out["io3"]["coin"] = hex(_VK[coin])
+    if wheel:
+        out["io3"]["mode"] = "dinput"
+        out["dinput"] = {"deviceName": wheel}
+    return out
+
+
+# spice2x (Konami PC): panel -> its button names, per game; every game also gets Service, Test, Coin.
+_SPICE = {
+    "Pop'n Music": {f"b{n}": f"Button {n}" for n in range(1, 9)},
+    "Winning Eleven": {"start": "Start", "up": "Up", "down": "Down", "left": "Left", "right": "Right",
+                       **{f"b{n}": f"Button {c}" for n, c in zip(range(1, 7), "ABCDEF")}},
+    "Silent Scope: Bone Eater": {"start": "Start", "up": "Up", "down": "Down", "left": "Left", "right": "Right",
+                                 "b1": "Gun Pressed", "b2": "Scope Left", "b3": "Scope Right"},
+    "Chase Chase Jokers": {"up": "Joystick Up", "down": "Joystick Down", "left": "Joystick Left",
+                           "right": "Joystick Right", "b1": "Dash", "b2": "Action", "b3": "Jump", "b4": "Slide",
+                           "b5": "Special"},
+    "Mahjong Fight Club": {"up": "Joystick Up", "down": "Joystick Down", "b1": "Joystick Enter", "start": "Select"},
+    "Road Fighters 3D": {"left": "Wheel Left", "right": "Wheel Right", "up": "Accelerate", "down": "Brake",
+                         "b1": "View", "b2": "Auto Lever Up", "b3": "Auto Lever Down"},
+}
+# every spice2x game (its games/*/io.cpp) -> the name of its coin button; None: it has none
+_SPICE_COIN = {
+    **dict.fromkeys(["Beatstream", "Card Connect", "Chase Chase Jokers", "Dance Dance Revolution", "DANCERUSH",
+                     "HELLO! Pop'n Music", "Beatmania IIDX", "Jubeat", "Mahjong Fight Girl", "Metal Gear",
+                     "Nostalgia", "Otoca D'or", "Polaris Chord", "Pop'n Music", "Quiz Magic Academy",
+                     "Road Fighters 3D", "Steel Chronicle", "Scotto", "Sound Voltex", "Tenkaichi Shogikai",
+                     "Silent Scope: Bone Eater", "DANCE aROUND", "Winning Eleven"], "Coin Mech"),
+    **dict.fromkeys(["GitaDora", "Mahjong Fight Club", "QuizKnock STADIUM"], "Coin"),
+    **dict.fromkeys(["Bishi Bashi Channel", "Busou Shinki: Armored Princess Battle Conductor", "Dance Evolution",
+                     "FutureTomTom", "LovePlus", "Museca", "Ongaku Paradise", "Reflec Beat"]),
+}
+
+
+def spice2x(controls: dict, existing: str | None = None) -> str:
+    """Our spice2x config (its -cfgpath file): each game's buttons on the panel's keys, player 1 (keyboard).
+    Anything else in the file (another button's binding, options) stays.
+    shortcut: keyboard only; pads are bound by device path in spice2x's own configurator."""
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring(existing) if existing else ET.Element("games")
+    keys = controls["keyboard"].get("p1", {})
+    for name, coin in _SPICE_COIN.items():
+        game = next((g for g in root.iter("game") if g.get("name") == name), None)
+        if game is None:
+            game = ET.SubElement(root, "game", name=name)
+        buttons = game.find("buttons")
+        if buttons is None:
+            buttons = ET.SubElement(game, "buttons")
+        wanted = {"Service": _SERVICE, "Test": _TEST, **({coin: keys.get("coin")} if coin else {}),
+                  **{b: keys.get(panel) for panel, b in _SPICE.get(name, {}).items()}}
+        for bname, key in wanted.items():
+            if key not in _VK:
+                continue
+            node = next((b for b in buttons.iter("button") if b.get("name") == bname), None)
+            if node is None:
+                node = ET.SubElement(buttons, "button", name=bname)
+            node.set("vkey", str(_VK[key]))
+            node.set("devid", "")  # the keyboard
+            node.set("analogtype", "0")  # a plain key, not an axis direction
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+
 LONG = {**{f"b{n}": f"Button {n}" for n in range(1, 9)}, "up": "Stick up", "down": "Stick down",
         "left": "Stick left", "right": "Stick right", "start": "Start", "coin": "Coin"}
 KEY_NAMES = {"lctrl": "L Ctrl", "rctrl": "R Ctrl", "lalt": "L Alt", "ralt": "R Alt", "lshift": "L Shift",
