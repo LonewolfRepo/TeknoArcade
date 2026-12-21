@@ -84,7 +84,7 @@ def test_fetch_art(tmp_path, home, monkeypatch):
     assert library.fetch_art(roms, media, log=lambda m: None) == 0  # misses remembered, hits kept
 
 
-def test_listing_and_symlinked_image(monkeypatch):
+def test_listing_and_symlinked_image(monkeypatch, home):
     pages = {
         f"{library.API}/Nintendo_-_Nintendo_Entertainment_System/git/trees/master":
             '{"tree": [{"path": "Named_Boxarts", "sha": "abc"}]}',
@@ -99,6 +99,9 @@ def test_listing_and_symlinked_image(monkeypatch):
     nes = library.LIBRETRO["nes"]
     assert library.listing(nes, "Named_Boxarts") == ["Contra (USA)", "Contra (Japan)"]
     assert library.image(nes, "Named_Boxarts", "Contra (Japan)") == "\x89PNG...".encode()
+    library._listings.clear()
+    monkeypatch.setattr(library, "_get", lambda url: 1 / 0)  # no request: the list comes from the disk
+    assert library.listing(nes, "Named_Boxarts") == ["Contra (USA)", "Contra (Japan)"]
 
 
 def test_more_systems_from_folder_names(tmp_path):

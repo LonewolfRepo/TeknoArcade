@@ -286,8 +286,8 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
             from . import first_run
             launch.files.update(first_run.files(marker.parent, marker.stem))  # e.g. a cabinet's wheel calibration
         if panel:
-            from .game_settings import wal_profile
-            game_input = (wal_profile(marker.stem, exe.parent).get("input") or {}) if marker else {}
+            from .game_settings import wal_system_profile
+            game_input = (wal_system_profile(marker.stem, exe.parent).get("input") or {}) if marker else {}
             wal_layer["input"].update(controls.wal(panel, game_input.get("keyboard"), game_input.get("gamepad"))["input"])
         if panel:
             wal_layer["input"]["pad_layout"] = False  # our table is by panel position already: WAL must not move it

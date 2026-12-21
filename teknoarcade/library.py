@@ -18,6 +18,8 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -564,13 +566,19 @@ def _repo(playlist: str) -> str:
 
 
 def listing(playlist: str, kind: str) -> list[str]:
-    """Names (without .png) in one libretro thumbnail folder, from its GitHub repository."""
+    """Names (without .png) in one libretro thumbnail folder, from its GitHub repository.
+    Kept on disk for 30 days: GitHub's API allows 60 requests an hour per connection."""
     key = f"{playlist}/{kind}"
+    cache = data_home() / "cache" / "art-lists" / f"{_repo(playlist)}-{kind}.json"
+    if key not in _listings and cache.is_file() and time.time() - cache.stat().st_mtime < 30 * 86400:
+        _listings[key] = json.loads(cache.read_text(encoding="utf-8"))
     if key not in _listings:
         root = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/master"))
         sha = next((t["sha"] for t in root["tree"] if t["path"] == kind), None)
         tree = json.loads(_get(f"{API}/{_repo(playlist)}/git/trees/{sha}"))["tree"] if sha else []
         _listings[key] = [t["path"][:-4] for t in tree if t["path"].endswith(".png")]
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(_listings[key]), encoding="utf-8")
     return _listings[key]
 
 
@@ -598,7 +606,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
     names: file stem -> game title where the file name is not the title (arcade sets)."""
     misses_file = data_home() / "art-misses.json"
     misses = set(json.loads(misses_file.read_text(encoding="utf-8"))) if misses_file.exists() else set()
-    saved = 0
+    saved, limited = 0, False
     for sid, playlist in LIBRETRO.items():
         folder = roms / sid
         if not folder.is_dir() or (systems is not None and sid not in systems):
@@ -615,11 +623,24 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
                 if target.exists() or tag in misses:
                     continue
                 try:
-                    match = best_match(title, listing(playlist, kind))
+                    try:
+                        match = best_match(title, listing(playlist, kind))
+                    except urllib.error.HTTPError as e:
+                        if e.code not in (403, 429):
+                            raise
+                        if not limited:
+                            log("art: GitHub's hourly limit reached: exact names only for now, the rest next time")
+                            limited = True
+                        match = title  # no list to match against: try the name as it is
                     if match is None:
                         misses.add(tag)
                         continue
-                    data = image(playlist, kind, match)
+                    try:
+                        data = image(playlist, kind, match)
+                    except urllib.error.HTTPError as e:
+                        if not limited or e.code != 404:
+                            raise
+                        continue  # not under that name: tried again with the list next time
                 except OSError as e:
                     log(f"art: {e}")
                     return saved  # offline: try again next time
