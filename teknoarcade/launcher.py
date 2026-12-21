@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import configparser
+import copy
+import functools
 import os
 import shutil
 import subprocess
@@ -13,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from . import controls, feedback
+from . import controls, display, feedback, wheels
 
 class LaunchError(Exception):
     pass
@@ -45,8 +47,14 @@ def user_settings() -> dict:
     return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
 
 
-def load_data(name: str) -> dict:
+@functools.lru_cache(maxsize=None)
+def _data(name: str) -> dict:
     return yaml.safe_load(resources.files("teknoarcade").joinpath("data", name).read_text())
+
+
+def load_data(name: str) -> dict:
+    """A data file (read once per run; a copy, so a caller's change stays its own)."""
+    return copy.deepcopy(_data(name))
 
 
 def load_profile(path: str | Path) -> dict:
@@ -62,15 +70,22 @@ def find_exe(emu_id: str, emu: dict, os_name: str) -> Path:
     exe = emu.get("exe", {}).get("windows" if emu.get("windows_only") else os_name)
     if not exe:
         raise LaunchError(f"{emu_id} does not run on {os_name}")
-    local = data_home() / "emulators" / emu_id / exe
+    names = exe if isinstance(exe, list) else [exe]  # a list: the first name found wins
+    local = data_home() / "emulators" / emu_id / names[0]
     # An emulator the user already has elsewhere, named in <data>/settings.yaml under emulator_dirs.
     own = user_settings().get("emulator_dirs", {}).get(emu_id)
-    for candidate in ([Path(own) / exe] if own else []) + [local]:
-        if candidate.exists():
-            return candidate
-    found = shutil.which(exe)
-    if found:
-        return Path(found)
+    for name in names:
+        for candidate in ([Path(own) / name] if own else []) + [local.parent / name]:
+            if candidate.exists():
+                return candidate
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    exe = names[0]
+    if local.parent.is_dir() and any(local.parent.iterdir()):
+        # the rest of the install is there: the program alone went missing
+        raise LaunchError(f"{emu_id}: {exe} is missing from {local.parent}. Your antivirus may have "
+                          f"quarantined it: check its quarantine and restore that one file.")
     where = emu.get("homepage") or "its official source"
     raise LaunchError(f"{emu_id} is not installed: put {exe} in {local.parent} (get it from {where})")
 
@@ -166,6 +181,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
     conf = emu.get("config")
     panel = controls.resolve(emu_id, profile, user_settings())
     # later wins: emulator defaults, pad mapping, the user's per-emulator settings, the game's own
+    shown = display.resolve(user_settings())  # Settings > Display and Sound, for every game
     settings = {**{k: _render(str(v), ctx) for k, v in emu.get("defaults", {}).items()},
                 **(controls.retroarch(panel) if panel and emu_id == "retroarch" else {}),
                 **(controls.supermodel(panel) if panel and emu_id == "supermodel" else {}),
@@ -173,6 +189,9 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **(_bezel(launch, profile, work_dir) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("bezel") else {}),
                 **({"apply_cheats_after_load": "true", "cheat_database_path": str(data_home() / "cheats")}
                    if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("cheats") else {}),
+                **(display.retroarch(shown, _crt(exe.parent)) if emu_id == "retroarch" else {}),
+                **(display.supermodel(shown) if emu_id == "supermodel" else {}),
+                **(wheels.supermodel(user_settings().get("wheels")) if emu_id == "supermodel" else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
@@ -196,12 +215,23 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
     fb = feedback.resolve(profile, user_settings())
     if emu_id == "windowsarcadeloader":
         wal_layer = feedback.wal(fb)
+        wal_layer.setdefault("env", {}).update(display.wal_env(shown))
+        rom = Path(profile.get("rom", ""))
+        marker = next(rom.parent.glob("*.windowsloader"), None) if rom.name else None
+        if marker:
+            from . import first_run
+            launch.files.update(first_run.files(marker.parent, marker.stem))  # e.g. a cabinet's wheel calibration
         if panel:
-            wal_layer["input"].update(controls.wal(panel)["input"])
+            from .game_settings import wal_profile
+            game_input = (wal_profile(marker.stem, exe.parent).get("input") or {}) if marker else {}
+            wal_layer["input"].update(controls.wal(panel, game_input.get("keyboard"), game_input.get("gamepad"))["input"])
         if panel:
             wal_layer["input"]["pad_layout"] = False  # our table is by panel position already: WAL must not move it
         _deep_merge(wal_layer, user_settings().get("wal") or {})  # every game's (devices per player...)
         _deep_merge(wal_layer, profile.get("wal") or {})  # the game's own settings (game_settings.py)
+        wheel_file = wheels.file(exe.parent, user_settings().get("wheels"))  # Settings > Controllers > Wheel
+        if wheel_file:
+            launch.files[str(wheel_file[0])] = wheel_file[1]
         layer = work_dir / "teknoarcade.yaml"
         launch.files[str(layer)] = yaml.safe_dump(wal_layer, sort_keys=False)
         cmd += ["--profile", str(layer)]
@@ -210,7 +240,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
             launch.files[str(script)] = "1.0 p1 test\n5.0 p1 -\n"
             cmd += ["--input-script", str(script)]
     elif emu_id == "mame":
-        cmd += feedback.mame_args(fb)
+        cmd += feedback.mame_args(fb) + display.mame_args(shown)
     elif emu_id == "supermodel":
         cmd += feedback.supermodel_args(fb)
     if emu_id == "mame":
@@ -320,12 +350,12 @@ def log_path() -> Path:
     return data_home() / "logs" / "last-launch.log"
 
 
-def run(launch: Launch) -> int:
-    """Start it; its output goes to <data>/logs/last-launch.log (the troubleshooting screen's)."""
+def run(launch: Launch, log: Path | None = None) -> int:
+    """Start it; its output goes to <data>/logs/last-launch.log (the troubleshooting screen's), or to `log`."""
     write_files(launch)
     if "WINEPREFIX" in launch.env:
         Path(launch.env["WINEPREFIX"]).mkdir(parents=True, exist_ok=True)
-    log = log_path()
+    log = log or log_path()
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "w", encoding="utf-8", errors="replace") as out:
         out.write(f"cmd: {subprocess.list2cmdline(launch.cmd)}\ncwd: {launch.cwd or '.'}\n")

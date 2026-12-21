@@ -113,14 +113,29 @@ _WAL_PAD = {"x": "b1", "y": "b2", "r1": "b3", "a": "b4", "b": "b5", "r2": "b6", 
             "start": "start", "back": "coin"}
 
 
-def wal(controls: dict) -> dict:
+def wal(controls: dict, game_keys: dict | None = None, game_pad: dict | None = None) -> dict:
     """A windowsarcadeloader profile layer (`--profile`), merged last: its default keys cleared,
-    ours bound straight to the game's buttons (bN = the game's button N)."""
+    ours bound straight to the game's buttons (bN = the game's button N). game_keys: the game's own
+    keyboard table (its loader profile); a key it gives a wheel, pedal or other analog stays (Batman's
+    arrows steer and drive: our arrows-as-joystick made them its volume buttons)."""
     evdev = lambda k: "KEY_" + _EVDEV.get(k, k.upper())
     tables = {p: {f"KEY_{k}": "none" for k in keys.split()} for p, keys in WAL_DEFAULT_KEYS.items()}
     for p, keys in controls["keyboard"].items():
         tables.setdefault(p, {}).update({evdev(key): panel for panel, key in keys.items() if key})
-    return {"input": {"keyboard": tables, "gamepad": dict(_WAL_PAD)}}
+    analog = lambda t: isinstance(t, str) and t.lstrip("+-") not in PANEL and t != "none"
+    for p, keys in (game_keys or {}).items():
+        for key, target in (keys or {}).items():
+            if analog(target):
+                tables.setdefault(p, {})[key] = target
+    pad = dict(_WAL_PAD)
+    pad.update({src: t for src, t in (game_pad or {}).items() if analog(t)})  # Batman's triggers: gas and brake
+    # a panel button a pedal pushed off its trigger (shift up on b6) moves to a d-pad direction the
+    # game leaves free: a stick-steered game has no use for them
+    free = [d for d in ("dpright", "dpleft", "dpup", "dpdown") if d not in (game_pad or {})]
+    for button in [_WAL_PAD[src] for src in ("r2", "l2") if pad[src] != _WAL_PAD[src]]:
+        if free:
+            pad[free.pop(0)] = button
+    return {"input": {"keyboard": tables, "gamepad": pad}}
 
 
 # MAME input ports per panel button, and its key code names.

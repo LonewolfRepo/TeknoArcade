@@ -1,0 +1,108 @@
+From da246e53eb4253698b1156a7b95cd11ef0d7bb57 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 18 Dec 2026 18:51:26 +0000
+Subject: [PATCH] DirectDraw scale off the loader lock; Mario Kart DX API hooks
+ for every build
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01L5D9KPRxvV1GTyo4wJkMEt
+---
+ crates/payload-common/src/border_ddraw.rs | 53 +++++++++++++++++++++++
+ crates/payload-common/src/lib.rs          |  2 +-
+ crates/payload-namcoes3x/src/lib.rs       |  3 ++
+ 3 files changed, 57 insertions(+), 1 deletion(-)
+
+diff --git a/crates/payload-common/src/border_ddraw.rs b/crates/payload-common/src/border_ddraw.rs
+index f56e6b9..c64a3c7 100644
+--- a/crates/payload-common/src/border_ddraw.rs
++++ b/crates/payload-common/src/border_ddraw.rs
+@@ -980,6 +980,59 @@ unsafe fn patch_slot(obj: P, slot: usize, f: usize, original: &AtomicUsize) {
+ 
+ /// The frame of a DirectDraw game presenting with a `Blt` to its primary surface, when the
+ /// frame is on (or `WAL_DDRAW_SCALE`). Whether it is drawn (once: later calls answer the same).
++/// `WAL_DDRAW_SCALE`: [`init`] at the game's first DirectDraw object, not when the payload loads:
++/// DirectDrawCreate under the loader lock starts the display driver, which waits on threads that
++/// cannot start (Justice League, a Direct3D 9 game through its engine's plug-ins, hung before
++/// its window). Late hooks: the plug-ins loaded later call it too.
++pub fn init_at_create() {
++    crate::late_hooks::hook("ddraw.dll", "DirectDrawCreate", first_create as *const () as usize, &FIRST_DD_CREATE[0]);
++    crate::late_hooks::hook("ddraw.dll", "DirectDrawCreateEx", first_create_ex as *const () as usize, &FIRST_DD_CREATE[1]);
++}
++
++static FIRST_DD_CREATE: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
++
++/// The real function `i` (its export when ddraw.dll was not loaded at the hook).
++fn real_dd_create(i: usize) -> usize {
++    let f = FIRST_DD_CREATE[i].load(Ordering::Relaxed);
++    if f != 0 {
++        return f;
++    }
++    let name = [c"DirectDrawCreate", c"DirectDrawCreateEx"][i];
++    unsafe { GetProcAddress(LoadLibraryA(c"ddraw.dll".as_ptr().cast()), name.as_ptr().cast()) }.map_or(0, |p| p as usize)
++}
++
++/// Re-entry from [`dd_create`] (its original may be this hook): straight to the real function.
++static IN_FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++unsafe extern "system" fn first_create(guid: P, dd: *mut P, outer: P) -> i32 {
++    if !IN_FIRST.swap(true, Ordering::AcqRel) {
++        init();
++        // the object hooked as init's own import hooks do (dd_create), when they were made
++        let hr = if ORIG_DD_CREATE.load(Ordering::Relaxed) != 0 { unsafe { dd_create(guid, dd, outer) } } else {
++            let f: unsafe extern "system" fn(P, *mut P, P) -> i32 = unsafe { std::mem::transmute(real_dd_create(0)) };
++            unsafe { f(guid, dd, outer) }
++        };
++        IN_FIRST.store(false, Ordering::Release);
++        return hr;
++    }
++    let f: unsafe extern "system" fn(P, *mut P, P) -> i32 = unsafe { std::mem::transmute(real_dd_create(0)) };
++    unsafe { f(guid, dd, outer) }
++}
++
++unsafe extern "system" fn first_create_ex(guid: P, dd: *mut P, iid: P, outer: P) -> i32 {
++    if !IN_FIRST.swap(true, Ordering::AcqRel) {
++        init();
++        let hr = if ORIG_DD_CREATE_EX.load(Ordering::Relaxed) != 0 { unsafe { dd_create_ex(guid, dd, iid, outer) } } else {
++            let f: unsafe extern "system" fn(P, *mut P, P, P) -> i32 = unsafe { std::mem::transmute(real_dd_create(1)) };
++            unsafe { f(guid, dd, iid, outer) }
++        };
++        IN_FIRST.store(false, Ordering::Release);
++        return hr;
++    }
++    let f: unsafe extern "system" fn(P, *mut P, P, P) -> i32 = unsafe { std::mem::transmute(real_dd_create(1)) };
++    unsafe { f(guid, dd, iid, outer) }
++}
++
+ pub fn init() -> bool {
+     static DONE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+     *DONE.get_or_init(hook)
+diff --git a/crates/payload-common/src/lib.rs b/crates/payload-common/src/lib.rs
+index 556ccd0..3e1c674 100644
+--- a/crates/payload-common/src/lib.rs
++++ b/crates/payload-common/src/lib.rs
+@@ -350,7 +350,7 @@ pub fn start(name: &'static str) {
+             shell::init();
+             #[cfg(target_arch = "x86")]
+             if std::env::var("WAL_DDRAW_SCALE").is_ok_and(|v| v.trim() == "1") {
+-                border_ddraw::init();
++                border_ddraw::init_at_create();
+             }
+             // OpenGL pictures of the game's own size scaled to the window (`WAL_GL_SCALE`)
+             glscale::init_generic();
+diff --git a/crates/payload-namcoes3x/src/lib.rs b/crates/payload-namcoes3x/src/lib.rs
+index 1b27b36..7f89c4f 100644
+--- a/crates/payload-namcoes3x/src/lib.rs
++++ b/crates/payload-namcoes3x/src/lib.rs
+@@ -212,6 +212,9 @@ fn thread_input() {
+         if std::env::var("WAL_NAMCOES3_NAMCAM").map_or(true, |v| v.trim() != "0") {
+             wal_payload_common::mfcamera::init();
+         }
++    }
++    // API hooks, no addresses: every build (TeknoParrot's 1.05.21 USA too, unknown here)
++    {
+         // its 1360x768 back buffer kept (resized to the window on a focus change: the picture in
+         // a corner, white and smeared)
+         wal_payload_common::dxgi_size::fixed_size();
+-- 
+2.43.0
+

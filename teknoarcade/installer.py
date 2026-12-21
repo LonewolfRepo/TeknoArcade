@@ -13,6 +13,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.parse
 import urllib.request
@@ -188,7 +189,40 @@ def setup(ids: list[str] | None = None, log=print) -> list[str]:
             fn(exe.parent if step == "cores" else exe, log)
         except (LaunchError, OSError, zipfile.BadZipFile) as e:
             problems.append(f"{step}: {e}")
+    try:
+        # its own icon file: Windows' icon cache keeps an exe's old icon after the exe changes
+        icon = Path(__file__).parent / "data" / "brand" / ("teknoarcade.ico" if os_name == "windows" else "window_icon_256.png")
+        shortcut(icon, log)
+    except (OSError, subprocess.SubprocessError) as e:
+        problems.append(f"shortcut: {e}")
     return problems
+
+
+def shortcut(icon: Path | None = None, log=print) -> Path | None:
+    """The desktop entry that opens the menu (Windows: Desktop\\TeknoArcade.lnk; Linux: an applications
+    entry), made once: one already there is the user's and stays."""
+    py = Path(sys.executable)
+    if host_os() == "windows":
+        # shortcut: a Desktop moved by OneDrive isn't found here (reported as a problem), use the shell folder then
+        link = Path.home() / "Desktop" / "TeknoArcade.lnk"
+        if link.exists():
+            return None
+        pyw = py.with_name("pythonw.exe") if py.with_name("pythonw.exe").exists() else py
+        q = lambda v: "'" + str(v).replace("'", "''") + "'"
+        script = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut({q(link)});"
+                  f"$s.TargetPath={q(pyw)};$s.Arguments='-m teknoarcade menu';"
+                  f"$s.WorkingDirectory={q(Path(__file__).resolve().parents[1])};"
+                  + (f"$s.IconLocation={q(icon)};" if icon else "") + "$s.Save()")
+        subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True, capture_output=True, timeout=30)
+    else:
+        link = Path.home() / ".local/share/applications/teknoarcade.desktop"
+        if link.exists():
+            return None
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.write_text("[Desktop Entry]\nType=Application\nName=TeknoArcade\n"
+                        f"Exec={py} -m teknoarcade menu\n" + (f"Icon={icon}\n" if icon else "") + "Categories=Game;\n")
+    log(f"shortcut: {link}")
+    return link
 
 
 def update_available(repo: Path) -> bool:

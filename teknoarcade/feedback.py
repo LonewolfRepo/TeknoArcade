@@ -38,7 +38,10 @@ def wal(fb: dict) -> dict:
 
 def mame_args(fb: dict) -> list[str]:
     # MAME's own network output server listens on port 8000 (fixed)
-    return ["-output", "network"] if fb["outputs"]["enabled"] else []
+    out = ["-output", "network"] if fb["outputs"]["enabled"] else []
+    # Settings > Light guns: guns (Windows sees Sinden and GunCon as mice) and mice aim, one per player (MAME 0.289 has no -offscreen_reload)
+    guns = ["-lightgun", "-lightgun_device", "mouse", "-multimouse"] if fb["guns"]["enabled"] else []
+    return out + guns
 
 
 def supermodel_args(fb: dict) -> list[str]:

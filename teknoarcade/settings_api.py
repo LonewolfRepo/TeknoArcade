@@ -43,39 +43,94 @@ def _save(settings: dict) -> None:
 
 
 # --- pages -------------------------------------------------------------------------------------
-ROOT = [("controls", "Controls", "Controllers, keys, wheels and guns, players"),
-        ("feedback", "Force feedback & outputs", "Wheel force feedback, cabinet lamps and recoil, light guns"),
-        ("library", "Game library", "Your game folders, with box art, screenshots and title screens"),
-        ("games", "Game settings", "Free play, volume, screen, cheats, linked cabinets... for one game"),
-        ("emulators", "Emulators", "Install the emulators that are missing, from their official sites"),
-        ("lan", "Linked cabinets", "Let the emulators through the Windows firewall, for linked games"),
-        ("troubleshooting", "Troubleshooting", "What happened the last time a game started"),
-        ("update", "Update", "Get the newest TeknoArcade")]
+ROOT = [("library", "Games", "Where your games come from, and each game's own settings"),
+        ("controls", "Controllers", "Players, then each device: arcade panel, pads, wheel, shifter, light guns"),
+        ("display", "Display", "How every game fills your screen"),
+        ("sound", "Sound", "How loud games play"),
+        ("emulators", "Emulators", "What needs setting up first, then what's ready"),
+        ("system", "System", "Update, linked cabinets, troubleshooting")]
 
 
 def page(pid: str) -> dict:
     head, _, rest = pid.partition("/")
     if pid == "":
         rows = [row(i, "page", n, h) for i, n, h in ROOT]
-        for r in rows:  # what is inside, shown beside the row (cheap pages only)
-            if r["id"] in ("controls", "feedback"):
-                r["items"] = [x["label"] for x in page(r["id"])["rows"]]
+        need = sum(1 for e, emu in launcher.load_data("emulators.yaml").items()
+                   if emu.get("ship") != "user-download" and
+                   _emulator_state(e, emu, launcher.host_os())[0] not in ("Installed", "Windows only", "Linux only"))
+        rows[4]["value"] = f"{need} need setup" if need else "Ready"
         return {"title": "Settings", "rows": rows}
     if pid == "controls":
-        return {"title": "Controls", "rows": [
+        settings = _settings()
+        cal = settings.get("wheels") or {}
+        fb = feedback.resolve({}, settings)
+        return {"title": "Controllers", "rows": [
+            row("h-players", "header", "Players"),
+            row("controls/players", "page", "Players 1 to 4", "Which panel, pad, wheel or gun is player 1, 2, 3 or 4"),
+            row("h-devices", "header", "Devices"),
+            row("controls/panel", "page", "Arcade panel & gamepads", "Set up a panel or pad, change its keys",
+                value="Set up" if settings.get("controls") else "Standard keys"),
+            row("controls/wheel", "page", "Wheel & pedals", "Calibrate the wheel and pedals, map its buttons",
+                value=next(iter(cal), "Not set up")),
+            row("controls/shifter", "page", "Gear shifter", "Paddles or a sequential shifter: shift up and down",
+                value="Set up" if any(set(c.get("buttons", {})) & {"r1", "l1"} for c in cal.values()) else "Not set up"),
+            row("controls/guns", "page", "Light guns", "Guns or the mouse, crosshair and recoil",
+                value="On" if fb["guns"]["enabled"] else "Off"),
+            row("h-feel", "header", "Feel"),
+            row("feedback", "page", "Force feedback & cabinet lights", "How hard the wheel pushes back, lamps and outputs",
+                value=f"{fb['ffb']['gain']}%" if fb["ffb"]["enabled"] else "Off")]}
+    if pid == "controls/panel":
+        return {"title": "Arcade panel & gamepads", "rows": [
             row("buttons", "info", "How the buttons work",
                 "In the menu: B4 (bottom-left) is OK, B5 is Back, B1 adds a favorite, Start opens the menu. "
                 "In a game every button is the game's own, and Coin + Start takes you back to the menu.",
                 panel={**{p: "-" for p in PANEL}, "up": "Move", "down": "Move", "left": "Move", "right": "Move",
                        "b4": "OK", "b5": "Back", "b1": "Favorite", "start": "Menu", "coin": "+Start: exit"}, value="B4 OK, B5 Back"),
-            row("controls/setup", "page", "Set up a controller", "Arcade panel, Arcade1Up encoder or gamepad: press each button once"),
-            row("keys/all", "page", "Keys for all emulators", "One layout for every game"),
-            row("controls/emulators", "page", "Keys for one emulator", "Only that emulator's games"),
-            row("controls/games", "page", "Keys for one game", "Just this game"),
-            row("controls/players", "page", "Controllers per player", "Which wheel, gun or pad is player 1, 2, 3 or 4"),
-            row("wal-setup", "run", "Wheel, shifter & gun setup", "Calibrate a wheel and pedals, map a shifter or a gun (PC arcade games)"),
+            row("controls/setup", "page", "Set up a panel or pad", "Arcade panel, Arcade1Up encoder or gamepad: press each button once"),
+            row("keys/all", "page", "Change keys", "One layout for every game. A game's own keys: Games > Game settings"),
             row("reset", "action", "Reset to defaults", "Back to the standard arcade keys",
                 confirm="Reset every control setting to the standard arcade keys?")]}
+    if pid == "controls/wheel":
+        from . import wheels
+        cal = _settings().get("wheels") or {}
+        name = next(iter(cal), "")
+        pads = _pads()
+        rows = [row("h-dev", "header", name or (pads[0] if pads else "No wheel connected"))]
+        rows += [row("wheel-cal", "calibrate", "Calibrate steering and pedals",
+                     "Turn and press when asked; the bars show what moves. PC Arcade games read the wheel through it.",
+                     steps=[list(st) for st in wheels.STEPS], seconds=8, value=wheels.summary(cal.get(name))),
+                 row("wheel-buttons", "wizard", "Wheel buttons", "Press each button when asked. No such button? Wait, it skips.",
+                     steps=[[b, f"PRESS {t.upper()}"] for b, t in wheels.BUTTONS], seconds=SKIP_SECONDS,
+                     value=f"{len((cal.get(name) or {}).get('buttons', {}))} set" if name else "")]
+        if not pads and not name:
+            rows.insert(1, row("none", "info", "Connect your wheel", "Plug the wheel in, then open this page again"))
+        return {"title": "Wheel & pedals", "rows": rows}
+    if pid == "controls/shifter":
+        from . import wheels
+        cal = _settings().get("wheels") or {}
+        name = next(iter(cal), "")
+        btn = (cal.get(name) or {}).get("buttons", {})
+        return {"title": "Gear shifter", "rows": [
+            row("shift", "wizard", "Set up shift up and down", "Paddles or a sequential shifter. Every game reads them as "
+                "the gamepad's shift buttons.", steps=[[b, f"PRESS {t.upper()}"] for b, t in wheels.SHIFT],
+                seconds=SKIP_SECONDS, value="Set up" if {"r1", "l1"} & set(btn) else "Not set up"),
+            row("h-pattern", "info", "H-pattern gears", "Each game names its own gears, so they are set per game. "
+                "Not in this version yet.", value="Later")]}
+    if pid == "controls/guns":
+        fb = feedback.resolve({}, _settings())
+        wal = (_settings().get("wal") or {})
+        return {"title": "Light guns", "rows": [
+            row("guns.enabled", "switch", "Light guns", "Use a light gun, or the mouse, to aim in gun games", value=fb["guns"]["enabled"]),
+            row("guns.mouse", "switch", "The mouse aims too", "Off when only real guns should aim",
+                value=bool((wal.get("input") or {}).get("guns_mouse", True))),
+            row("guns.crosshair", "switch", "Crosshair", "A dot where the gun points",
+                value=str((wal.get("env") or {}).get("WAL_CROSSHAIR", "0")) == "1"),
+            row("guns.recoil", "switch", "Recoil", "Recoil on guns that have it", value=fb["guns"]["recoil"]),
+            row("guns.recoil_ms", "choice", "Recoil strength", "How long each recoil kick lasts", value=str(fb["guns"]["recoil_ms"]),
+                choices=[[str(v), f"{v} ms"] for v in STEPS["recoil_ms"]]),
+            row("h-adv", "header", "Advanced"),
+            row("guns-aim", "info", "Aiming", "A Sinden or similar gun is aimed with its own software; the game's "
+                "test menu (Games > Game settings) can fine-tune it.")]}
     if pid == "controls/setup":
         node = _settings().get("controls") or {}
         return {"title": "Set up a controller", "rows": [
@@ -107,7 +162,7 @@ def page(pid: str) -> dict:
         devices = _settings().get("wal", {}).get("input", {}).get("devices", {})
         names = sorted(set(_pads()) | set(devices))
         choices = [["0", "In connection order"]] + [[str(n), f"Player {n}"] for n in range(1, 5)]
-        return {"title": "Controllers per player", "rows": [
+        return {"title": "Players 1 to 4", "rows": [
             row(n, "choice", n, "Which player this controller is, in every game",
                 value=str(devices.get(n, {}).get("player", 0)), choices=choices) for n in names]
             or [row("none", "info", "No controllers", "Connect a wheel, gun or pad first")]}
@@ -123,17 +178,73 @@ def page(pid: str) -> dict:
                                 choices=[[str(s), f"{s}{unit}"] for s in st]))
             else:
                 rows.append(row(f"{g}.{k}", "switch", name, desc.format(**fb[g]), value=bool(v)))
-        rows.append(row("outputs", "run", "Watch outputs live", "Start a game, then see its lamps, recoil and force feedback here"))
-        return {"title": "Force feedback & outputs", "rows": rows}
+        return {"title": "Force feedback & cabinet lights", "rows": rows}
     if pid == "library":
         from . import library
-        return {"title": "Game library", "rows": [
-            row("library/browse", "page", "Add a game folder", "Games are linked into the menu, never copied or changed"),
+        n = len(library.settings()["folders"])
+        return {"title": "Games", "rows": [
+            row("h-lib", "header", "Library"),
+            row("library/browse", "page", "Add a game folder", "Your original game files are never changed"),
+            row("library/folders", "page", "Your game folders", "Change a folder's system, or take it out of the library",
+                value=f"{n} folder{'s' if n != 1 else ''}"),
+            row("library/defaults", "page", "Default game folders",
+                "One folder per system that TeknoArcade reads by itself: put games straight in them, no setup"),
             row("refresh", "action", "Refresh games and art", "Find new games and download box art, screenshots and title screens",
                 busy="Finding games and art... This can take a few minutes the first time."),
-            *[row(f"remove:{f}", "action", f, "A library folder. Select it to take it out: its games leave the menu, "
-                  "the files themselves stay where they are", confirm=f"Take {f} out of the library?")
-              for f in library.settings()["folders"]]]}
+            row("h-each", "header", "Each game"),
+            row("games", "page", "Game settings", "One game's own options, test menu, and its own controls. "
+                "Anything set there is just for that game.")]}
+    if pid == "library/folders":
+        from . import library
+        lib = library.settings()
+        rows = []
+        for f in lib["folders"]:  # no scan here: a folder's games are counted on its own page
+            sid = lib["systems"].get(f)
+            rows.append(row(f"library/folder/{f}", "page", Path(f).name or f, f"{f}\n"
+                            "Select it to change its system or remove it from the library.",
+                            value=_short_name(sid), heading=_system_name(sid, games=False), **_logo(sid)))
+        return {"title": "Your game folders", "rows": rows or [
+            row("none", "info", "No folders yet", "Add one with Games > Add a game folder")]}
+    if pid == "library/defaults":
+        from . import library
+        roms, systems, emus = library.settings()["roms"], launcher.load_data("systems.yaml"), launcher.load_data("emulators.yaml")
+        rows = []
+        for sid in _system_order(systems):
+            folder = roms / sid
+            n = sum(1 for p in folder.iterdir() if not p.name.startswith(".")) if folder.is_dir() else 0
+            emu = systems[sid].get("emulator", "")
+            if not n and sid != "windows-arcade" and not _has_emulator(emu, emus):
+                continue  # 100+ systems: show the ones this PC can play
+            rows.append(row(f"default:{sid}", "info", systems[sid]["name"],
+                            f"{folder}\nEmulator: {emus.get(emu, {}).get('name', emu)}. "
+                            f"{'One folder per game. ' if sid == 'windows-arcade' else ''}{_games(n)} here now.",
+                            value=str(folder.relative_to(roms.parent.parent)) if roms.parent.parent in folder.parents else str(folder),
+                            heading=systems[sid]["name"], **_logo(sid)))
+        return {"title": "Default game folders", "crumb": "Settings › Game library", "rows": rows}
+    if head == "library" and rest.startswith("folder/"):
+        from . import library
+        folder = rest[len("folder/"):]
+        sid = library.settings()["systems"].get(folder)
+        n = len(library.find_games(Path(folder), system=sid)) if Path(folder).is_dir() else 0
+        return {"title": folder, "crumb": "Settings › Game library", "rows": [
+            row(f"library/system/{folder}", "page", "System", "Change the system this folder's games are for",
+                value=_system_name(sid, games=False), heading=_system_name(sid, games=False), **_logo(sid)),
+            row(f"remove:{folder}", "action", "Remove this folder from the library",
+                f"The folder's {_games(n)} leave the menu.\nNothing is deleted: the folder and its games stay in {folder}. "
+                "You can add it again any time.", icon="delete", heading="Remove from library",
+                confirm=f"Remove {folder} from the library? Its games leave the menu; no file is deleted.")]}
+    if head == "library" and rest.startswith("system/"):
+        from . import library
+        folder = rest[len("system/"):]
+        systems = launcher.load_data("systems.yaml")
+        order = _system_order(systems)
+        return {"title": "Which system?", "rows": [
+            row(f"use:{sid}|{folder}", "action", systems[sid]["name"], _SYSTEM_HELP.get(sid, f"Its {systems[sid]['name']} games: "
+                "only files this system can play count, the others in the folder are left out"),
+                busy="Adding the folder: finding games and art... This can take a few minutes.",
+                **({"confirm": f"{folder} is a whole drive or your whole user folder: every {systems[sid]['name']} game "
+                               "anywhere in it would be added. Use it anyway?"} if library.broad(Path(folder)) else {}))
+            for sid in order if sid in systems]}
     if head == "library" and rest.startswith("browse"):
         here = rest[len("browse/"):] if rest.startswith("browse/") else ""
         if not here:
@@ -148,10 +259,7 @@ def page(pid: str) -> dict:
         except OSError:
             dirs = []
         return {"title": folder.name or str(folder), "rows": [
-            row(f"use:{folder}", "action", "Use this folder", str(folder),
-                busy="Adding the folder: finding games and art... This can take a few minutes.",
-                **({"confirm": f"{folder} is a whole drive or your whole user folder: every zip and ISO in it "
-                               "would become a game. Use it anyway?"} if library.broad(folder) else {})),
+            row(f"library/system/{folder}", "page", "Use this folder", str(folder)),
             *[row(f"library/browse/{d}", "page", d.name) for d in dirs]]}
     if pid == "games":
         from . import game_settings, library
@@ -160,7 +268,8 @@ def page(pid: str) -> dict:
                 or [row("none", "info", "No games yet", "Add a game folder under Game library first")]}
     if head == "games":
         name, _, profile, opts = _game(rest)
-        rows = []
+        rows = [row(f"keys/game:{rest}", "page", "Change controls for this game",
+                    "Keys just for this game. Everything else uses Controllers.")]
         if _is_wal(profile):
             rows.append(row("test-menu", "action", "Open the test menu",
                             "The operator menu: coins, sound, calibration... F2 / R3 if it doesn't open",
@@ -179,17 +288,56 @@ def page(pid: str) -> dict:
                                 choices=[[c, o.show(c)] for c in vals]))
             else:
                 rows.append(row(f"o{i}", "text", o.label, o.description, value="" if v is None else str(v)))
-        return {"title": name, "rows": rows or [row("none", "info", "No settings of its own here",
-                                                     "Its emulator's own menu has them (MAME: Tab, RetroArch: F1)")]}
+        if len(rows) == 1:
+            rows.append(row("none", "info", "No other settings of its own here", "Its emulator's own menu has them (MAME: Tab, RetroArch: F1)"))
+        return {"title": name, "rows": rows}
     if pid == "emulators":
-        rows = [row("install", "action", "Install the missing emulators", "From each project's official site",
-                    confirm="Download and install the missing emulators?",
-                    busy="Downloading the emulators... This can take a few minutes.")]
         os_name = launcher.host_os()
+        ready, need, optional = [], [], []
         for e, emu in launcher.load_data("emulators.yaml").items():
             state, how = _emulator_state(e, emu, os_name)
-            rows.append(row(e, "info", emu.get("name") or EMU_NAMES.get(e, e), how, value=state, icon="videogame_asset"))
-        return {"title": "Emulators", "rows": rows}
+            if state.endswith(" only"):
+                continue  # can't run on this PC
+            r = row(e, "info", emu.get("name") or EMU_NAMES.get(e, e), how, value=state, icon="videogame_asset")
+            (ready if state == "Installed" else optional if emu.get("ship") == "user-download" else need).append(r)
+        rows = [row("h-need", "header", "Need setup"),
+                row("install", "action", "Install the missing emulators", "From each project's official site",
+                    confirm="Download and install the missing emulators?",
+                    busy="Downloading the emulators... This can take a few minutes."), *need] if need else []
+        return {"title": "Emulators", "rows": rows + [row("h-ready", "header", "Ready"), *ready] +
+                ([row("h-opt", "header", "Optional: tools you get yourself"), *optional] if optional else [])}
+    if pid == "display":
+        from . import display
+        d = display.resolve(_settings())
+        return {"title": "Display", "rows": [
+            row("h-every", "header", "Every game"),
+            row("shape", "choice", "Picture shape", "How games fill your screen. A game can differ: Games > Game settings",
+                value=d["shape"], choices=[["keep", "Keep the shape"], ["integer", "Sharpest (whole steps)"], ["stretch", "Fill the screen (not RetroArch yet)"]]),
+            row("pixels", "choice", "Pixels", "Sharp keeps the arcade's pixels crisp; smooth blurs them a little",
+                value=d["pixels"], choices=[["sharp", "Sharp"], ["smooth", "Smooth"]]),
+            row("scanlines", "switch", "CRT scanlines", "An arcade monitor's look, in RetroArch and MAME games", value=d["scanlines"]),
+            row("h-adv", "header", "Advanced"),
+            row("fps", "switch", "Show frame rate", "In RetroArch games", value=d["fps"])]}
+    if pid == "sound":
+        from . import display
+        d = display.resolve(_settings())
+        return {"title": "Sound", "rows": [
+            row("h-every", "header", "Every game"),
+            row("volume", "choice", "Game volume", "The volume games start at, in RetroArch, MAME, Supermodel and PC Arcade games. A game can differ: Games > Game settings",
+                value=str(d["volume"]), choices=[[str(v), f"{v}%"] for v in (0, 25, 50, 60, 70, 80, 90, 100)])]}
+    if pid == "system":
+        from .installer import update_available
+        repo = Path(__file__).resolve().parent.parent
+        try:
+            newer = (repo / ".git").exists() and update_available(repo)
+        except Exception:  # offline
+            newer = False
+        return {"title": "System", "rows": [
+            row("update", "action", "Update TeknoArcade", "Restart TeknoArcade after updating" if newer else "Checked on GitHub just now",
+                value="Update available" if newer else "Up to date", busy="Updating TeknoArcade..."),
+            row("lan", "page", "Linked cabinets", "Several cabinets playing one game together"),
+            row("troubleshooting", "page", "Troubleshooting", "What happened the last time a game started"),
+            row("about", "info", "About", f"TeknoArcade, free and open source (GPL-3.0). Settings are kept in {settings_path()}.")]}
     if pid == "lan":
         return {"title": "Linked cabinets", "rows": [
             row("allow-lan", "action", "Let the emulators through the firewall",
@@ -219,9 +367,7 @@ FEEDBACK_ROWS = [("ffb", "enabled", "Force feedback", "Wheels and guns that push
                  ("ffb", "damper", "Damper", "Heavy steering, % of strength"),
                  ("ffb", "vibration", "Rumble", "Shaking (and pad rumble), % of strength"),
                  ("ffb", "invert", "Reverse force direction", "Turn on if the wheel pushes the wrong way"),
-                 ("guns", "enabled", "Light guns", "Use a light gun or the mouse as a gun"),
-                 ("guns", "recoil", "Gun recoil", "Recoil on guns that have it"),
-                 ("guns", "recoil_ms", "Recoil strength", "How long each recoil kick lasts")]
+                 ]
 STEPS = {"gain": [25, 50, 75, 100], "recoil_ms": [5, 10, 20, 40],
          **{e: [0, 50, 100, 150, 200] for e in feedback.EFFECTS}}
 
@@ -331,6 +477,25 @@ def apply(pid: str, changes: dict) -> None:
             g, k = rid.split(".")
             fb.setdefault(g, {})[k] = int(value) if k in STEPS else bool(value)
         _save(settings)
+    elif pid in ("display", "sound"):
+        settings = _settings()
+        node = settings.setdefault(pid, {})
+        for rid, value in changes.items():
+            node[rid] = int(value) if rid == "volume" else (bool(value) if isinstance(value, bool) else value)
+        _save(settings)
+    elif pid == "controls/guns":
+        settings = _settings()
+        fb = settings.setdefault("feedback", {})
+        wal = settings.setdefault("wal", {})
+        for rid, value in changes.items():
+            if rid == "guns.mouse":
+                wal.setdefault("input", {})["guns_mouse"] = bool(value)
+            elif rid == "guns.crosshair":
+                wal.setdefault("env", {})["WAL_CROSSHAIR"] = "1" if value else "0"
+            else:
+                g, k = rid.split(".")
+                fb.setdefault(g, {})[k] = int(value) if k in STEPS else bool(value)
+        _save(settings)
     elif pid == "controls/players":
         settings = _settings()
         devices = settings.setdefault("wal", {}).setdefault("input", {}).setdefault("devices", {})
@@ -381,6 +546,26 @@ def do(pid: str, rid: str, value=None) -> dict:
         settings["controls"] = draft
         _save(settings)
         return {"message": [f"Player {rid[1:]}: {got} of {len(PANEL)} inputs set and saved."]}
+    if rid in ("wheel-cal", "wheel-buttons", "shift"):
+        from . import wheels
+        settings = _settings()
+        cal = settings.setdefault("wheels", {})
+        if rid == "wheel-cal":
+            name, got = wheels.calibration(value or {})
+            if not name or not got:
+                return {"message": ["Nothing moved, so nothing was saved. Is the wheel connected?"]}
+            cal[name] = {**{k: v for k, v in (cal.get(name) or {}).items() if k == "buttons"}, **got}
+            done = f"{name}: {wheels.summary(cal[name])} saved."
+        else:
+            got = {b: inp for b, inp in (value or {}).items() if isinstance(inp, dict)}
+            if not got:
+                return {"message": ["No wheel button was pressed, so nothing was saved."]}
+            name = next(iter(got.values())).get("name", "")
+            buttons = cal.setdefault(name, {}).setdefault("buttons", {})
+            buttons.update({b: wheels.source(inp["raw"]) for b, inp in got.items()})
+            done = f"{name}: {len(got)} buttons saved."
+        _save(settings)
+        return {"message": [done, "PC Arcade games get it when they start."]}
     if rid == "reset":
         settings = _settings()
         settings.pop("controls", None)
@@ -390,21 +575,24 @@ def do(pid: str, rid: str, value=None) -> dict:
     if rid.startswith("remove:"):
         from . import library
         n = library.remove_folder(rid[7:])
-        return {"message": [f"Taken out of the library ({n} games left the menu). Restart TeknoArcade to see it."]}
+        return {"message": [f"Taken out of the library ({_games(n)} left the menu). Restart TeknoArcade to see it."]}
     if rid == "refresh" or rid.startswith("use:"):
         from . import esde, library
         from .__main__ import profile_names, sync_library
         only = None
         if rid.startswith("use:"):
-            library.add_folder(rid[4:])
-            only = str(Path(rid[4:]).resolve())  # the new folder only: the others were scanned when added
+            sid, _, folder = rid[4:].partition("|")
+            if str(Path(folder).resolve()) in library.settings()["folders"]:
+                library.remove_folder(str(Path(folder).resolve()))  # a new system: its old system's links go first
+            library.add_folder(folder, sid)
+            only = str(Path(folder).resolve())  # the new folder only: the others were scanned when added
         try:
             exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
         except launcher.LaunchError:
             exe = None
         sync_library(esde.default_path(exe), None, profile_names(launcher.data_home() / "profiles"), art=True, only=only)
         reply = {"message": ["Library updated. Restart TeknoArcade to see new games in the menu."]}
-        return {**reply, "back": "library/browse"} if rid.startswith("use:") else reply
+        return {**reply, "back": "library/"} if rid.startswith("use:") else reply
     if rid == "test-menu":
         _, _, profile, _ = _game(rest)
         try:
@@ -445,7 +633,61 @@ def run(rid: str) -> int:
     raise KeyError(rid)
 
 
+_SYSTEM_HELP = {"windows-arcade": "Each folder inside it, or the folder itself, is one game. TeknoArcade reads the game's "
+                                   "program only to pick its fixes. Nothing else in the folder is treated as a game."}
+
+
+def _system_name(sid: str | None, games: bool = True) -> str:
+    if not sid:
+        return "Systems found by file type" if not games else "Systems found by file type (added before you picked systems)"
+    name = launcher.load_data("systems.yaml").get(sid, {}).get("name", sid)
+    return f"{name} games" if games else name
+
+
+def _games(n: int) -> str:
+    return f"{n} game" if n == 1 else f"{n} games"
+
+
+def _short_name(sid: str | None) -> str:
+    """A system's name short enough for the end of a row: PC Arcade, NES."""
+    if not sid:
+        return "Any system"
+    name = launcher.load_data("systems.yaml").get(sid, {}).get("name", sid)
+    return name if len(name) <= 16 else sid.upper()
+
+
+def _system_order(systems: dict) -> list[str]:
+    first = ["windows-arcade", "nes", "snes", "megadrive", "mame", "triforce"]  # the mockup's order, then the rest by name
+    return [k for k in first if k in systems] + sorted((k for k in systems if k not in first), key=lambda k: systems[k]["name"].lower())
+
+
+def _has_emulator(emu: str, emus: dict) -> bool:
+    try:
+        return bool(emu) and emu in emus and bool(launcher.find_exe(emu, emus[emu], launcher.host_os()))
+    except launcher.LaunchError:
+        return False
+
+
+def _logo(sid: str | None) -> dict:
+    """The side tile's picture: the system's logo from the menu's theme, as its home screen shows it."""
+    if not sid:
+        return {}
+    from . import esde
+    try:
+        exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
+    except (launcher.LaunchError, KeyError):
+        return {}
+    theme = launcher.load_data("systems.yaml").get(sid, {}).get("theme", sid)
+    logo = esde.default_path(exe).parent.parent / "themes" / "elementerial-es-de" / "_inc" / "systems" / "logos" / f"{theme}.webp"
+    return {"image": str(logo)} if logo.is_file() else {}
+
+
 ICONS = {"controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
+         "display": "tv", "sound": "volume_up", "system": "settings", "about": "about", "library/folders": "folder",
+         "library/defaults": "folder", "controls/panel": "videogame_asset", "controls/wheel": "steering",
+         "controls/shifter": "shifter", "controls/guns": "my_location", "wheel-cal": "steering", "wheel-buttons": "radio_button_checked",
+         "shift": "shifter", "h-pattern": "shifter", "shape": "tv", "pixels": "tv", "scanlines": "tv", "fps": "speed",
+         "volume": "volume_up", "guns.mouse": "my_location", "guns.crosshair": "my_location", "guns-aim": "info",
          "emulators": "download", "lan": "lan", "troubleshooting": "bug_report", "update": "system_update",
          "controls/setup": "sports_esports", "controls/emulators": "keyboard", "controls/games": "keyboard",
          "controls/players": "groups", "wal-setup": "settings_input_component", "reset": "restart_alt",
@@ -461,7 +703,8 @@ def icon(r: dict) -> str:
     rid = r["id"]
     if rid in ICONS:
         return ICONS[rid]
-    for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "create_new_folder"), ("remove:", "folder"),
+    for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "sports_esports"), ("library/system/", "sports_esports"), ("library/folder/", "folder"),
+                         ("default:", "folder"), ("remove:", "delete"),
                          ("games/", "videogame_asset")):
         if rid.startswith(prefix):
             return name
@@ -478,9 +721,16 @@ def crumb(pid: str) -> str:
     head, _, rest = pid.partition("/")
     if head == "keys":
         layer, _, player = rest.partition("/")
-        path = ["Settings", "Controls"] + ([_layer_title(layer)] if player else [])
+        path = (["Settings", "Games", "Game settings"] if layer.startswith("game:") else
+                ["Settings", "Controllers", "Arcade panel & gamepads"]) + ([_layer_title(layer)] if player else [])
     elif head == "controls" and rest:
-        path = ["Settings", "Controls"]
+        path = ["Settings", "Controllers"]
+    elif pid == "feedback":
+        path = ["Settings", "Controllers"]
+    elif head == "games":
+        path = ["Settings", "Games"] + (["Game settings"] if rest else [])
+    elif pid in ("lan", "troubleshooting", "update"):
+        path = ["Settings", "System"]
     else:
         path = ["Settings"] + ([dict((i, n) for i, n, _ in ROOT)[head]] if rest and head in dict(
             (i, n) for i, n, _ in ROOT) else [])

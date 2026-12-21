@@ -57,8 +57,14 @@ def md5(path: Path) -> str:
     return h.hexdigest()
 
 
+def loader_exe(loader: Path) -> str:
+    """The game exe a .windowsloader file names: its first line that isn't empty or a # comment (ours start with one)."""
+    return next((l.strip() for l in loader.read_text(encoding="utf-8", errors="replace").splitlines()
+                 if l.strip() and not l.strip().startswith("#")), "")
+
+
 def check_wal(index: list[dict], loader: Path) -> tuple[bool, str]:
-    rel = loader.read_text(encoding="utf-8", errors="replace").strip()
+    rel = loader_exe(loader)
     exe = loader.parent / rel
     if not rel or not exe.is_file():
         return False, f"game exe '{rel}' named in {loader.name} is missing"

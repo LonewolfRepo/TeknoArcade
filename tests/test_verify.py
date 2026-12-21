@@ -51,3 +51,20 @@ def test_windowsarcadeloader_dump_by_exe_md5(tmp_path):
     assert not verify.check_wal([known], loader)[0]
     assert verify.games_in(tmp_path, {"windows-arcade": {"extensions": [".windowsloader"]},
                                       "nes": {"extensions": [".nes"]}}) == [("windows-arcade", loader)]
+
+
+def test_unknown_version_of_a_known_game_found_before_launch(tmp_path, monkeypatch):
+    from teknoarcade import __main__ as main, library
+    dump = tmp_path / "MKDX"
+    dump.mkdir()
+    (dump / "MK_AGP3_FINAL.exe").write_bytes(b"MZ other build")
+    loader = dump / "mario-kart-arcade-gp-dx.windowsloader"
+    loader.write_text("# TeknoArcade: links to D:\\games\\MKDX\nMK_AGP3_FINAL.exe\n")  # our linked copies start with a comment
+    profiles = tmp_path / "systemprofiles"
+    profiles.mkdir()
+    entry = "- {game: mario-kart-arcade-gp-dx, exe: MK_AGP3_FINAL.exe, size: 7432704, md5: %s}\n"
+    (profiles / "exe-index.yaml").write_text(entry % ("0" * 32))
+    monkeypatch.setattr(library, "_wal_profiles", lambda: profiles)
+    assert main.unknown_version({"rom": str(loader)}) == "MK_AGP3_FINAL.exe"
+    (profiles / "exe-index.yaml").write_text(entry.replace("7432704", "14") % hashlib.md5(b"MZ other build").hexdigest())
+    assert main.unknown_version({"rom": str(loader)}) is None
