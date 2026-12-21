@@ -27,8 +27,17 @@ class Presence:
     def _send(self, op: int, payload: dict) -> dict:
         data = json.dumps(payload).encode()
         self.conn.write(struct.pack("<ii", op, len(data)) + data)
-        _, size = struct.unpack("<ii", self.conn.read(8))
-        return json.loads(self.conn.read(size))
+        _, size = struct.unpack("<ii", self._read(8))
+        return json.loads(self._read(size))
+
+    def _read(self, n: int) -> bytes:
+        buf = b""
+        while len(buf) < n:  # an unbuffered pipe or socket can return part of it
+            chunk = self.conn.read(n - len(buf))
+            if not chunk:
+                raise OSError("Discord closed the connection")
+            buf += chunk
+        return buf
 
     def set(self, details: str, state: str) -> bool:
         """True if Discord shows it; False (quietly) when Discord isn't running."""

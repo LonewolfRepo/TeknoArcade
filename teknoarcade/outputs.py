@@ -67,7 +67,10 @@ class Hub:
             self.values[name] = value
             self.changed[name] = time.monotonic()
             if self.on_change:
-                self.on_change(name, value)
+                try:
+                    self.on_change(name, value)
+                except OSError:
+                    pass  # an unplugged LED board must not drop the game's connection
 
 
 def serial_sink(port: str, baud: int = 115200):
@@ -100,7 +103,7 @@ def view(hub: Hub, size=None, screen=None) -> int:
         w, _ = scr.win.get_size()
         cols = max(1, (w - int(120 * u)) // int(230 * u))
         now = time.monotonic()
-        for i, (name, value) in enumerate(sorted(hub.values.items())):
+        for i, (name, value) in enumerate(sorted(list(hub.values.items()))):  # list(): one step, while the reader thread adds
             x = int(60 * u) + (i % cols) * int(230 * u)
             y = int(160 * u) + (i // cols) * int(76 * u)
             box = pygame.Rect(x, y, int(216 * u), int(64 * u))

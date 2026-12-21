@@ -161,8 +161,9 @@ def test_store_games(tmp_path):
     added = stores.sync(roms, log=lambda m: None, found=found)
     assert sorted(p.name for _, p in added) == ["Celeste.pcgame", "Half-Life Source.pcgame", "Portal 2.pcgame"]
     assert stores.sync(roms, log=lambda m: None, found=found) == []      # nothing new the second time
+    (roms / "pc" / "Mine.pcgame").write_text('{"exe": "C:/games/mine.exe"}')  # the user's own: no store
     stores.sync(roms, log=lambda m: None, found=found[:1])               # the others were uninstalled
-    assert [p.name for p in (roms / "pc").iterdir()] == ["Portal 2.pcgame"]
+    assert sorted(p.name for p in (roms / "pc").iterdir()) == ["Mine.pcgame", "Portal 2.pcgame"]
 
 
 def test_dump_known_by_its_exe(tmp_path, home):
