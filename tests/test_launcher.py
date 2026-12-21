@@ -603,11 +603,12 @@ def test_first_run_keeps_the_file_bytes_so_the_checksum_holds(tmp_path):
     from teknoarcade import first_run
     settings = tmp_path / "RuntimeData" / "LocalSettings.txt"
     settings.parent.mkdir()
-    settings.write_bytes("[x]\nName=Caf\u00e9\n; Calibration.JammaWheel.Min=10\nchecksum=0x0\n".encode("latin-1"))
+    settings.write_bytes("[x]\r\nName=Caf\u00e9\r\n; Calibration.JammaWheel.Min=10\r\nchecksum=0x0\r\n".encode("latin-1"))
     launcher.write_files(launcher.Launch(cmd=[], cwd=None, env={}, files=first_run.files(tmp_path, "batman")))
     disk = settings.read_bytes()
     head, _, tail = disk.rpartition(b"checksum=")
-    assert b"Caf\xe9" in disk and tail == f"0x{sum(b for b in head if b > 0x20):08x}\n".encode()
+    assert b"Caf\xe9" in disk and tail == f"0x{sum(b for b in head if b > 0x20):08x}\r\n".encode()
+    assert disk.count(b"\r\n") == 4 and b"Calibration.JammaWheel.Min=160\r\n" in disk  # line ends kept
 
 
 def test_verify_finds_nested_games_and_scopes_mame_to_the_set(tmp_path):
