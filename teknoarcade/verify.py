@@ -22,16 +22,16 @@ def games_in(roms: Path, systems: dict) -> list[tuple[str, Path]]:
         folder = roms / sid
         if not exts or not folder.is_dir():
             continue
-        # windowsarcadeloader dumps sit one folder down (roms/windows-arcade/<dump>/<id>.windowsloader)
-        files = folder.rglob("*") if ".windowsloader" in exts else folder.iterdir()
+        files = folder.rglob("*")  # as scanner.scan: games in subfolders too
         found += [(sid, f) for f in sorted(files) if f.is_file() and f.suffix.lower() in exts]
     return found
 
 
-def parse_mame(output: str, code: int) -> tuple[bool, str]:
-    """`mame -verifyroms` output -> (ok, reason)."""
-    if re.search(r"romset \S+ (?:\[\S+\] )?is (good|best available)", output):
-        return True, "MAME: " + ("good" if " is good" in output else "best available (some dumps are known bad)")
+def parse_mame(output: str, code: int, name: str = r"\S+") -> tuple[bool, str]:
+    """`mame -verifyroms` output -> (ok, reason); name: the set asked for (its line only, not its parent's)."""
+    m = re.search(rf"romset {name} (?:\[\S+\] )?is (good|best available)", output)
+    if m:
+        return True, "MAME: " + ("good" if m.group(1) == "good" else "best available (some dumps are known bad)")
     if "No matching systems found" in output:
         return False, "MAME does not know this set name (renamed or from another MAME version)"
     if re.search(r'romset "?\S+?"? not found', output):
@@ -46,7 +46,7 @@ def parse_mame(output: str, code: int) -> tuple[bool, str]:
 def check_mame(mame: Path, rom: Path) -> tuple[bool, str]:
     r = subprocess.run([str(mame), "-verifyroms", rom.stem, "-rompath", str(rom.parent)], cwd=mame.parent,
                        capture_output=True, text=True, errors="replace", timeout=120)
-    return parse_mame(r.stdout + r.stderr, r.returncode)
+    return parse_mame(r.stdout + r.stderr, r.returncode, re.escape(rom.stem))
 
 
 def md5(path: Path) -> str:
@@ -106,7 +106,8 @@ def verify(targets: list[str] | None = None, roms: Path | None = None) -> list[t
             prof = load_profile(saved)
             games.append((prof["system"], Path(prof.get("rom", ""))))
         else:
-            games.append((path.parent.name if path.parent.name in systems else path.parent.parent.name, path))
+            from .scanner import _system_of
+            games.append((_system_of(path.resolve(), systems) or path.parent.name, path))
     if not targets:
         games = games_in(Path(roms or library.settings()["roms"]), systems)
     tools: dict[str, object] = {}

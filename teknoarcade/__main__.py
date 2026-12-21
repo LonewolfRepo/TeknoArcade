@@ -286,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"env: {k}={v}")
                 print("cmd:", shlex.join(launch.cmd))
                 for f, content in launch.files.items():
-                    print(f"--- {f}\n{content}", end="")
+                    print(f"--- {f}\n{content.decode('latin-1') if isinstance(content, bytes) else content}", end="")
                 return 0
             started = time.monotonic()
             presence = None

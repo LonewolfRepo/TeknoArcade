@@ -20,8 +20,8 @@ def _value(text: str, key: str) -> str | None:
     return m.group(1) if m else None
 
 
-def files(game_dir: Path, game_id: str) -> dict[str, str]:
-    """{settings file: its new text} for the game's first start, {} when there is nothing to change."""
+def files(game_dir: Path, game_id: str) -> dict[str, bytes]:
+    """{settings file: its new bytes (the file's own single-byte encoding, so the checksum holds)} for the game's first start, {} when there is nothing to change."""
     entry = (load_data("first-run.yaml") or {}).get(game_id)
     if not entry:
         return {}
@@ -34,9 +34,10 @@ def files(game_dir: Path, game_id: str) -> dict[str, str]:
     new = text
     for key, value in entry["set"].items():
         # set or commented out (`; key=default`): only keys the file already names
-        new = re.sub(rf"^[ \t]*;?[ \t]*{re.escape(key)}[ \t]*=.*$", f"{key}={value}", new, count=1, flags=re.M)
+        line = f"{key}={value}"  # a function: a backslash in the value stays literal
+        new = re.sub(rf"^[ \t]*;?[ \t]*{re.escape(key)}[ \t]*=.*$", lambda m: line, new, count=1, flags=re.M)
     if new == text:
         return {}
     if entry.get("checksum") == "rawthrills":
         new = rawthrills_checksum(new)
-    return {str(path): new}
+    return {str(path): new.encode("latin-1")}
