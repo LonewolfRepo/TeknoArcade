@@ -4,6 +4,7 @@ from __future__ import annotations
 import configparser
 import copy
 import functools
+import hashlib
 import os
 import shutil
 import subprocess
@@ -49,7 +50,7 @@ def user_settings() -> dict:
 
 @functools.lru_cache(maxsize=None)
 def _data(name: str) -> dict:
-    return yaml.safe_load(resources.files("teknoarcade").joinpath("data", name).read_text())
+    return yaml.safe_load(resources.files("teknoarcade").joinpath("data", name).read_text(encoding="utf-8"))
 
 
 def load_data(name: str) -> dict:
@@ -58,7 +59,7 @@ def load_data(name: str) -> dict:
 
 
 def load_profile(path: str | Path) -> dict:
-    profile = yaml.safe_load(Path(path).read_text()) or {}
+    profile = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     for key in ("name", "system"):
         if key not in profile:
             raise LaunchError(f"{path}: profile is missing '{key}'")
@@ -97,11 +98,16 @@ def _render(value: str, ctx: dict) -> str:
         raise LaunchError(f"profile is missing {e} needed by '{value}'") from None
 
 
-def _merge_ini(path: Path, settings: dict, section: str | None) -> str:
+def _merge_ini(path: Path, settings: dict, section: str | None, stale: set[str] = frozenset()) -> str:
+    """The ini with settings over it; stale: `section/key`s we wrote before and no longer set, removed."""
     cp = configparser.ConfigParser(interpolation=None)
     cp.optionxform = str  # keep key case: emulators read these case-sensitively
     if path.exists():
         cp.read(path, encoding="utf-8")
+    for sk in stale:
+        sec, _, key = sk.partition("/")
+        if cp.has_section(sec):
+            cp.remove_option(sec, key)
     for key, value in settings.items():
         if isinstance(value, dict):  # nested = its own section
             cp.setdefault(key, {})
@@ -117,11 +123,13 @@ def _merge_ini(path: Path, settings: dict, section: str | None) -> str:
     return out.getvalue()
 
 
-def _merge_kv(path: Path | None, settings: dict, quote: bool) -> str:
+def _merge_kv(path: Path | None, settings: dict, quote: bool, stale: set[str] = frozenset()) -> str:
     lines, seen = [], set()
     if path and path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
             key = line.split("=", 1)[0].strip()
+            if "=" in line and key in stale:
+                continue
             if "=" in line and key in settings:
                 lines.append(_kv(key, settings[key], quote))
                 seen.add(key)
@@ -129,6 +137,14 @@ def _merge_kv(path: Path | None, settings: dict, quote: bool) -> str:
                 lines.append(line)
     lines += [_kv(k, v, quote) for k, v in settings.items() if k not in seen]
     return "\n".join(lines) + "\n"
+
+
+def _written_keys(sec: str | None, settings: dict) -> set[str]:
+    """The keys a merge writes: `section/key` for an ini (sec given), else `key`."""
+    if sec is None:
+        return set(settings)
+    return {f"{k}/{kk}" for k, v in settings.items() if isinstance(v, dict) for kk in v} | \
+        {f"{sec}/{k}" for k, v in settings.items() if not isinstance(v, dict)}
 
 
 def _kv(key, value, quote: bool) -> str:
@@ -179,6 +195,8 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         launch.warnings.append(f"{emu_id}: launch arguments are not verified yet; check them if the game fails to start")
 
     conf = emu.get("config")
+    if conf:  # before the defaults: one may name {config}
+        ctx["config"] = _render(conf["file"], ctx)
     panel = controls.resolve(emu_id, profile, user_settings())
     # later wins: emulator defaults, pad mapping, the user's per-emulator settings, the game's own
     shown = display.resolve(user_settings())  # Settings > Display and Sound, for every game
@@ -195,16 +213,22 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if conf:
-        path = Path(_render(conf["file"], ctx))
-        ctx["config"] = str(path)
+        path = Path(ctx["config"])
         fmt = conf["format"]
+        # the keys we wrote last time: one no longer set (another game's, or removed) goes, the
+        # user's own keys stay
+        sec = (conf.get("section") or "General") if fmt == "ini" else None
+        record = data_home() / "written" / (hashlib.sha1(str(path).lower().encode()).hexdigest()[:16] + ".yaml")
+        before = set(yaml.safe_load(record.read_text(encoding="utf-8")) or []) if record.exists() else set()
+        now = _written_keys(sec, settings)
         if fmt == "ini":
-            launch.files[str(path)] = _merge_ini(path, settings, conf.get("section"))
+            launch.files[str(path)] = _merge_ini(path, settings, sec, before - now)
         elif fmt in ("kv", "retroarch"):
             # retroarch's append file is ours alone, so it is rebuilt, never merged
-            launch.files[str(path)] = _merge_kv(path if fmt == "kv" else None, settings, quote=fmt == "retroarch")
+            launch.files[str(path)] = _merge_kv(path if fmt == "kv" else None, settings, fmt == "retroarch", before - now)
         else:
             raise LaunchError(f"{emu_id}: unknown config format '{fmt}'")
+        launch.files[str(record)] = yaml.safe_dump(sorted(now))
     elif profile.get("settings"):
         launch.warnings.append(f"{emu_id}: has no config file, so profile settings are ignored")
 

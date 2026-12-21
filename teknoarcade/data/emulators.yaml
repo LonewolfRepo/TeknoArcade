@@ -140,8 +140,8 @@ dolphin:
   verified: true
 
 lindbergh-loader:
-  license: CC-BY-NC-SA-4.0    # free redistribution only, unmodified, with its license
-  ship: bundle
+  license: CC-BY-NC-SA-4.0    # NonCommercial: not GPL-compatible, so never bundled; the user installs it
+  ship: user-download
   homepage: https://github.com/lindbergh-loader/lindbergh-loader
   platforms: [linux]
   exe: {linux: lindbergh}

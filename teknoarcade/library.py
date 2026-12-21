@@ -597,7 +597,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
     """Download missing covers, screenshots and title screens; how many images were saved.
     names: file stem -> game title where the file name is not the title (arcade sets)."""
     misses_file = data_home() / "art-misses.json"
-    misses = set(json.loads(misses_file.read_text())) if misses_file.exists() else set()
+    misses = set(json.loads(misses_file.read_text(encoding="utf-8"))) if misses_file.exists() else set()
     saved = 0
     for sid, playlist in LIBRETRO.items():
         folder = roms / sid
@@ -628,7 +628,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
                 saved += 1
             log(f"art: {sid}/{game.name}")
     misses_file.parent.mkdir(parents=True, exist_ok=True)
-    misses_file.write_text(json.dumps(sorted(misses)))
+    misses_file.write_text(json.dumps(sorted(misses)), encoding="utf-8")
     return saved
 
 

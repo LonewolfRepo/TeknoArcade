@@ -220,7 +220,7 @@ def shortcut(icon: Path | None = None, log=print) -> Path | None:
             return None
         link.parent.mkdir(parents=True, exist_ok=True)
         link.write_text("[Desktop Entry]\nType=Application\nName=TeknoArcade\n"
-                        f"Exec={py} -m teknoarcade menu\n" + (f"Icon={icon}\n" if icon else "") + "Categories=Game;\n")
+                        f"Exec={py} -m teknoarcade menu\n" + (f"Icon={icon}\n" if icon else "") + "Categories=Game;\n", encoding="utf-8")
     log(f"shortcut: {link}")
     return link
 
