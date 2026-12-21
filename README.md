@@ -19,8 +19,8 @@ What exists:
 - `teknoarcade/scanner.py`: finds games in a Batocera-style `roms/<system>/` library.
 - `examples/profiles/`: the 10 prototype games.
 
-Not yet: the arcade panel layout for Flycast and the newer standalone emulators (they use their own
-pad defaults), Linux emulator downloads, and real cabinet I/O boards.
+Not yet: the arcade panel layout for the newer standalone emulators (they use their own pad defaults),
+Linux emulator downloads, and real cabinet I/O boards.
 Entries marked `verified: false` have launch arguments still to check against the tool's docs.
 
 ## Use

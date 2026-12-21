@@ -23,3 +23,20 @@ def test_spice2x_xml_keeps_other_bindings():
     assert vk["Service"] == "112" and vk["Coin Mech"] == "53"
     assert root.find("game[@name='Other']") is not None
     assert root.find("game[@name='Sound Voltex']/buttons/button[@name='Test']").get("vkey") == "113"
+
+
+def test_spice2x_one_game_and_pad_bindings_stay():
+    import xml.etree.ElementTree as ET
+    panel = controls.resolve("spice2x", {}, {})
+    old = ('<games><game name="Sound Voltex"><buttons><button name="Test" vkey="0" devid="\\\\?\\HID#pad" '
+           'analogtype="0"/></buttons></game></games>')
+    root = ET.fromstring(controls.spice2x(panel, old, "Sound Voltex").split("\n", 1)[1])
+    assert [g.get("name") for g in root] == ["Sound Voltex"]
+    vk = {b.get("name"): b for b in root.find("game/buttons")}
+    assert vk["Test"].get("devid").startswith("\\\\?\\HID")   # the pad binding is kept
+    assert vk["Service"].get("vkey") == "112"
+
+
+def test_set_key_reserves_cabinet_switches():
+    layer = {}
+    assert not controls.set_key(layer, "p1", "b1", "f2") and not controls.set_key(layer, "p1", "b1", "esc")

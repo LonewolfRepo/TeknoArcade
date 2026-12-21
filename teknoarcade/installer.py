@@ -77,6 +77,9 @@ def extract(archive: Path, dest: Path, sfx: bool = False) -> None:
         dest.mkdir(parents=True, exist_ok=True)
         for item in root.iterdir():
             target = dest / item.name
+            if target.is_dir() and item.is_dir():  # merged: files we added (cores, mappings) stay
+                shutil.copytree(item, target, dirs_exist_ok=True)
+                continue
             if target.is_dir():
                 shutil.rmtree(target)
             elif target.exists():
@@ -95,6 +98,8 @@ def _download(url: str, folder: Path) -> Path:
 
 def install(emu_id: str, log=print) -> Path:
     emu = load_data("emulators.yaml")[emu_id]
+    if emu.get("ship") != "bundle":  # closed or non-commercial: never downloaded for the user
+        raise LaunchError(f"{emu_id}: install it yourself from {emu.get('homepage') or 'its official source'}")
     spec = (emu.get("download") or {}).get(host_os())
     if not spec:
         raise LaunchError(f"{emu_id}: install it yourself from {emu.get('homepage') or 'its official source'}")

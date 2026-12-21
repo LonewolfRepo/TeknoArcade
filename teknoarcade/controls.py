@@ -304,20 +304,23 @@ _SPICE_COIN = {
 }
 
 
-def spice2x(controls: dict, existing: str | None = None) -> str:
-    """Our spice2x config (its -cfgpath file): each game's buttons on the panel's keys, player 1 (keyboard).
-    Anything else in the file (another button's binding, options) stays.
+def spice2x(controls: dict, existing: str | None = None, game: str | None = None) -> str:
+    """Our spice2x config (its -cfgpath file, one per game): the buttons on the panel's keys, player 1
+    (keyboard); only `game` (spice2x's name for it) when the profile names it. Anything else in the file
+    stays, and so does a button bound to a pad or an axis in spice2x's own configurator.
     shortcut: keyboard only; pads are bound by device path in spice2x's own configurator."""
     import xml.etree.ElementTree as ET
     root = ET.fromstring(existing) if existing else ET.Element("games")
     keys = controls["keyboard"].get("p1", {})
     for name, coin in _SPICE_COIN.items():
-        game = next((g for g in root.iter("game") if g.get("name") == name), None)
-        if game is None:
-            game = ET.SubElement(root, "game", name=name)
-        buttons = game.find("buttons")
+        if game and name != game:
+            continue
+        node_ = next((g for g in root.iter("game") if g.get("name") == name), None)
+        if node_ is None:
+            node_ = ET.SubElement(root, "game", name=name)
+        buttons = node_.find("buttons")
         if buttons is None:
-            buttons = ET.SubElement(game, "buttons")
+            buttons = ET.SubElement(node_, "buttons")
         wanted = {"Service": _SERVICE, "Test": _TEST, **({coin: keys.get("coin")} if coin else {}),
                   **{b: keys.get(panel) for panel, b in _SPICE.get(name, {}).items()}}
         for bname, key in wanted.items():
@@ -326,6 +329,8 @@ def spice2x(controls: dict, existing: str | None = None) -> str:
             node = next((b for b in buttons.iter("button") if b.get("name") == bname), None)
             if node is None:
                 node = ET.SubElement(buttons, "button", name=bname)
+            elif node.get("devid"):
+                continue  # the user's pad or analog binding
             node.set("vkey", str(_VK[key]))
             node.set("devid", "")  # the keyboard
             node.set("analogtype", "0")  # a plain key, not an axis direction
@@ -355,9 +360,10 @@ def save_yaml(path: Path, data: dict) -> None:
 
 
 def set_key(layer: dict, player: str, panel: str, key: str) -> bool:
-    """Bind key to panel for player. A key already on another button swaps with it, so no
-    button is left without a key. Esc is never bound: it quits games."""
-    if key == "esc":
+    """Bind key to panel for player. A key already on another of this player's buttons swaps with it
+    (that button gets this one's old key, or none if it had none). Never bound: Esc (quits games) and
+    the cabinet switches Service, Test and card (F1, F2, F4)."""
+    if key in ("esc", _SERVICE, _TEST, _CARD):
         return False
     table = layer.setdefault("keyboard", {}).setdefault(player, {})
     current = {**DEFAULT_KEYS.get(player, {}), **table}

@@ -566,3 +566,21 @@ def test_segatools_and_spice2x_get_panel_keys(home, tmp_path):
     launch = launcher.prepare({**prof, "id": "popn", "emulator": "spice2x", "system": "konami-pc", "args": []}, "windows")
     cfg = launch.cmd[launch.cmd.index("-cfgpath") + 1]
     assert cfg.endswith("spicetools.xml") and 'name="Coin Mech" vkey="53"' in launch.files[cfg]
+
+
+def test_segatools_needs_args_and_openparrot_32bit(home, tmp_path):
+    install(home, "segatools", "inject.exe")
+    prof = {"id": "x", "name": "X", "system": "sega-nu", "emulator": "segatools", "game_dir": str(tmp_path)}
+    with pytest.raises(launcher.LaunchError, match="needs its args"):
+        launcher.prepare(prof, "windows")
+
+    exe = install(home, "openparrot", "OpenParrotLoader64.exe")
+    game = tmp_path / "game.exe"
+    pe = bytearray(512); pe[0:2] = b"MZ"; pe[0x3C] = 0x80; pe[0x80:0x86] = b"PE\0\0\x4c\x01"
+    game.write_bytes(bytes(pe))
+    prof = {"id": "g", "name": "G", "system": "pc-arcade", "emulator": "openparrot", "game_dir": str(tmp_path), "exe": "game.exe"}
+    cmd = launcher.prepare(prof, "windows").cmd
+    assert cmd[:2] == [str(exe.parent / "OpenParrotLoader.exe"), str(exe.parent / "OpenParrot.dll")]
+    game.write_bytes(bytes(pe).replace(b"\x4c\x01", b"\x64\x86"))  # x64
+    cmd = launcher.prepare(prof, "windows").cmd
+    assert cmd[0] == str(exe) and cmd[1].endswith("OpenParrot64.dll") and str(exe.parent) in cmd[1]
