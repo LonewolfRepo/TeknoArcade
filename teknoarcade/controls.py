@@ -228,13 +228,13 @@ _SCANCODES = {**{chr(c): c - 93 for c in range(ord("a"), ord("z") + 1)},
               **{f"kp{d}": 88 + d for d in range(1, 10)}, "kp0": 98, "kpdot": 99, "kpenter": 88}
 # shortcut: pad codes are SDL GameController button numbers (A 0, B 1, X 2, Y 3, Back 4, Start 6,
 # LB 9, RB 10, d-pad 11-14); RT/LT (B6/B8) unmapped on pads. Check on a real pad with Flycast.
-_FLY_PAD = {"b1": 2, "b2": 3, "b3": 10, "b4": 0, "b5": 1, "b7": 9, "start": 6, "coin": 4,
+_FLY_PAD = {"b1": 2, "b2": 3, "b3": 10, "b4": 0, "b5": 1, "start": 6, "coin": 4,  # NAOMI has no 7th button
             "up": 11, "down": 12, "left": 13, "right": 14}
 
 
 def flycast(controls: dict) -> dict[str, str]:
-    """Flycast mapping files (name -> text) for arcade games: the keyboard for every player, and each
-    configured pad (by its name) for player 1 onwards in configuration order."""
+    """Flycast mapping files (name -> text) for arcade games: the keyboard for every player, and one file
+    per pad name. A pad's binds have no port suffix: Flycast applies them to that pad's own port."""
     def mapping(name, binds):
         lines = [f"bind{n} = {code}:{action}" for n, (code, action) in enumerate(binds)]
         return f"[emulator]\nmapping_name = {name}\nversion = 3\n\n[digital]\n" + "\n".join(lines) + "\n"

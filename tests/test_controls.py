@@ -40,3 +40,9 @@ def test_spice2x_one_game_and_pad_bindings_stay():
 def test_set_key_reserves_cabinet_switches():
     layer = {}
     assert not controls.set_key(layer, "p1", "b1", "f2") and not controls.set_key(layer, "p1", "b1", "esc")
+
+
+def test_flycast_with_pads():
+    settings = {"controls": {"pads": {"g1": {"name": "Pad A"}, "g2": {"name": "Pad A"}}}}
+    files = controls.flycast(controls.resolve("flycast", {}, settings))
+    assert "bind0 = 2:btn_a" in files["SDL_Pad A_arcade.cfg"] or "2:btn_a" in files["SDL_Pad A_arcade.cfg"]
