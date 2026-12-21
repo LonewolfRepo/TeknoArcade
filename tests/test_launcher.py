@@ -514,3 +514,38 @@ def test_first_start_skips_the_cabinet_wheel_calibration(tmp_path):
     settings.write_text(out, encoding="latin-1")
     assert first_run.files(tmp_path, "batman") == {}  # set up once: left alone after
     assert first_run.files(tmp_path, "tmnt") == {}
+
+
+def test_a_key_another_game_set_leaves_the_shared_ini(home):
+    exe = install(home, "supermodel", "supermodel")
+    ini = exe.parent / "Config" / "Supermodel.ini"
+    ini.parent.mkdir()
+    ini.write_text("[Global]\nXResolution = 1920\n")
+    game = launcher.load_profile(EXAMPLES / "daytona-usa-2.yaml")
+    launcher.write_files(launcher.prepare({**game, "settings": {"Throttle": "on"}}, "linux"))
+    assert "Throttle = on" in ini.read_text()
+    launcher.write_files(launcher.prepare(game, "linux"))  # the next game doesn't set it
+    assert "Throttle" not in ini.read_text() and "XResolution = 1920" in ini.read_text()  # the user's stays
+
+
+def test_non_ascii_names_round_trip(tmp_path):
+    games = [{"id": "nes-ecco", "name": "Pokémon ’95 ポケモン", "system": "nes", "rom": "/r/p.nes"}]
+    path = scanner.write_profiles(games, tmp_path)[0]
+    assert launcher.load_profile(path)["name"] == "Pokémon ’95 ポケモン"
+
+
+def test_scan_ids_multi_disc_and_nested(tmp_path):
+    psx = tmp_path / "psx"
+    (psx / "FF7").mkdir(parents=True)
+    for n in (1, 2):
+        (psx / "FF7" / f"FF7 (Disc {n}).cue").write_text("")
+    (psx / "FF7" / "FF7.m3u").write_text("FF7 (Disc 1).cue\nFF7 (Disc 2).cue\n")
+    (tmp_path / "nes" / "sub").mkdir(parents=True)
+    (tmp_path / "nes" / "Street Fighter II.nes").write_text("")
+    (tmp_path / "nes" / "sub" / "Street-Fighter II.nes").write_text("")
+    games = scanner.scan(tmp_path)
+    assert [g["name"] for g in games if g["system"] == "psx"] == ["FF7"]  # its discs aren't games of their own
+    ids = [g["id"] for g in games if g["system"] == "nes"]
+    assert len(set(ids)) == 2 and "nes-street-fighter-ii" in ids
+    nested = scanner.profile_for_file(tmp_path / "nes" / "sub" / "Street-Fighter II.nes", None, tmp_path / "p")
+    assert nested["system"] == "nes"
