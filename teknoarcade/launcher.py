@@ -213,12 +213,21 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         paths = [exe.parent / "cores" / f"{c}_libretro.{ext}" for c in cores]
         # the first core that is installed: RetroArch exits silently when -L names a missing one
         found = next((p for p in paths if p.exists()), None)
+        if found is None and profile.get("core") and system.get("core"):
+            # the game's own core isn't installed (e.g. chosen with another RetroArch): the system's cores
+            own = system["core"] if isinstance(system["core"], list) else [system["core"]]
+            found = next((exe.parent / "cores" / f"{c}_libretro.{ext}" for c in own
+                          if (exe.parent / "cores" / f"{c}_libretro.{ext}").exists()), None)
+            if found is not None:
+                ctx["core_note"] = f"no {' or '.join(cores)} core: using {found.name}"
         if found is None:
             raise LaunchError(f"no {' or '.join(cores)} core in {exe.parent / 'cores'}: "
                               "add one in RetroArch's Online Updater > Core Downloader")
         ctx["core_path"] = str(found)
 
     launch = Launch(cmd=[], cwd=None, env={})
+    if ctx.get("core_note"):
+        launch.warnings.append(ctx.pop("core_note"))
     if not emu.get("verified", False):
         launch.warnings.append(f"{emu_id}: launch arguments are not verified yet; check them if the game fails to start")
 
