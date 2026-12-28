@@ -274,6 +274,16 @@ def test_esde_gamelists_get_readable_names_and_keep_scraped_ones(home, tmp_path)
     assert "nogamecount" not in (appdata / "gamelists" / "nes" / "gamelist.xml").read_text()
 
 
+def test_profile_core_missing_falls_back_to_the_systems(home):
+    exe = install(home, "retroarch", "retroarch")
+    for f in (exe.parent / "cores").glob("nestopia_*"):
+        f.unlink()  # a profile saved with Polycade's RetroArch, which had Nestopia only
+    launch = launcher.prepare({"id": "m", "name": "Mario", "system": "nes", "rom": "/r/mario.zip", "core": "nestopia"},
+                              "linux")
+    assert launch.cmd[launch.cmd.index("-L") + 1].endswith("mesen_libretro.so")
+    assert any("no nestopia core: using mesen" in w for w in launch.warnings)
+
+
 def test_first_installed_core_is_used(home):
     exe = install(home, "retroarch", "retroarch")
     for f in (exe.parent / "cores").glob("mesen_*"):
