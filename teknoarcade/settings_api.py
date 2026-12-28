@@ -191,6 +191,9 @@ def page(pid: str) -> dict:
                 "One folder per system that TeknoArcade reads by itself: put games straight in them, no setup"),
             row("refresh", "action", "Refresh games and art", "Find new games and download box art, screenshots and title screens",
                 busy="Finding games and art... This can take a few minutes the first time."),
+            row("logos", "action", "Logos and descriptions", "Download the logo and description of each game that has none, "
+                "from ScreenScraper. It runs while this screen is open; a big library takes hours, and stopping keeps what is done.",
+                confirm="Download logos and descriptions from ScreenScraper?"),
             row("h-each", "header", "Each game"),
             row("games", "page", "Game settings", "One game's own options, test menu, and its own controls. "
                 "Anything set there is just for that game.")]}
@@ -456,6 +459,22 @@ def _game(stem: str):
     raise KeyError(stem)
 
 
+def _by_rom(pid: str) -> str:
+    """rom/<file> and romkeys/<file>, a game's pages opened from the menu's Details: its games/ or
+    keys/game: page. Any other page id as it is."""
+    head, _, rom = pid.partition("/")
+    if head not in ("rom", "romkeys"):
+        return pid
+    from . import game_settings, library
+    real = Path(rom).resolve()
+    for _, path, profile in game_settings.games(library.settings()["roms"]):
+        if profile.get("rom") and Path(profile["rom"]).resolve() == real:
+            if head == "romkeys" and not path.exists():
+                game_settings.save(path, profile)  # its keys are kept in its profile
+            return f"games/{path.stem}" if head == "rom" else f"keys/game:{path.stem}"
+    raise KeyError(rom)
+
+
 def _is_wal(profile: dict) -> bool:
     system = launcher.load_data("systems.yaml").get(profile["system"], {})
     return profile.get("emulator", system.get("emulator")) == "windowsarcadeloader"
@@ -593,6 +612,8 @@ def do(pid: str, rid: str, value=None) -> dict:
         sync_library(esde.default_path(exe), None, profile_names(launcher.data_home() / "profiles"), art=True, only=only)
         reply = {"message": ["Library updated. Restart TeknoArcade to see new games in the menu."]}
         return {**reply, "back": "library/"} if rid.startswith("use:") else reply
+    if rid == "logos":  # the menu does this one itself
+        return {"message": ["This needs a newer TeknoArcade menu."]}
     if rid == "test-menu":
         _, _, profile, _ = _game(rest)
         try:
@@ -695,7 +716,7 @@ ICONS = {"controls": "sports_esports", "feedback": "bolt", "library": "photo_lib
          "ffb.enabled": "bolt", "ffb.gain": "speed", "outputs.enabled": "lightbulb", "ffb.constant": "swap_horiz",
          "ffb.spring": "adjust", "ffb.damper": "water_drop", "ffb.vibration": "vibration", "ffb.invert": "sync_alt",
          "guns.enabled": "my_location", "guns.recoil": "my_location", "guns.recoil_ms": "timer",
-         "outputs": "sensors", "library/browse": "create_new_folder", "refresh": "refresh", "install": "download",
+         "outputs": "sensors", "library/browse": "create_new_folder", "refresh": "refresh", "logos": "photo_library", "install": "download",
          "allow-lan": "lan", "test-menu": "settings", "buttons": "videogame_asset"}
 
 
@@ -740,6 +761,7 @@ def crumb(pid: str) -> str:
 def handle(request: dict) -> dict:
     pid = request.get("page", "")
     try:
+        pid = _by_rom(pid)
         if "do" in request:
             return do(pid, request["do"], request.get("value"))
         if request.get("set"):

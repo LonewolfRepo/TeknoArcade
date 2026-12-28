@@ -109,3 +109,15 @@ def test_driving_game_keeps_its_arrow_keys():
     assert pad["dpright"] == "b6" and pad["dpleft"] == "b8"  # shift up / down still on the pad
     nfs = controls.wal(panel, None, {"r2": "accel", "l2": "brake", "dpdown": "b4"})["input"]["gamepad"]
     assert nfs["dpright"] == "b6" and "dpdown" not in nfs  # the game's own d-pad button stays its own
+
+
+def test_a_games_pages_open_by_its_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path / "home"))
+    from teknoarcade import library
+    rom = library.settings()["roms"] / "nes" / "Contra (USA).nes"
+    rom.parent.mkdir(parents=True)
+    rom.write_bytes(b"x")
+    assert settings_api.handle({"page": f"rom/{rom}"})["title"] == "Contra (USA)"
+    keys = settings_api.handle({"page": f"romkeys/{rom}"})
+    assert [r["label"] for r in keys["rows"]] == [f"Player {n}" for n in range(1, 5)]
+    assert "went wrong" in settings_api.handle({"page": "rom/nothing"})["message"][0]

@@ -214,8 +214,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"theme: {e}", file=sys.stderr)
             esde.brand(exe)
             esde.retitle()
-            from .installer import esde_settings_file
-            esde.collections(esde_settings_file(exe))
+            from .installer import esde_settings_file, own_theme
+            esde.collections(esde_settings_file(exe), ("all", "favorites", "recent") if own_theme(exe) else ("all", "favorites"))
             esde.set_command(esde_settings_file(exe))
             esde.customize(esde.default_path(exe).parent.parent / "themes" / "elementerial-es-de")
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}),
