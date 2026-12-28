@@ -1009,6 +1009,13 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                         text->setSize(tile.x * 0.86f, tile.y - tile.x * 0.14f -
                                                           data.caption->getSize().y * 2.0f);
                     }
+                    if ((*it)->getFavorite()) {
+                        auto heart = std::make_shared<ImageComponent>();
+                        heart->setLinearInterpolation(true);
+                        heart->setImage(":/graphics/teknoarcade/heart.svg");
+                        heart->setResize(29 * s, 29 * s);
+                        data.heart = heart;
+                    }
                     if (copies[*it] > 1) {
                         auto badge = std::make_shared<TextComponent>(
                             " " + std::to_string(copies[*it]) + " " + _("versions") + " ",

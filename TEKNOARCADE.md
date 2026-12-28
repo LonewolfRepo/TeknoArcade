@@ -32,6 +32,7 @@ With TeknoArcade's own theme (`themes/teknoarcade-es-de`, GamePages::active()) t
 systems screen: system tabs are above the game grid, with the highlighted game's logo, description and
 screenshot on the right (the mockup Satish approved). Any other theme behaves as before.
 
+- Favorites have a heart on their cover.
 - One tile for each game: copies in one system share it ("3 versions"), and Details picks another.
   A system's folders are opened into its list.
 - B2 opens Details (play, the game's settings and controls, favorite, version), B3 Search (letters can

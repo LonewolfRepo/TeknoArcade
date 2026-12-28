@@ -112,7 +112,7 @@
     </text>
     <datetime name="value-lastplayed">
       <pos>0.71354 0.86667</pos>
-      <size>0.08681 0.03519</size>
+      <size>0.11198 0.03519</size>
       <metadata>lastplayed</metadata>
       <fontPath>./fonts/Inter-Bold.otf</fontPath>
       <fontSize>0.0235</fontSize>
