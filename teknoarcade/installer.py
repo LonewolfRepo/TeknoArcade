@@ -27,6 +27,13 @@ THEME = {"name": "elementerial-es-de", "variant": "gamelist-grid-large",
          "zip": "https://github.com/RobZombie9043/elementerial-es-de/archive/refs/heads/main.zip"}
 
 
+OWN_THEME = "teknoarcade-es-de"  # comes with our menu build; an older menu or a stock ES-DE hasn't it
+
+
+def own_theme(esde_exe: Path) -> bool:
+    return any((d / "themes" / OWN_THEME).is_dir() for d in (esde_exe.parent, esde_exe.parent.parent / "share" / "es-de"))
+
+
 def _get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "TeknoArcade"})
     with urllib.request.urlopen(req, timeout=120) as r:
@@ -143,11 +150,11 @@ def esde_settings_file(esde_exe: Path) -> Path:
     return default_path(esde_exe).parent.parent / "settings" / "es_settings.xml"
 
 
-def set_theme(settings_file: Path, name: str, variant: str) -> bool:
+def set_theme(settings_file: Path, name: str, variant: str, replaces=("", "linear-es-de")) -> bool:
     """Choose the theme unless the user picked one; True if changed."""
     text = settings_file.read_text(encoding="utf-8") if settings_file.exists() else ""
     m = re.search(r'<string name="Theme" value="([^"]*)"', text)
-    if m and m.group(1) not in ("", "linear-es-de"):
+    if m and m.group(1) not in replaces:
         return False  # the user's own choice
     for key, value in (("Theme", name), ("ThemeVariant", variant)):
         line = f'<string name="{key}" value="{value}" />'
@@ -166,7 +173,17 @@ def install_theme(esde_exe: Path, log=print) -> None:
         log(f"theme: downloading {THEME['name']}")
         with tempfile.TemporaryDirectory() as tmp:
             extract(_download(THEME["zip"], Path(tmp)), themes / THEME["name"])
-    if set_theme(esde_settings_file(esde_exe), THEME["name"], THEME["variant"]):
+    settings_file = esde_settings_file(esde_exe)
+    if own_theme(esde_exe):
+        # elementerial with game tiles was our choice, not the user's: move it over, once
+        moved = data_home() / OWN_THEME
+        text = settings_file.read_text(encoding="utf-8") if settings_file.exists() else ""
+        ours = not moved.exists() and 'name="ThemeVariant" value="%s"' % THEME["variant"] in text
+        if set_theme(settings_file, OWN_THEME, "", ("", "linear-es-de", *([THEME["name"]] if ours else []))):
+            log("theme: TeknoArcade's game screens turned on")
+        moved.parent.mkdir(parents=True, exist_ok=True)
+        moved.touch()
+    elif set_theme(settings_file, THEME["name"], THEME["variant"], ("", "linear-es-de", OWN_THEME)):
         log("theme: game tiles turned on")
 
 

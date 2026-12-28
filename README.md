@@ -113,7 +113,7 @@ teknoarcade install mame       # just one
 
 Downloads come from each project's official releases into `<data>/emulators/<id>/`. Emulators you
 already have elsewhere are used as they are (`emulator_dirs` in settings.yaml). On Linux the
-emulators that publish an AppImage are installed the same way; use your package manager for the rest. ES-DE gets the Elementerial theme's tile grid unless you picked a theme.
+emulators that publish an AppImage are installed the same way; use your package manager for the rest. The menu uses TeknoArcade's own game screens (a stock ES-DE gets the Elementerial theme's tile grid) unless you picked a theme.
 
 ## Game library with art
 

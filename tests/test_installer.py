@@ -32,6 +32,25 @@ def test_set_theme_keeps_the_users_choice(tmp_path):
     assert not installer.set_theme(f, "elementerial-es-de", "gamelist-grid-large")
 
 
+def test_our_own_theme_replaces_only_our_earlier_choice(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path / "home"))
+    exe = tmp_path / "menu" / "TeknoArcadeUI.exe"
+    (exe.parent / "ES-DE").mkdir(parents=True)
+    (exe.parent / "ES-DE" / "themes" / "elementerial-es-de").mkdir(parents=True)
+    f = installer.esde_settings_file(exe)
+    tiles = '<string name="Theme" value="elementerial-es-de" />\n<string name="ThemeVariant" value="gamelist-grid-large" />\n'
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(tiles)
+    installer.install_theme(exe, log=lambda m: None)
+    assert f.read_text() == tiles  # a menu without our theme
+    (exe.parent / "themes" / installer.OWN_THEME).mkdir(parents=True)
+    installer.install_theme(exe, log=lambda m: None)
+    assert 'name="Theme" value="teknoarcade-es-de"' in f.read_text()
+    f.write_text(tiles)  # picked in the menu afterwards: stays
+    installer.install_theme(exe, log=lambda m: None)
+    assert f.read_text() == tiles
+
+
 def test_source_picks_the_release_asset(monkeypatch):
     release = {"tag_name": "v1.21.0", "assets": [
         {"name": "flycast-linux.zip", "browser_download_url": "L"},
