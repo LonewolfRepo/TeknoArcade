@@ -13,13 +13,20 @@
 #endif
 
 #include "guis/GuiTeknoArcade.h"
+#include "guis/TeknoArcadeStyle.h"
 
+#include "FileData.h"
 #include "Log.h"
+#include "PlatformId.h"
 #include "Settings.h"
+#include "SystemData.h"
 #include "Window.h"
 #include "renderers/Renderer.h"
 #include "components/TextComponent.h"
+#include "guis/GuiGamePages.h"
+#include "guis/GuiMenu.h"
 #include "guis/GuiMsgBox.h"
+#include "guis/GuiScraperMulti.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "utils/FileSystemUtil.h"
 #include "utils/PlatformUtil.h"
@@ -46,8 +53,76 @@ extern char** environ;
 #include <sstream>
 #include <thread>
 
+using namespace TeknoArcadeStyle;
+
 namespace
 {
+    // Logos and descriptions for the games without them, with ES-DE's own ScreenScraper download.
+    // What a game already has stays, and the user's own scraper choices come back afterwards.
+    class LogoDownload : public GuiScraperMulti
+    {
+    public:
+        static void start(Window* window)
+        {
+            std::pair<std::queue<ScraperSearchParams>, std::map<SystemData*, int>> games;
+            for (SystemData* system : SystemData::sSystemVector) {
+                if (system->isCollection() || system->getPlatformIds().empty() ||
+                    system->hasPlatformId(PlatformIds::PLATFORM_IGNORE))
+                    continue;
+                for (FileData* game : system->getRootFolder()->getScrapeFilesRecursive(
+                         false, false, true)) {
+                    if (!game->getMarqueePath().empty() && !game->metadata.get("desc").empty())
+                        continue;
+                    ScraperSearchParams search;
+                    search.system = system;
+                    search.game = game;
+                    games.first.push(search);
+                    ++games.second[system];
+                }
+            }
+            if (games.first.empty()) {
+                window->pushGui(new GuiMsgBox(_("Every game has its logo and description.")));
+                return;
+            }
+            auto settings = Settings::getInstance();
+            std::map<std::string, bool> bools;
+            for (auto& name :
+                 {"ScrapeGameNames", "ScrapeRatings", "ScrapeVideos", "ScrapeScreenshots",
+                  "ScrapeTitleScreens", "ScrapeCovers", "ScrapeBackCovers", "Scrape3DBoxes",
+                  "ScrapePhysicalMedia", "ScrapeFanArt", "ScrapeManuals", "ScraperOverwriteData",
+                  "ScraperInteractive", "MiximageGenerate", "ScrapeMetadata", "ScrapeMarquees"}) {
+                bools[name] = settings->getBool(name);
+                settings->setBool(name, false);
+            }
+            settings->setBool("ScrapeMetadata", true);
+            settings->setBool("ScrapeMarquees", true);
+            const std::string service {settings->getString("Scraper")};
+            settings->setString("Scraper", "screenscraper");
+            window->pushGui(new LogoDownload(games, bools, service));
+        }
+
+        ~LogoDownload()
+        {
+            for (auto& [name, value] : mBools)
+                Settings::getInstance()->setBool(name, value);
+            Settings::getInstance()->setString("Scraper", mService);
+        }
+
+    private:
+        LogoDownload(
+            const std::pair<std::queue<ScraperSearchParams>, std::map<SystemData*, int>>& games,
+            const std::map<std::string, bool>& bools,
+            const std::string& service)
+            : GuiScraperMulti {games, false}
+            , mBools {bools}
+            , mService {service}
+        {
+        }
+
+        std::map<std::string, bool> mBools;
+        std::string mService;
+    };
+
     // the settings-api run in progress, so B can stop a long one (finding games)
     std::mutex childMutex;
 #if defined(_WIN64)
@@ -123,18 +198,6 @@ namespace
 #endif
     }
 
-    // text that fits width: a long one (a folder path) gives up its middle to "…"
-    // shortcut: cuts bytes, so a non-ASCII letter at the cut can show garbled; use Utils::String cursors if seen
-    std::string fitText(const std::shared_ptr<Font>& font, const std::string& full, float width)
-    {
-        std::string text {full};
-        for (size_t cut {1}; font->sizeText(text).x > width && cut < full.size(); ++cut) {
-            const size_t keep {(full.size() - cut) / 2};
-            text = full.substr(0, keep) + "\xE2\x80\xA6" + full.substr(keep + cut);
-        }
-        return text;
-    }
-
     void stopTeknoArcade()
     {
         std::lock_guard<std::mutex> lock {childMutex};
@@ -191,13 +254,7 @@ namespace
         return text;
     }
 
-    // The look (in 1280x720 units, scaled to the screen): the mockup Satish approved.
-    const unsigned int TEXT {0xE8E6F2FF}, DIM {0xA9A6BDFF}, SOFT {0xCFCBE3FF}, ICON {0xB9B4D6FF};
-    const unsigned int GRAD_A {0x1877C4FF}, GRAD_B {0x8E44D8FF};
     const int VISIBLE {9};
-    const std::string FONT_REG {":/fonts/teknoarcade/Inter-Regular.otf"};
-    const std::string FONT_BOLD {":/fonts/teknoarcade/Inter-Bold.otf"};
-    const std::string FONT_BLACK {":/fonts/teknoarcade/Inter-ExtraBold.otf"};
 
     std::string iconPath(const std::string& icon)
     {
@@ -226,16 +283,6 @@ namespace
                                  {"b6", 407, 187, 0x3CBE5AFF}, {"b8", 497, 207, 0x3C82E6FF}};
     const float PANEL_X {700}, PANEL_Y {150};
 
-    // A rect with round corners: the shader rounds around (0, 0), so it is drawn from there.
-    void roundRect(const glm::mat4& trans, float x, float y, float w, float h, unsigned int color,
-                   unsigned int colorEnd, bool horizontal, float radius)
-    {
-        Renderer* renderer {Renderer::getInstance()};
-        renderer->setMatrix(glm::translate(trans, glm::round(glm::vec3 {x, y, 0.0f})));
-        renderer->drawRect(0.0f, 0.0f, w, h, color, colorEnd, horizontal, 1.0f, 1.0f,
-                           Renderer::BlendFactor::SRC_ALPHA,
-                           Renderer::BlendFactor::ONE_MINUS_SRC_ALPHA, radius);
-    }
 } // namespace
 
 void GuiTeknoArcade::open(const std::string& page)
@@ -307,53 +354,61 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
     mPagePanel = panelOf(reply);
 
     mRows.clear();
-    if (reply.HasMember("rows") && reply["rows"].IsArray()) {
-        for (auto& r : reply["rows"].GetArray()) {
-            Row row;
-            row.id = str(r, "id");
-            row.type = str(r, "type");
-            row.label = str(r, "label");
-            row.help = str(r, "help");
-            row.icon = str(r, "icon");
-            row.image = str(r, "image");
-            row.heading = str(r, "heading");
-            row.value = str(r, "value");
-            row.confirm = str(r, "confirm");
-            row.busy = str(r, "busy");
-            if (r.HasMember("value") && r["value"].IsBool())
-                row.on = r["value"].GetBool();
-            if (r.HasMember("seconds") && r["seconds"].IsInt())
-                row.seconds = r["seconds"].GetInt();
-            if (r.HasMember("choices") && r["choices"].IsArray())
-                for (auto& c : r["choices"].GetArray())
-                    if (c.IsArray() && c.Size() == 2 && c[0].IsString() && c[1].IsString()) {
-                        if (row.value == c[0].GetString())
-                            row.choice = row.choices.size();
-                        row.choices.push_back({c[0].GetString(), c[1].GetString()});
-                    }
-            if (r.HasMember("steps") && r["steps"].IsArray())
-                for (auto& c : r["steps"].GetArray())
-                    if (c.IsArray() && c.Size() == 2 && c[0].IsString() && c[1].IsString())
-                        row.steps.push_back({c[0].GetString(), c[1].GetString()});
-            row.panel = panelOf(r);
-            if (r.HasMember("items") && r["items"].IsArray())
-                for (auto& c : r["items"].GetArray())
-                    if (c.IsString())
-                        row.items.push_back(c.GetString());
-            row.startValue = row.type == "switch" ? (row.on ? "true" : "false") : row.value;
-            row.labelText = row.type == "header" ?
-                std::make_shared<TextComponent>(Utils::String::toUpper(row.label),
-                                                Font::get(15 * s, FONT_REG), DIM) :
-                std::make_shared<TextComponent>(row.label, Font::get(22 * s, FONT_REG), TEXT);
-            row.valueText = std::make_shared<TextComponent>("", Font::get(19 * s, FONT_REG), SOFT,
-                                                            ALIGN_RIGHT);
-            row.iconImage = std::make_shared<ImageComponent>();
-            row.iconImage->setLinearInterpolation(true);
-            row.iconImage->setImage(iconPath(row.icon));
-            row.iconImage->setResize(28 * s, 28 * s);
-            showValue(row);
-            mRows.push_back(std::move(row));
-        }
+    auto add = [&](const rapidjson::Value& r) {
+        Row row;
+        row.id = str(r, "id");
+        row.type = str(r, "type");
+        row.label = str(r, "label");
+        row.help = str(r, "help");
+        row.icon = str(r, "icon");
+        row.image = str(r, "image");
+        row.heading = str(r, "heading");
+        row.value = str(r, "value");
+        row.confirm = str(r, "confirm");
+        row.busy = str(r, "busy");
+        if (r.HasMember("value") && r["value"].IsBool())
+            row.on = r["value"].GetBool();
+        if (r.HasMember("seconds") && r["seconds"].IsInt())
+            row.seconds = r["seconds"].GetInt();
+        if (r.HasMember("choices") && r["choices"].IsArray())
+            for (auto& c : r["choices"].GetArray())
+                if (c.IsArray() && c.Size() == 2 && c[0].IsString() && c[1].IsString()) {
+                    if (row.value == c[0].GetString())
+                        row.choice = row.choices.size();
+                    row.choices.push_back({c[0].GetString(), c[1].GetString()});
+                }
+        if (r.HasMember("steps") && r["steps"].IsArray())
+            for (auto& c : r["steps"].GetArray())
+                if (c.IsArray() && c.Size() == 2 && c[0].IsString() && c[1].IsString())
+                    row.steps.push_back({c[0].GetString(), c[1].GetString()});
+        row.panel = panelOf(r);
+        if (r.HasMember("items") && r["items"].IsArray())
+            for (auto& c : r["items"].GetArray())
+                if (c.IsString())
+                    row.items.push_back(c.GetString());
+        row.startValue = row.type == "switch" ? (row.on ? "true" : "false") : row.value;
+        row.labelText = row.type == "header" ?
+            std::make_shared<TextComponent>(Utils::String::toUpper(row.label),
+                                            Font::get(15 * s, FONT_REG), DIM) :
+            std::make_shared<TextComponent>(row.label, Font::get(22 * s, FONT_REG), TEXT);
+        row.valueText = std::make_shared<TextComponent>("", Font::get(19 * s, FONT_REG), SOFT,
+                                                        ALIGN_RIGHT);
+        row.iconImage = std::make_shared<ImageComponent>();
+        row.iconImage->setLinearInterpolation(true);
+        row.iconImage->setImage(iconPath(row.icon));
+        row.iconImage->setResize(28 * s, 28 * s);
+        showValue(row);
+        mRows.push_back(std::move(row));
+    };
+    if (reply.HasMember("rows") && reply["rows"].IsArray())
+        for (auto& r : reply["rows"].GetArray())
+            add(r);
+    if (mPage.empty() && GamePages::active()) {
+        // Start opens this page there, so the menu it had before is its last row.
+        rapidjson::Document last;
+        last.Parse(R"({"id": "es-de-menu", "type": "action", "label": "Menu options & quit",
+            "help": "The menu's look, sounds and game lists, and Quit", "icon": "tune"})");
+        add(last);
     }
     mCursor = std::clamp(mCursor, 0, std::max(0, static_cast<int>(mRows.size()) - 1));
     move(0);
@@ -584,6 +639,14 @@ void GuiTeknoArcade::doAction(const std::string& id,
                               const std::string& valueJson,
                               const std::string& busy)
 {
+    if (id == "es-de-menu") {
+        mWindow->pushGui(new GuiMenu);
+        return;
+    }
+    if (id == "logos") {
+        LogoDownload::start(mWindow);
+        return;
+    }
     sendChanges();
     const std::string request {"{\"page\":" + jsonQuote(mPage) + ",\"do\":" + jsonQuote(id) +
                                ",\"value\":" + valueJson + "}"};

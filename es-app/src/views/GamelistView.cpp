@@ -11,6 +11,7 @@
 #include "CollectionSystemsManager.h"
 #include "Scripting.h"
 #include "UIModeController.h"
+#include "guis/GuiGamePages.h"
 #include "animations/LambdaAnimation.h"
 #include "utils/LocalizationUtil.h"
 
@@ -564,6 +565,9 @@ void GamelistView::render(const glm::mat4& parentTrans)
         }
     }
 
+    if (GamePages::active())
+        GamePages::renderTabs(trans, mRoot->getSystem(), sTabsFocused);
+
     mRenderer->popClipRect();
 }
 
@@ -575,6 +579,20 @@ std::vector<HelpPrompt> GamelistView::getHelpPrompts()
         mWindow->passHelpComponents(&mHelpComponents);
 
     std::vector<HelpPrompt> prompts;
+
+    if (GamePages::active() && !CollectionSystemsManager::getInstance()->isEditing()) {
+        if (sTabsFocused)
+            return {HelpPrompt("left/right", _("system")), HelpPrompt("a", _("ok"))};
+        if (mPrimary->size() > 0 && getCursor()->getType() == GAME) {
+            prompts.push_back(HelpPrompt("a", _("play")));
+            prompts.push_back(HelpPrompt("x", _("details")));
+            prompts.push_back(HelpPrompt("y", _("favorite")));
+        }
+        prompts.push_back(HelpPrompt("search", _("search")));
+        if (mRoot->getSystem()->getName() != "all" || !mCursorStack.empty())
+            prompts.push_back(HelpPrompt("b", _("back")));
+        return prompts;
+    }
 
     if (Settings::getInstance()->getString("QuickSystemSelect") != "disabled") {
         if (getQuickSystemSelectLeftButton() == "leftshoulder")
@@ -1175,6 +1193,35 @@ void GamelistView::updateView(const CursorState& state)
             }
             else {
                 text->setValue(getMetadataValue());
+            }
+        }
+
+        // TeknoArcade: the name where a logo is missing, one line of facts, and what to do about
+        // a missing description.
+        if (GamePages::active() && file->getType() == GAME) {
+            for (auto& text : mTextComponents) {
+                if (text->getThemeMetadata() == "name")
+                    text->setValue(file->getMarqueePath().empty() ? GamePages::title(file) : "");
+                else if (text->getThemeMetadata() == "sourceSystemFullname")
+                    text->setValue(GamePages::subtitle(file));
+            }
+            for (auto& text : mContainerTextComponents) {
+                if (text->getThemeMetadata() == "description" &&
+                    file->metadata.get("desc").empty())
+                    text->setValue(_("No description yet. Settings > Games > Logos and "
+                                     "descriptions downloads them."));
+            }
+        }
+
+        else if (GamePages::active() && file->getType() == PLACEHOLDER) {
+            const std::string system {mRoot->getSystem()->getName()};
+            for (auto& text : mTextComponents) {
+                if (text->getThemeMetadata() == "name")
+                    text->setValue(_("No games here yet"));
+                else if (text->getThemeMetadata() == "sourceSystemFullname")
+                    text->setValue(system == "favorites" ? _("Press B1 on a game to add it") :
+                                   system == "recent"    ? _("Games you play show up here") :
+                                                           "");
             }
         }
 

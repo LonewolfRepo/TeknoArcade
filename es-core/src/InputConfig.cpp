@@ -84,12 +84,13 @@ bool InputConfig::isMappedTo(const std::string& name, Input input)
         else
             return true;
     }
-    // TeknoArcade: player 1's arcade keys drive the menu too (B4 OK, B5 back, B1 favorite,
+    // TeknoArcade: player 1's arcade keys drive the menu too (B4 OK, B5 back, B1 favorite, B2 details, B3 search,
     // Start menu, Coin options), beside the keys above; not while text is being typed.
     // shortcut: player 1's standard keys, not their remapped ones; read TeknoArcade's settings if asked
     if (mDeviceId == DEVICE_KEYBOARD && input.type == TYPE_KEY && !SDL_IsTextInputActive()) {
         static const std::map<std::string, int> panel {
-            {"a", SDLK_LSHIFT}, {"b", SDLK_z}, {"y", SDLK_LCTRL}, {"start", SDLK_1}, {"back", SDLK_5}};
+            {"a", SDLK_LSHIFT}, {"b", SDLK_z}, {"y", SDLK_LCTRL}, {"x", SDLK_LALT},
+            {"rightthumbstickclick", SDLK_SPACE}, {"start", SDLK_1}, {"back", SDLK_5}};
         const auto it = panel.find(toLower(name));
         return it != panel.cend() && it->second == input.id;
     }

@@ -931,6 +931,7 @@ void Window::setHelpPrompts(const std::vector<HelpPrompt>& prompts)
                                                              "l",
                                                              "y",
                                                              "x",
+                                                             "search",
                                                              "b",
                                                              "a",
                                                              "start",

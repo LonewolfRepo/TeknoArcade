@@ -50,7 +50,7 @@ jobs:
           name: teknoarcade-menu-windows
           path: "*.zip"
 
-  # The program and its Settings graphics on the menu-builds branch: the cabinet PC gets a new
+  # The program, its graphics and its theme on the menu-builds branch: the cabinet PC gets a new
   # menu with a plain `git fetch` (its git login), no browser download of the artifact.
   publish:
     needs: build
@@ -70,6 +70,7 @@ jobs:
           exe=$(find art -iname 'TeknoArcadeUI.exe' -o -iname 'ES-DE.exe' | head -1)
           root=$(dirname "$exe")
           mkdir out && cp "$exe" out/ && mkdir -p out/resources/graphics && cp -r "$root/resources/graphics/teknoarcade" out/resources/graphics/
+          mkdir -p out/themes && cp -r "$root/themes/teknoarcade-es-de" out/themes/
           cd out
           git init -q -b menu-builds
           git -c user.name=teknoarcade-ci -c user.email=ci@users.noreply.github.com add -A

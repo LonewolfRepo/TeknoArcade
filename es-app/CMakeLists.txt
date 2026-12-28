@@ -45,7 +45,9 @@ set(ES_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSingle.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettings.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/TeknoArcadeStyle.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSystemStatusOptions.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiThemeDownloader.h
 
@@ -99,6 +101,7 @@ set(ES_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSingle.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettings.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSystemStatusOptions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiThemeDownloader.cpp
@@ -212,6 +215,7 @@ if(WIN32)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/linear-es-de DESTINATION themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/modern-es-de DESTINATION themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/slate-es-de DESTINATION themes)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/teknoarcade-es-de DESTINATION themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/resources DESTINATION .)
 elseif(APPLE AND NOT IOS)
     # For completely unknown reasons, when generating a Bundle using cpack, an extra 'Resources'
@@ -279,6 +283,7 @@ elseif(APPLE AND NOT IOS)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/linear-es-de DESTINATION ../Resources/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/modern-es-de DESTINATION ../Resources/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/slate-es-de DESTINATION ../Resources/themes)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/teknoarcade-es-de DESTINATION ../Resources/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/licenses DESTINATION ../Resources)
 elseif(HAIKU)
     install(TARGETS es-de RUNTIME DESTINATION apps)
@@ -294,6 +299,8 @@ elseif(HAIKU)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/modern-es-de
         DESTINATION data/es-de/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/slate-es-de
+        DESTINATION data/es-de/themes)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/teknoarcade-es-de
         DESTINATION data/es-de/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/resources
         DESTINATION data/es-de)
@@ -324,6 +331,8 @@ elseif(NOT ANDROID AND NOT IOS)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/modern-es-de
         DESTINATION ${CMAKE_INSTALL_PREFIX}/share/es-de/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/slate-es-de
+        DESTINATION ${CMAKE_INSTALL_PREFIX}/share/es-de/themes)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/teknoarcade-es-de
         DESTINATION ${CMAKE_INSTALL_PREFIX}/share/es-de/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/resources
         DESTINATION ${CMAKE_INSTALL_PREFIX}/share/es-de)

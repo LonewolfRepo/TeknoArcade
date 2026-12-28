@@ -27,6 +27,7 @@
 #include "components/primary/GridComponent.h"
 #include "components/primary/TextListComponent.h"
 
+#include <map>
 #include <stack>
 
 class GamelistBase : public GuiComponent
@@ -36,6 +37,9 @@ public:
     void setCursor(FileData*);
 
     bool input(InputConfig* config, Input input) override;
+    // TeknoArcade's screens show a system's games without their folders.
+    bool noFolders() const;
+    bool pagesInput(InputConfig* config, Input input); // TeknoArcade's tabs, Details, Search
     void enterDirectory(FileData* cursor);
 
     FileData* getNextEntry() { return mPrimary->getNext(); }
@@ -117,6 +121,11 @@ protected:
     bool mVideoPlaying;
     bool mLeftRightAvailable;
     bool mSystemNameSuffix;
+
+    // TeknoArcade: copies of a game share one tile; this maps each copy left out to the one shown.
+    std::map<FileData*, FileData*> mShownFor;
+    // The system tabs have the highlight (kept while moving from tab to tab).
+    static inline bool sTabsFocused {false};
 
 private:
 };

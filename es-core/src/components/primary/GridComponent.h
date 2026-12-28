@@ -13,6 +13,10 @@
 #include "components/primary/PrimaryComponent.h"
 
 struct GridEntry {
+    // TeknoArcade: a game without a cover gets its own color and its system's name; copies of
+    // one game share a tile with their count on it.
+    unsigned int tileColor {0};
+    std::shared_ptr<GuiComponent> caption, badge;
     std::shared_ptr<GuiComponent> item;
     std::string imagePath;
     std::string defaultImagePath;
@@ -55,6 +59,9 @@ public:
         mCursorChangedCallback = func;
     }
     int getCursor() override { return mCursor; }
+    Entry& lastEntry() { return mEntries.back(); }
+    // The size of a game's tile, without the room for the selector around it.
+    glm::vec2 getTileSize() const { return glm::round(mItemSize * mImageRelativeScale); }
     const size_t getNumEntries() override { return mEntries.size(); }
     const bool getFadeAbovePrimary() const override { return mFadeAbovePrimary; }
     const LetterCase getLetterCase() const override { return mLetterCase; }
@@ -905,6 +912,21 @@ template <typename T> void GridComponent<T>::render(const glm::mat4& parentTrans
                 Renderer::BlendFactor::ONE_MINUS_SRC_ALPHA, mBackgroundCornerRadius);
         }
 
+        // The tile's corner, scaled with its item.
+        const glm::vec2 tileSize {getTileSize()};
+        const glm::mat4 tileTrans {glm::translate(
+            glm::scale(glm::translate(trans, glm::round(itemPos)), glm::vec3 {scale, scale, 1.0f}),
+            glm::vec3 {glm::round(tileSize / -2.0f), 0.0f})};
+
+        if (mEntries.at(*it).data.tileColor != 0 && mEntries.at(*it).data.imagePath.empty()) {
+            mRenderer->setMatrix(tileTrans);
+            const unsigned int color {mEntries.at(*it).data.tileColor};
+            mRenderer->drawRect(0.0f, 0.0f, tileSize.x, tileSize.y, color,
+                                ((color >> 1) & 0x7F7F7F00) | 0xFF, false, opacity, 1.0f,
+                                Renderer::BlendFactor::SRC_ALPHA,
+                                Renderer::BlendFactor::ONE_MINUS_SRC_ALPHA, mImageCornerRadius);
+        }
+
         if (cursorEntry && mSelectorLayer == SelectorLayer::MIDDLE)
             selectorRenderFunc(it, itemPos, scale, originInwards, offsetInwards, opacity);
 
@@ -946,6 +968,18 @@ template <typename T> void GridComponent<T>::render(const glm::mat4& parentTrans
         }
         else {
             mEntries.at(*it).data.item->render(trans);
+        }
+        {
+            const auto& data = mEntries.at(*it).data;
+            const float pad {tileSize.x * 0.07f};
+            if (data.caption != nullptr && data.imagePath.empty()) {
+                data.caption->setPosition(pad, tileSize.y - pad - data.caption->getSize().y);
+                data.caption->render(tileTrans);
+            }
+            if (data.badge != nullptr) {
+                data.badge->setPosition(pad, pad);
+                data.badge->render(tileTrans);
+            }
         }
         mEntries.at(*it).data.item->setScale(1.0f);
         mEntries.at(*it).data.item->setOpacity(1.0f);

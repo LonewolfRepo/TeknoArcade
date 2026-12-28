@@ -67,6 +67,7 @@ void HelpComponent::setPrompts(const std::vector<HelpPrompt>& prompts)
     for (const HelpPrompt& prompt : prompts) {
         const std::string& key {prompt.first};
         if (key == "a" || key == "b" || key == "y" || key == "start" ||
+            (key == "x" && prompt.second != "view media") || key == "search" ||
             key.find("up") != std::string::npos || key.find("left") != std::string::npos)
             mPrompts.push_back(prompt.second == "select" ? HelpPrompt(key, "ok") : prompt);
     }
@@ -633,6 +634,8 @@ void HelpComponent::assignIcons()
     mIconPathMap["a"] = ":/graphics/teknoarcade/help_b4.svg";
     mIconPathMap["b"] = ":/graphics/teknoarcade/help_b5.svg";
     mIconPathMap["y"] = ":/graphics/teknoarcade/help_b1.svg";
+    mIconPathMap["x"] = ":/graphics/teknoarcade/help_b2.svg";
+    mIconPathMap["search"] = ":/graphics/teknoarcade/help_b3.svg";
 }
 
 void HelpComponent::updateGrid()

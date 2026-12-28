@@ -1,0 +1,113 @@
+//  SPDX-License-Identifier: MIT
+//
+//  TeknoArcade
+//  GuiGamePages.h
+//
+//  TeknoArcade's game screens (with its own theme, teknoarcade-es-de): the system tabs above the
+//  game grid, copies of one game as one tile, a game's Details page and Search.
+//
+
+#ifndef ES_APP_GUIS_GUI_GAME_PAGES_H
+#define ES_APP_GUIS_GUI_GAME_PAGES_H
+
+#include "FileData.h"
+#include "GuiComponent.h"
+#include "SystemData.h"
+#include "components/ImageComponent.h"
+#include "components/TextComponent.h"
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace GamePages
+{
+    bool active(); // TeknoArcade's own theme is on
+    std::string title(FileData* game); // the name without its (U) [!] tags
+    std::string systemLabel(SystemData* system); // "NES", "PC Arcade"
+    std::string subtitle(FileData* game); // "NES · Konami · 1 player"
+    unsigned int tileColor(const std::string& name); // for a game without a cover
+
+    std::vector<SystemData*> tabs();
+    SystemData* nextTab(SystemData* from, int dir);
+    void renderTabs(const glm::mat4& trans, SystemData* current, bool focused);
+
+    // Copies of a game (other regions, revisions) in its own system, itself included.
+    std::vector<FileData*> versions(FileData* game);
+    // A system's games as they are listed, with those in folders among them.
+    std::vector<FileData*> openFolders(FileData* root);
+    // One entry for each game: its favorite, else last played, else US, else first copy; counts per entry,
+    // and the entry that stands for each copy left out.
+    std::vector<FileData*> group(const std::vector<FileData*>& files,
+                                 std::map<FileData*, int>& counts,
+                                 std::map<FileData*, FileData*>& shownFor);
+} // namespace GamePages
+
+class GuiGameDetails : public GuiComponent
+{
+public:
+    explicit GuiGameDetails(FileData* game);
+
+    bool input(InputConfig* config, Input input) override;
+    void render(const glm::mat4& parentTrans) override;
+    std::vector<HelpPrompt> getHelpPrompts() override;
+
+private:
+    enum class Action { PLAY, SETTINGS, CONTROLS, FAVORITE, VERSION };
+    struct Row {
+        Action action;
+        std::shared_ptr<TextComponent> label, value;
+    };
+    void setVersion(int dir);
+    void refresh();
+    void accept();
+
+    float mScale;
+    std::vector<FileData*> mVersions;
+    size_t mVersion;
+    std::vector<Row> mRows;
+    int mCursor;
+    std::shared_ptr<TextComponent> mTitle, mSubtitle, mCoverName;
+    std::vector<std::shared_ptr<TextComponent>> mStats;
+    std::shared_ptr<ImageComponent> mBackdrop, mCover, mLogo;
+};
+
+class GuiGameSearch : public GuiComponent
+{
+public:
+    GuiGameSearch();
+
+    bool input(InputConfig* config, Input input) override;
+    void update(int deltaTime) override;
+    void render(const glm::mat4& parentTrans) override;
+    std::vector<HelpPrompt> getHelpPrompts() override;
+
+private:
+    enum class Zone { KEYS, CHIPS, GAMES };
+    struct Tile {
+        FileData* game;
+        std::shared_ptr<ImageComponent> cover;
+        std::shared_ptr<TextComponent> name, system;
+    };
+    void type(const std::string& key);
+    void erase();
+    void find();
+    void showPage();
+    void move(int dx, int dy);
+    void accept();
+
+    float mScale;
+    std::string mText;
+    Zone mZone;
+    int mKey, mChip, mGame, mFirst;
+    std::vector<std::shared_ptr<TextComponent>> mKeyTexts;
+    std::vector<std::pair<std::string, std::shared_ptr<TextComponent>>> mChips; // system name
+    std::vector<FileData*> mAll, mFound;
+    std::vector<Tile> mTiles;
+    std::shared_ptr<TextComponent> mTitle, mTyped, mCount;
+    std::shared_ptr<ImageComponent> mLogo;
+    int mDx, mDy, mHeldTime; // the direction held, for repeat
+};
+
+#endif // ES_APP_GUIS_GUI_GAME_PAGES_H

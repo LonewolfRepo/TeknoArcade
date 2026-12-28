@@ -16,7 +16,9 @@
 #include "CollectionSystemsManager.h"
 #include "FileFilterIndex.h"
 #include "UIModeController.h"
+#include "guis/GuiGamePages.h"
 #include "guis/GuiGamelistOptions.h"
+#include "guis/TeknoArcadeStyle.h"
 #include "utils/LocalizationUtil.h"
 #include "views/ViewController.h"
 
@@ -40,7 +42,11 @@ GamelistBase::GamelistBase(FileData* root)
 
 void GamelistBase::setCursor(FileData* cursor)
 {
+    if (const auto shown = mShownFor.find(cursor); shown != mShownFor.cend())
+        cursor = shown->second;
     if (!mPrimary->setCursor(cursor) && (!cursor->isPlaceHolder())) {
+        if (noFolders())
+            return; // the list has every game: this one is hidden
         populateList(cursor->getParent()->getChildrenListToDisplay(), cursor->getParent());
         mPrimary->setCursor(cursor);
 
@@ -67,6 +73,10 @@ void GamelistBase::setCursor(FileData* cursor)
 
 bool GamelistBase::input(InputConfig* config, Input input)
 {
+    if (GamePages::active() && !CollectionSystemsManager::getInstance()->isEditing() &&
+        pagesInput(config, input))
+        return true;
+
     if (input.value != 0) {
         if (config->isMappedTo("a", input)) {
             FileData* cursor {getCursor()};
@@ -521,6 +531,82 @@ bool GamelistBase::input(InputConfig* config, Input input)
     return GuiComponent::input(config, input);
 }
 
+bool GamelistBase::noFolders() const
+{
+    return GamePages::active() && mGrid != nullptr && !mRoot->getSystem()->isCollection() &&
+           !CollectionSystemsManager::getInstance()->isEditing();
+}
+
+bool GamelistBase::pagesInput(InputConfig* config, Input input)
+{
+    if (input.value == 0)
+        return false;
+
+    auto leave = [this] {
+        ViewController::getInstance()->cancelViewTransitions();
+        stopListScrolling();
+        stopGamelistFadeAnimations();
+    };
+    const bool isGame {mPrimary->size() > 0 && getCursor()->getType() == GAME};
+
+    if (sTabsFocused) {
+        if (config->isMappedLike("left", input)) {
+            ViewController::getInstance()->goToPrevGamelist();
+            return true;
+        }
+        if (config->isMappedLike("right", input)) {
+            ViewController::getInstance()->goToNextGamelist();
+            return true;
+        }
+        if (config->isMappedLike("up", input))
+            return true;
+        if (config->isMappedLike("down", input) || config->isMappedTo("a", input) ||
+            config->isMappedTo("b", input)) {
+            sTabsFocused = false;
+            updateHelpPrompts();
+            return true;
+        }
+    }
+    else if (config->isMappedLike("up", input) && mGrid != nullptr && !mPrimary->isScrolling() &&
+             mPrimary->getCursor() < mGrid->getColumnCount()) {
+        sTabsFocused = true;
+        NavigationSounds::getInstance().playThemeNavigationSound(SCROLLSOUND);
+        updateHelpPrompts();
+        return true;
+    }
+
+    // The tabs hold every system, so there is no systems screen behind this one: back is All games.
+    if (config->isMappedTo("b", input) && mCursorStack.empty()) {
+        for (SystemData* system : SystemData::sSystemVector) {
+            if (system->getName() == "all" && system != mRoot->getSystem()) {
+                leave();
+                NavigationSounds::getInstance().playThemeNavigationSound(BACKSOUND);
+                ViewController::getInstance()->goToGamelist(system);
+                break;
+            }
+        }
+        return true;
+    }
+    if (config->isMappedTo("x", input)) {
+        if (isGame) {
+            leave();
+            pauseViewVideos();
+            NavigationSounds::getInstance().playThemeNavigationSound(SELECTSOUND);
+            mWindow->pushGui(new GuiGameDetails(getCursor()));
+        }
+        return true;
+    }
+    if (config->isMappedTo("rightthumbstickclick", input) ||
+        config->isMappedTo("leftthumbstickclick", input)) {
+        leave();
+        pauseViewVideos();
+        NavigationSounds::getInstance().playThemeNavigationSound(SELECTSOUND);
+        mWindow->pushGui(new GuiGameSearch());
+        return true;
+    }
+    return false;
+}
+
 void GamelistBase::enterDirectory(FileData* cursor)
 {
     assert(cursor->getType() == FOLDER);
@@ -597,6 +683,8 @@ void GamelistBase::addPlaceholder(FileData* firstEntry)
         letterCaseFunc(gridEntry.name);
         gridEntry.object = placeholder;
         mGrid->addEntry(gridEntry, mRoot->getSystem()->getTheme());
+        if (GamePages::active())
+            mGrid->lastEntry().data.tileColor = 0x3A3553FF; // the text is white, like the selector
     }
 }
 
@@ -756,8 +844,18 @@ void GamelistBase::removeMedia(FileData* game)
     }
 }
 
-void GamelistBase::populateList(const std::vector<FileData*>& files, FileData* firstEntry)
+void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData* firstEntry)
 {
+    // TeknoArcade: one tile for each game, whatever its number of copies.
+    const bool pages {GamePages::active() && mGrid != nullptr &&
+                      !CollectionSystemsManager::getInstance()->isEditing()};
+    std::map<FileData*, int> copies;
+    mShownFor.clear();
+    const std::vector<FileData*> files {
+        !pages           ? allFiles :
+        noFolders() ? GamePages::group(GamePages::openFolders(mRoot), copies, mShownFor) :
+                           GamePages::group(allFiles, copies, mShownFor)};
+
     mFirstGameEntry = nullptr;
     bool favoriteStar {true};
     bool isEditing {false};
@@ -890,7 +988,37 @@ void GamelistBase::populateList(const std::vector<FileData*>& files, FileData* f
                     gridEntry.data.defaultImagePath = defaultImage;
                 }
 
+                if (pages && (*it)->getType() == GAME)
+                    gridEntry.name = GamePages::title(*it);
+
                 mGrid->addEntry(gridEntry, theme);
+
+                if (pages && (*it)->getType() == GAME) {
+                    using namespace TeknoArcadeStyle;
+                    const float s {Renderer::getScreenHeight() / 720.0f};
+                    auto& data = mGrid->lastEntry().data;
+                    data.tileColor = GamePages::tileColor(gridEntry.name);
+                    data.caption = std::make_shared<TextComponent>(
+                        GamePages::systemLabel((*it)->getSourceFileData()->getSystem()),
+                        Font::get(11 * s, FONT_REG), 0xFFFFFFD0);
+                    // The name ends above the system's.
+                    if (auto text = std::dynamic_pointer_cast<TextComponent>(data.item)) {
+                        const glm::vec2 tile {mGrid->getTileSize()};
+                        text->setHorizontalAlignment(ALIGN_LEFT);
+                        text->setVerticalAlignment(ALIGN_BOTTOM);
+                        text->setSize(tile.x * 0.86f, tile.y - tile.x * 0.14f -
+                                                          data.caption->getSize().y * 2.0f);
+                    }
+                    if (copies[*it] > 1) {
+                        auto badge = std::make_shared<TextComponent>(
+                            " " + std::to_string(copies[*it]) + " " + _("versions") + " ",
+                            Font::get(11 * s, FONT_REG), 0xFFFFFFFF, ALIGN_CENTER);
+                        badge->setBackgroundColor(0x0D0C12DD);
+                        badge->setBackgroundCornerRadius(6 * s);
+                        badge->setRenderBackground(true);
+                        data.badge = badge;
+                    }
+                }
             }
             else if (mTextList != nullptr) {
                 TextListComponent<FileData*>::Entry textListEntry;

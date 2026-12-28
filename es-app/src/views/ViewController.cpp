@@ -31,6 +31,7 @@
 #include "guis/GuiApplicationUpdater.h"
 #include "guis/GuiGameImporter.h"
 #include "guis/GuiMenu.h"
+#include "guis/GuiGamePages.h"
 #include "guis/GuiTeknoArcade.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "guis/GuiTextEditPopup.h"
@@ -621,6 +622,11 @@ void ViewController::restoreViewPosition()
 
 void ViewController::goToSystemView(SystemData* system, bool playTransition)
 {
+    // TeknoArcade's own theme has no systems screen: its tabs are above the games.
+    if (GamePages::active()) {
+        goToGamelist(system->getName() == "teknoarcade" ? GamePages::tabs().front() : system);
+        return;
+    }
     bool applicationStartup {false};
 
     if (mState.viewing == ViewMode::NOTHING)
@@ -718,7 +724,7 @@ void ViewController::goToNextGamelist()
     assert(system);
     NavigationSounds::getInstance().playThemeNavigationSound(QUICKSYSSELECTSOUND);
     mNextSystem = true;
-    goToGamelist(system->getNext());
+    goToGamelist(GamePages::active() ? GamePages::nextTab(system, 1) : system->getNext());
 }
 
 void ViewController::goToPrevGamelist()
@@ -728,7 +734,7 @@ void ViewController::goToPrevGamelist()
     assert(system);
     NavigationSounds::getInstance().playThemeNavigationSound(QUICKSYSSELECTSOUND);
     mNextSystem = false;
-    goToGamelist(system->getPrev());
+    goToGamelist(GamePages::active() ? GamePages::nextTab(system, -1) : system->getPrev());
 }
 
 void ViewController::goToGamelist(SystemData* system)
@@ -1293,6 +1299,15 @@ bool ViewController::input(InputConfig* config, Input input)
           !Settings::getInstance()->getBool("EnableMenuKidMode")) &&
         config->isMappedTo("start", input) && input.value != 0 && mCurrentView != nullptr) {
 
+        if (GamePages::active() && !CollectionSystemsManager::getInstance()->isEditing() &&
+            !Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
+            mCurrentView->stopListScrolling();
+            mCurrentView->pauseViewVideos();
+            cancelViewTransitions();
+            GuiTeknoArcade::open("");
+            return true;
+        }
+
         setHelpComponentsVisibility(false);
 
         // If we don't stop the scrolling here, it will continue to
@@ -1736,6 +1751,6 @@ std::vector<HelpPrompt> ViewController::getHelpPrompts()
     prompts = mCurrentView->getHelpPrompts();
     if (!(UIModeController::getInstance()->isUIModeKid() &&
           !Settings::getInstance()->getBool("EnableMenuKidMode")))
-        prompts.push_back(HelpPrompt("start", _("menu")));
+        prompts.push_back(HelpPrompt("start", GamePages::active() ? _("settings") : _("menu")));
     return prompts;
 }
