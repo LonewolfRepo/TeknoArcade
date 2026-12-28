@@ -7,20 +7,20 @@ gba:        {name: Game Boy Advance, extensions: [.gba, .zip], emulator: retroar
 megadrive:  {name: Sega Mega Drive / Genesis, extensions: [.md, .bin, .gen, .zip], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
 psx:        {name: PlayStation, extensions: [.cue, .chd, .pbp, .m3u], emulator: retroarch, core: [swanstation, pcsx_rearmed, mednafen_psx]}
 ps2:        {name: PlayStation 2, extensions: [.iso, .chd, .cso], emulator: pcsx2}
-gamecube:   {name: GameCube, extensions: [.iso, .rvz, .gcz], emulator: dolphin}
+gamecube:   {name: GameCube, extensions: [.iso, .rvz, .gcz], emulator: dolphin, platform: gc}
 dreamcast:  {name: Dreamcast, extensions: [.chd, .cdi, .gdi], emulator: flycast}
-cps1:       {name: Capcom CPS1, extensions: [.zip, .7z], emulator: retroarch, core: fbneo}
-cps2:       {name: Capcom CPS2, extensions: [.zip, .7z], emulator: retroarch, core: fbneo}
-cps3:       {name: Capcom CPS3, extensions: [.zip, .7z], emulator: retroarch, core: fbneo}
+cps1:       {name: Capcom CPS1, extensions: [.zip, .7z], emulator: retroarch, core: fbneo, platform: arcade}
+cps2:       {name: Capcom CPS2, extensions: [.zip, .7z], emulator: retroarch, core: fbneo, platform: arcade}
+cps3:       {name: Capcom CPS3, extensions: [.zip, .7z], emulator: retroarch, core: fbneo, platform: arcade}
 neogeo:     {name: SNK Neo Geo, extensions: [.zip, .7z], emulator: retroarch, core: fbneo}
-mame:       {name: MAME, extensions: [.zip, .7z, .chd], emulator: mame}
+mame:       {name: MAME, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade}
 naomi:      {name: Sega NAOMI, extensions: [.zip, .7z, .chd], emulator: flycast}
-naomi2:     {name: Sega NAOMI 2, extensions: [.zip, .7z, .chd], emulator: flycast}
+naomi2:     {name: Sega NAOMI 2, extensions: [.zip, .7z, .chd], emulator: flycast, platform: arcade}
 atomiswave: {name: Sammy Atomiswave, extensions: [.zip, .7z], emulator: flycast}
-model2:     {name: Sega Model 2, extensions: [.zip], emulator: mame}
-model3:     {name: Sega Model 3, extensions: [.zip], emulator: supermodel}
-namco2x6:   {name: Namco System 246/256, extensions: [.iso, .chd], emulator: pcsx2x6}
-triforce:   {name: Sega Triforce, extensions: [.iso, .gcm], emulator: dolphin}
+model2:     {name: Sega Model 2, extensions: [.zip], emulator: mame, platform: arcade}
+model3:     {name: Sega Model 3, extensions: [.zip], emulator: supermodel, platform: arcade}
+namco2x6:   {name: Namco System 246/256, extensions: [.iso, .chd], emulator: pcsx2x6, platform: arcade}
+triforce:   {name: Sega Triforce, extensions: [.iso, .gcm], emulator: dolphin, platform: arcade}
 pc:         {name: PC Games, extensions: [.pcgame], emulator: pc}  # installed Steam, GOG and itch.io games (stores.py)
 # More consoles, handhelds and computers (Batocera folder names; platform: ES-DE's id where it differs).
 mastersystem: {name: Sega Master System, extensions: [.sms, .zip, .7z], emulator: retroarch, core: [genesis_plus_gx, picodrive]}
@@ -59,7 +59,7 @@ xbox:       {name: Microsoft Xbox, extensions: [.iso, .xiso], emulator: xemu}
 # Classic arcade boards, run by MAME (TeknoParrot parity). One folder per board, like Batocera's;
 # MAME finds each game by its zip name, so the board's BIOS zip goes in the same folder.
 # Trailing comment: MAME 0.289 driver, game count, emulation status (good / imperfect / preliminary).
-stv:        {name: Sega ST-V, extensions: [.zip, .7z, .chd], emulator: mame, platform: stv, theme: stv}  # sega/stv: 107 games, 53 imperfect, 54 preliminary
+stv:        {name: Sega ST-V, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: stv}  # sega/stv: 107 games, 53 imperfect, 54 preliminary
 model1:     {name: Sega Model 1, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # sega/model1: 10 games, 8 imperfect, 2 preliminary
 segas32:    {name: Sega System 32, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # sega/segas32: 63 games, 57 imperfect, 6 preliminary
 hikaru:     {name: Sega Hikaru, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # sega/hikaru: 9 games, all preliminary
@@ -102,7 +102,7 @@ mediagx:    {name: Atari Media GX, extensions: [.zip, .7z, .chd], emulator: mame
 # platform: ES-DE's platform id (its scraper's), when it differs from ours.
 # theme: the ES-DE theme's art to show (its system names), when ours has none of its own.
 windows-arcade: {name: PC Arcade, extensions: [.windowsloader], emulator: windowsarcadeloader, theme: pcarcade, platform: arcade}
-chihiro:    {name: Sega Chihiro, extensions: [.xbe, .iso, .chd], emulator: xbased}
+chihiro:    {name: Sega Chihiro, extensions: [.xbe, .iso, .chd], emulator: xbased, platform: arcade}
 lindbergh:  {name: Sega Lindbergh, extensions: [], emulator: lindbergh-loader}
 namco-n2:   {name: Namco N2, extensions: [], emulator: wangan-arcade-loader}
 sega-nu:    {name: SEGA Nu / ALLS (segatools), extensions: [], emulator: segatools}
