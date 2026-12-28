@@ -59,7 +59,7 @@ xbox:       {name: Microsoft Xbox, extensions: [.iso, .xiso], emulator: xemu}
 # Classic arcade boards, run by MAME (TeknoParrot parity). One folder per board, like Batocera's;
 # MAME finds each game by its zip name, so the board's BIOS zip goes in the same folder.
 # Trailing comment: MAME 0.289 driver, game count, emulation status (good / imperfect / preliminary).
-stv:        {name: Sega ST-V, extensions: [.zip, .7z, .chd], emulator: mame, platform: stv, theme: stv, platform: arcade}  # sega/stv: 107 games, 53 imperfect, 54 preliminary
+stv:        {name: Sega ST-V, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: stv}  # sega/stv: 107 games, 53 imperfect, 54 preliminary
 model1:     {name: Sega Model 1, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # sega/model1: 10 games, 8 imperfect, 2 preliminary
 segas32:    {name: Sega System 32, extensions: [.zip, .7z, .chd], emulator: mame, platform: arcade, theme: arcade}  # sega/segas32: 63 games, 57 imperfect, 6 preliminary
 hikaru:     {name: Sega Hikaru, extensions: [.zip, .7z], emulator: mame, platform: arcade, theme: arcade}  # sega/hikaru: 9 games, all preliminary
