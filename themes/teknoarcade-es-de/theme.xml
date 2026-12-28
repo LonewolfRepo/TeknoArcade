@@ -83,18 +83,19 @@
       <zIndex>29</zIndex>
     </image>
     <text name="noshot-text">
-      <pos>0.72604 0.77593</pos>
+      <pos>0.72604 0.66944</pos>
       <size>0.23542 0.02778</size>
       <text>No screenshot yet</text>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.02</fontSize>
       <color>B9B4D0FF</color>
       <zIndex>30</zIndex>
+      <horizontalAlignment>center</horizontalAlignment>
     </text>
     <image name="shot">
-      <pos>0.71354 0.54444</pos>
-      <cropSize>0.26042 0.27778</cropSize>
-      <cropPos>0.5 0</cropPos>
+      <pos>0.84375 0.68333</pos>
+      <origin>0.5 0.5</origin>
+      <maxSize>0.26042 0.27778</maxSize>
       <imageType>screenshot, titlescreen</imageType>
       <cornerRadius>0.007</cornerRadius>
       <zIndex>32</zIndex>
