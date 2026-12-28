@@ -339,15 +339,20 @@ def test_pc_arcade_saves_never_written_into_the_dump(tmp_path, home, monkeypatch
 
 
 def test_pc_arcade_covers(tmp_path, home, monkeypatch):
+    import urllib.error
     roms, media = tmp_path / "roms", tmp_path / "media"
-    for name in ("Batman", "Justice League Heroes United", "Mine"):
-        make(roms / "windows-arcade" / name / f"{name[:3].lower()}.windowsloader", "game.exe\n")
+    for name, gid in (("Batman", "batman"), ("Unknown", "nothere"), ("Mine", "mine")):
+        make(roms / "windows-arcade" / name / f"{gid}.windowsloader", "game.exe\n")
     make(roms / "windows-arcade" / "Mine" / "cover.png", "my picture")
-    tree = {"tree": [{"path": "Icons/Batman.png"}, {"path": "Icons/JusticeLeague.png"}, {"path": "README.md"}]}
-    monkeypatch.setattr(library, "_get", lambda url: json.dumps(tree).encode() if "api.github" in url else url.encode())
-    assert library.wal_art(roms, media, log=lambda m: None) == 3
+
+    def get(url):
+        if not url.endswith("/batman.png"):
+            raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+        return url.encode()
+    monkeypatch.setattr(library, "_get", get)
+    assert library.wal_art(roms, media, log=lambda m: None) == 2
     covers = media / "windows-arcade" / "covers"
-    assert (covers / "Batman" / "bat.png").read_text().endswith("/Icons/Batman.png")
-    assert (covers / "Justice League Heroes United" / "jus.png").read_text().endswith("/Icons/JusticeLeague.png")
-    assert (covers / "Mine" / "min.png").read_text() == "my picture"     # the user's own picture wins
+    assert (covers / "Batman" / "batman.png").read_text() == f"{library.COVERS}/batman.png"
+    assert (covers / "Mine" / "mine.png").read_text() == "my picture"     # the user's own picture wins
+    assert not (covers / "Unknown").exists()
     assert library.wal_art(roms, media, log=lambda m: None) == 0         # nothing new the second time
