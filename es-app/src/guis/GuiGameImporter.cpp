@@ -16,6 +16,7 @@
 #if defined(__ANDROID__)
 #include "InputOverlay.h"
 #include "utils/PlatformUtilAndroid.h"
+#include "utils/LocalizationUtil.h"
 #endif
 
 #define MAX_FILE_SIZE 1048576
@@ -48,7 +49,7 @@ GuiGameImporter::GuiGameImporter(std::string title, std::function<void()> update
                             << importRule.first << "\"";
             continue;
         }
-        mTargetSystem->add(Utils::String::toUpper(importRule.second.fullName), importRule.first,
+        mTargetSystem->add(Utils::Localization::capitalizeWords(importRule.second.fullName), importRule.first,
                            selectedSystem == importRule.first);
     }
 

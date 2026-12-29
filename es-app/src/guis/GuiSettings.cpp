@@ -20,6 +20,7 @@
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "guis/GuiTextEditPopup.h"
 #include "views/GamelistView.h"
+#include "utils/LocalizationUtil.h"
 
 #include <SDL2/SDL.h>
 
@@ -212,7 +213,7 @@ void GuiSettings::addEditableTextComponent(const std::string label,
     ComponentListRow row;
     row.elements.clear();
 
-    auto lbl = std::make_shared<TextComponent>(Utils::String::toUpper(label),
+    auto lbl = std::make_shared<TextComponent>(Utils::Localization::capitalizeWords(label),
                                                Font::get(FONT_SIZE_MEDIUM), mMenuColorPrimary,
                                                ALIGN_LEFT, ALIGN_CENTER, glm::ivec2 {0, 0});
     row.addElement(lbl, false);

@@ -85,7 +85,7 @@
     <text name="noshot-text">
       <pos>0.72604 0.66944</pos>
       <size>0.23542 0.02778</size>
-      <text>No screenshot yet</text>
+      <text>No Screenshot Yet</text>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.02</fontSize>
       <color>B9B4D0FF</color>
@@ -103,7 +103,7 @@
     <text name="label-lastplayed">
       <pos>0.71354 0.83889</pos>
       <size>0.08681 0.02593</size>
-      <text>Last played</text>
+      <text>Last Played</text>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.0185</fontSize>
       <color>B9B4D0FF</color>
@@ -114,6 +114,7 @@
       <pos>0.71354 0.86667</pos>
       <size>0.11198 0.03519</size>
       <metadata>lastplayed</metadata>
+      <letterCase>capitalize</letterCase>
       <fontPath>./fonts/Inter-Bold.otf</fontPath>
       <fontSize>0.0235</fontSize>
       <color>FFFFFFFF</color>
@@ -124,7 +125,7 @@
     <text name="label-playcount">
       <pos>0.80035 0.83889</pos>
       <size>0.08681 0.02593</size>
-      <text>Times played</text>
+      <text>Times Played</text>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.0185</fontSize>
       <color>B9B4D0FF</color>
@@ -144,7 +145,7 @@
     <text name="label-playtime">
       <pos>0.88715 0.83889</pos>
       <size>0.08681 0.02593</size>
-      <text>Play time</text>
+      <text>Play Time</text>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.0185</fontSize>
       <color>B9B4D0FF</color>
@@ -155,6 +156,7 @@
       <pos>0.88715 0.86667</pos>
       <size>0.08681 0.03519</size>
       <metadata>playtime</metadata>
+      <letterCase>capitalize</letterCase>
       <fontPath>./fonts/Inter-Bold.otf</fontPath>
       <fontSize>0.0235</fontSize>
       <color>FFFFFFFF</color>

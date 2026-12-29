@@ -57,12 +57,13 @@ using namespace TeknoArcadeStyle;
 
 namespace
 {
-    // Logos and descriptions for the games without them, with ES-DE's own ScreenScraper download.
-    // What a game already has stays, and the user's own scraper choices come back afterwards.
+    // Logos and descriptions, with ES-DE's own ScreenScraper download: for the games without them
+    // (what a game already has stays), or for all games again. The user's own scraper choices come
+    // back afterwards.
     class LogoDownload : public GuiScraperMulti
     {
     public:
-        static void start(Window* window)
+        static void start(Window* window, bool all)
         {
             std::pair<std::queue<ScraperSearchParams>, std::map<SystemData*, int>> games;
             for (SystemData* system : SystemData::sSystemVector) {
@@ -71,7 +72,7 @@ namespace
                     continue;
                 for (FileData* game : system->getRootFolder()->getScrapeFilesRecursive(
                          false, false, true)) {
-                    if (!game->getMarqueePath().empty() && !game->metadata.get("desc").empty())
+                    if (!all && !game->getMarqueePath().empty() && !game->metadata.get("desc").empty())
                         continue;
                     ScraperSearchParams search;
                     search.system = system;
@@ -81,7 +82,8 @@ namespace
                 }
             }
             if (games.first.empty()) {
-                window->pushGui(new GuiMsgBox(_("Every game has its logo and description.")));
+                window->pushGui(new GuiMsgBox(all ? _("No games to look up yet.") :
+                                                    _("Every game has its logo and description.")));
                 return;
             }
             auto settings = Settings::getInstance();
@@ -96,6 +98,7 @@ namespace
             }
             settings->setBool("ScrapeMetadata", true);
             settings->setBool("ScrapeMarquees", true);
+            settings->setBool("ScraperOverwriteData", all);
             const std::string service {settings->getString("Scraper")};
             settings->setString("Scraper", "screenscraper");
             window->pushGui(new LogoDownload(games, bools, service));
@@ -388,7 +391,7 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
                     row.items.push_back(c.GetString());
         row.startValue = row.type == "switch" ? (row.on ? "true" : "false") : row.value;
         row.labelText = row.type == "header" ?
-            std::make_shared<TextComponent>(Utils::String::toUpper(row.label),
+            std::make_shared<TextComponent>(row.label,
                                             Font::get(15 * s, FONT_REG), DIM) :
             std::make_shared<TextComponent>(row.label, Font::get(22 * s, FONT_REG), TEXT);
         row.valueText = std::make_shared<TextComponent>("", Font::get(19 * s, FONT_REG), SOFT,
@@ -404,11 +407,15 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
         for (auto& r : reply["rows"].GetArray())
             add(r);
     if (mPage.empty() && GamePages::active()) {
-        // Start opens this page there, so the menu it had before is its last row.
+        // Start opens this page there, so the menu it had before and Quit are its last rows.
         rapidjson::Document last;
-        last.Parse(R"({"id": "es-de-menu", "type": "action", "label": "Menu options & quit",
-            "help": "The menu's look, sounds and game lists, and Quit", "icon": "tune"})");
-        add(last);
+        last.Parse(R"([{"id": "es-de-menu", "type": "action", "label": "Menu Options",
+            "help": "The menu's look, sounds and game lists", "icon": "tune"},
+            {"id": "quit", "type": "action", "label": "Quit TeknoArcade",
+            "help": "Close the menu and go back to the desktop", "icon": "power",
+            "confirm": "Quit TeknoArcade?"}])");
+        for (auto& r : last.GetArray())
+            add(r);
     }
     mCursor = std::clamp(mCursor, 0, std::max(0, static_cast<int>(mRows.size()) - 1));
     move(0);
@@ -419,10 +426,8 @@ void GuiTeknoArcade::showValue(Row& row)
     std::string text;
     if (row.type == "choice" && !row.choices.empty())
         text = "<  " + row.choices[row.choice].second + "  >";
-    else if (row.type == "key" || row.type == "text")
-        text = row.value;
-    else if (row.type == "info")
-        text = row.value.empty() ? row.help : row.value; // the short state; help goes beside
+    else if (row.type == "key" || row.type == "text" || row.type == "info")
+        text = row.value; // the short state; help goes beside
     const bool isCursor {!mRows.empty() && &row == &mRows[mCursor]};
     if (isCursor && mMode == Mode::CAPTURE)
         text = row.type == "calibrate" ?
@@ -435,7 +440,8 @@ void GuiTeknoArcade::showValue(Row& row)
         text = _("A: KEEP   B: DISCARD");
     else if (isCursor && mMode == Mode::BUSY)
         text = _("WORKING...");
-    row.valueText->setText(Utils::String::toUpper(text));
+    // a long value (a path) leaves the label its half of the row
+    row.valueText->setText(fitText(row.valueText->getFont(), text, 330 * mScale));
 }
 
 void GuiTeknoArcade::showSide()
@@ -454,7 +460,7 @@ void GuiTeknoArcade::showSide()
         mPanelText.clear();
         for (auto& [id, key] : mPanel)
             mPanelText[id] = std::make_shared<TextComponent>(
-                Utils::String::toUpper(key), Font::get(13 * mScale, FONT_REG), SOFT, ALIGN_CENTER);
+                key, Font::get(13 * mScale, FONT_REG), SOFT, ALIGN_CENTER);
     }
     // a picture of its own (a system's logo, whole, in the tile's place), else the row's icon
     mSideImage = !row.image.empty() && Utils::FileSystem::exists(row.image);
@@ -643,8 +649,12 @@ void GuiTeknoArcade::doAction(const std::string& id,
         mWindow->pushGui(new GuiMenu);
         return;
     }
-    if (id == "logos") {
-        LogoDownload::start(mWindow);
+    if (id == "quit") {
+        Utils::Platform::quitES();
+        return;
+    }
+    if (id == "logos" || id == "logos-all") {
+        LogoDownload::start(mWindow, id == "logos-all");
         return;
     }
     sendChanges();
@@ -1130,9 +1140,9 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
             name.render(trans);
             label(b.id, cx, cy + 42 * s);
         }
-        TextComponent start {_("START") + "  " + Utils::String::toUpper(mPanel["start"]) +
+        TextComponent start {_("START") + "  " + mPanel["start"] +
                                  "        " + _("COIN") + "  " +
-                                 Utils::String::toUpper(mPanel["coin"]),
+                                 mPanel["coin"],
                              Font::get(14 * s, FONT_REG),
                              hi == "start" || hi == "coin" ? 0xFFFFFFFF : DIM};
         start.setPosition(px + 200 * s, py + 288 * s);

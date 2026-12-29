@@ -14,6 +14,8 @@
 #include "resources/ResourceManager.h"
 #include "utils/StringUtil.h"
 
+#include <cctype>
+#include <map>
 #include <SDL2/SDL_locale.h>
 
 #include <algorithm>
@@ -60,6 +62,77 @@ namespace Utils
 #if defined(_WIN64)
         unsigned long sLocaleID {0};
 #endif
+
+        std::string caseLabel(const std::string& text)
+        {
+            // The words that aren't plain English, spelled as they should be.
+            static const std::map<std::string, std::string> names {
+                {"API", "API"},   {"DE", "DE"},     {"ES", "ES"},     {"FPS", "FPS"},
+                {"GPU", "GPU"},   {"HW", "HW"},     {"MAME", "MAME"}, {"MSAA", "MSAA"},
+                {"OK", "OK"},     {"PDF", "PDF"},   {"ROM", "ROM"},   {"SAF", "SAF"},
+                {"UI", "UI"},     {"URL", "URL"},   {"USA", "USA"},   {"VRAM", "VRAM"},
+                {"XML", "XML"},   {"HTTP", "HTTP"}, {"CRT", "CRT"},   {"LED", "LED"},
+                {"GAMELIST.XML", "gamelist.xml"},   {"ES_LOG.TXT", "es_log.txt"},
+                {"MACOS", "macOS"},                 {"RETROARCH", "RetroArch"},
+                {"SCREENSCRAPER", "ScreenScraper"}, {"TEKNOARCADE", "TeknoArcade"},
+                {"THEGAMESDB", "TheGamesDB"}};
+
+            // shortcut: only plain ASCII texts, extend when the menu is used in another language.
+            for (size_t i {0}; i < text.size(); ++i) {
+                if (text[i] == '%' && i + 1 < text.size())
+                    ++i; // A format like %s isn't lower case text.
+                else if ((text[i] >= 'a' && text[i] <= 'z') || (text[i] & 0x80))
+                    return text;
+            }
+
+            const bool sentence {text.size() > 50 || text.find('\n') != std::string::npos ||
+                                 text.find(". ") != std::string::npos ||
+                                 text.compare(0, 6, "ERROR:") == 0 ||
+                                 (!text.empty() && text.back() == '.' &&
+                                  text.find("...") == std::string::npos)};
+            std::string result;
+            bool capital {true};
+            for (size_t i {0}; i < text.size();) {
+                size_t end {i};
+                while (end < text.size() &&
+                       (std::isalnum(static_cast<unsigned char>(text[end])) || text[end] == '_' ||
+                        ((text[end] == '\'' || text[end] == '.') && end > i &&
+                         end + 1 < text.size() &&
+                         std::isalnum(static_cast<unsigned char>(text[end + 1])))))
+                    ++end;
+                if (end == i) {
+                    if (text[i] == '%' && i + 1 < text.size())
+                        result += text[i++];
+                    else if (!sentence || text[i] == '\n' || text[i] == '.' || text[i] == '!' ||
+                             text[i] == '?' || text[i] == ':')
+                        capital = true;
+                    result += text[i++];
+                    continue;
+                }
+                const std::string word {text.substr(i, end - i)};
+                if (names.find(word) != names.cend())
+                    result += names.at(word);
+                else if (std::isdigit(static_cast<unsigned char>(word.front())))
+                    result += word; // 3D, 2X.
+                else
+                    result += (capital ? word.substr(0, 1) :
+                                         Utils::String::toLower(word.substr(0, 1))) +
+                              Utils::String::toLower(word.substr(1));
+                capital = !sentence;
+                i = end;
+            }
+            return result;
+        }
+
+        std::string capitalizeWords(const std::string& text)
+        {
+            std::string result {text};
+            for (size_t i {0}; i < result.size(); ++i)
+                if (result[i] >= 'a' && result[i] <= 'z' &&
+                    (i == 0 || result[i - 1] == ' ' || result[i - 1] == '('))
+                    result[i] -= 'a' - 'A';
+            return result;
+        }
 
         const char* pgettextBuiltin(const char* msgctxt, const char* msgid)
         {

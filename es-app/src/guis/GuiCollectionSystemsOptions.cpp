@@ -31,7 +31,7 @@ GuiCollectionSystemsOptions::GuiCollectionSystemsOptions(std::string title)
         ComponentListRow row;
         const std::string editingText {Utils::String::format(
             _("FINISH EDITING '%s' COLLECTION"),
-            Utils::String::toUpper(CollectionSystemsManager::getInstance()->getEditingCollection())
+            Utils::Localization::capitalizeWords(CollectionSystemsManager::getInstance()->getEditingCollection())
                 .c_str())};
         row.addElement(std::make_shared<TextComponent>(editingText, Font::get(FONT_SIZE_MEDIUM),
                                                        mMenuColorPrimary),
@@ -53,7 +53,7 @@ GuiCollectionSystemsOptions::GuiCollectionSystemsOptions(std::string title)
     for (std::map<std::string, CollectionSystemData, StringComparator>::const_iterator it =
              autoSystems.cbegin();
          it != autoSystems.cend(); ++it)
-        mCollectionSystemsAuto->add(Utils::String::toUpper(_(it->second.decl.fullName.c_str())),
+        mCollectionSystemsAuto->add(Utils::Localization::capitalizeWords(_(it->second.decl.fullName.c_str())),
                                     it->second.decl.name, it->second.isEnabled);
     addWithLabel(_("AUTOMATIC GAME COLLECTIONS"), mCollectionSystemsAuto);
     addSaveFunc([this, autoSystems] {
@@ -103,7 +103,7 @@ GuiCollectionSystemsOptions::GuiCollectionSystemsOptions(std::string title)
     for (std::map<std::string, CollectionSystemData, StringComparator>::const_iterator it =
              customSystems.cbegin();
          it != customSystems.cend(); ++it)
-        mCollectionSystemsCustom->add(Utils::String::toUpper(it->second.decl.fullName),
+        mCollectionSystemsCustom->add(Utils::Localization::capitalizeWords(it->second.decl.fullName),
                                       it->second.decl.name, it->second.isEnabled);
 
     addWithLabel(_("CUSTOM GAME COLLECTIONS"), mCollectionSystemsCustom);
@@ -187,7 +187,7 @@ GuiCollectionSystemsOptions::GuiCollectionSystemsOptions(std::string title)
                     [this, name] { createCustomCollection(name); }};
                 row.makeAcceptInputHandler(createCollectionCall);
                 auto themeFolder = std::make_shared<TextComponent>(
-                    Utils::String::toUpper(name), Font::get(FONT_SIZE_MEDIUM), mMenuColorPrimary);
+                    Utils::Localization::capitalizeWords(name), Font::get(FONT_SIZE_MEDIUM), mMenuColorPrimary);
                 themeFolder->setSelectable(true);
                 row.addElement(themeFolder, true);
                 ss->addRow(row);
@@ -260,7 +260,7 @@ GuiCollectionSystemsOptions::GuiCollectionSystemsOptions(std::string title)
                 mWindow->pushGui(new GuiMsgBox(
                     Utils::String::format(
                         _("THIS WILL PERMANENTLY DELETE THE COLLECTION\n'%s'\nARE YOU SURE?"),
-                        Utils::String::toUpper(name).c_str()),
+                        Utils::Localization::capitalizeWords(name).c_str()),
                     _("YES"),
                     [this, name] {
                         if (CollectionSystemsManager::getInstance()->isEditing())
@@ -303,7 +303,7 @@ GuiCollectionSystemsOptions::GuiCollectionSystemsOptions(std::string title)
             };
             row.makeAcceptInputHandler(deleteCollectionCall);
             auto customCollection = std::make_shared<TextComponent>(
-                Utils::String::toUpper(name), Font::get(FONT_SIZE_MEDIUM), mMenuColorPrimary);
+                Utils::Localization::capitalizeWords(name), Font::get(FONT_SIZE_MEDIUM), mMenuColorPrimary);
             customCollection->setSelectable(true);
             row.addElement(customCollection, true);
             ss->addRow(row);

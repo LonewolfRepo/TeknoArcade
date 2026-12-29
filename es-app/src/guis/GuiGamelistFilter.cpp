@@ -88,7 +88,7 @@ void GuiGamelistFilter::addFiltersToMenu()
     ComponentListRow row;
 
     auto lbl = std::make_shared<TextComponent>(
-        Utils::String::toUpper(ViewController::KEYBOARD_CHAR + " " + _("GAME NAME")),
+        Utils::Localization::capitalizeWords(ViewController::KEYBOARD_CHAR + " " + _("GAME NAME")),
         Font::get(FONT_SIZE_MEDIUM), mMenuColorPrimary);
 
     mTextFilterField = std::make_shared<TextComponent>("", Font::get(FONT_SIZE_MEDIUM),
@@ -189,7 +189,7 @@ void GuiGamelistFilter::addFiltersToMenu()
                     BadgeComponent::getDisplayName(Utils::String::toLower(it.first))};
                 if (displayName == "unknown")
                     displayName = it.first;
-                optionList->add(Utils::String::toUpper(displayName), it.first,
+                optionList->add(Utils::Localization::capitalizeWords(displayName), it.first,
                                 mFilterIndex->isKeyBeingFilteredBy(it.first, type));
             }
         }

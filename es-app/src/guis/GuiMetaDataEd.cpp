@@ -106,7 +106,7 @@ GuiMetaDataEd::GuiMetaDataEd(MetaDataList* md,
 
     mSubtitle = std::make_shared<TextComponent>(
         folderPath + Utils::FileSystem::getFileName(scraperParams.game->getPath()) + " [" +
-            Utils::String::toUpper(scraperParams.system->getName()) + "]" +
+            Utils::Localization::capitalizeWords(scraperParams.system->getName()) + "]" +
             (scraperParams.game->getType() == FOLDER ? "  " + ViewController::FOLDER_CHAR : ""),
         Font::get(FONT_SIZE_SMALL), mMenuColorPrimary, ALIGN_CENTER);
 

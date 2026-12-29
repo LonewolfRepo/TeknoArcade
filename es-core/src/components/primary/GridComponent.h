@@ -13,7 +13,7 @@
 #include "components/primary/PrimaryComponent.h"
 
 struct GridEntry {
-    // TeknoArcade: a game without a cover gets its own color and its system's name; copies of
+    // TeknoArcade: a game without a cover gets its own color and its system's logo; copies of
     // one game share a tile with their count on it, and a favorite has a heart.
     unsigned int tileColor {0};
     std::shared_ptr<GuiComponent> caption, badge, heart;
@@ -973,11 +973,13 @@ template <typename T> void GridComponent<T>::render(const glm::mat4& parentTrans
             const auto& data = mEntries.at(*it).data;
             const float pad {tileSize.x * 0.07f};
             if (data.caption != nullptr && data.imagePath.empty()) {
-                data.caption->setPosition(pad, tileSize.y - pad - data.caption->getSize().y);
+                data.caption->setPosition(pad, pad);
                 data.caption->render(tileTrans);
             }
-            if (data.badge != nullptr) {
-                data.badge->setPosition(pad, pad);
+            if (data.badge != nullptr) { // under the system on a tile that names it
+                data.badge->setPosition(pad, data.caption != nullptr && data.imagePath.empty() ?
+                                                 pad * 1.6f + data.caption->getSize().y :
+                                                 pad);
                 data.badge->render(tileTrans);
             }
             if (data.heart != nullptr) {

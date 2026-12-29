@@ -567,6 +567,8 @@ void GamelistView::render(const glm::mat4& parentTrans)
 
     if (GamePages::active())
         GamePages::renderTabs(trans, mRoot->getSystem(), sTabsFocused);
+    if (GamePages::active() && getCursor() != nullptr && getCursor()->getType() == GAME)
+        GamePages::renderFacts(trans, getCursor(), mSize.x * 0.84375f, mSize.y * 0.323f, true);
 
     mRenderer->popClipRect();
 }
@@ -1203,13 +1205,13 @@ void GamelistView::updateView(const CursorState& state)
                 if (text->getThemeMetadata() == "name")
                     text->setValue(file->getMarqueePath().empty() ? GamePages::title(file) : "");
                 else if (text->getThemeMetadata() == "sourceSystemFullname")
-                    text->setValue(GamePages::subtitle(file));
+                    text->setValue(""); // drawn in render(), with the system's logo
             }
             for (auto& text : mContainerTextComponents) {
                 if (text->getThemeMetadata() == "description" &&
                     file->metadata.get("desc").empty())
-                    text->setValue(_("No description yet. Settings > Games > Logos and "
-                                     "descriptions downloads them."));
+                    text->setValue(_("No description yet. Settings > Games > Logos And "
+                                     "Descriptions downloads them."));
             }
         }
 
@@ -1217,7 +1219,7 @@ void GamelistView::updateView(const CursorState& state)
             const std::string system {mRoot->getSystem()->getName()};
             for (auto& text : mTextComponents) {
                 if (text->getThemeMetadata() == "name")
-                    text->setValue(_("No games here yet"));
+                    text->setValue(_("No Games Here Yet"));
                 else if (text->getThemeMetadata() == "sourceSystemFullname")
                     text->setValue(system == "favorites" ? _("Press B1 on a game to add it") :
                                    system == "recent"    ? _("Games you play show up here") :

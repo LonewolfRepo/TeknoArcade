@@ -551,7 +551,7 @@ void GuiScraperSearch::onSearchDone(std::vector<ScraperSearchResult>& results)
 
             row.elements.clear();
             auto gameEntry =
-                std::make_shared<TextComponent>(Utils::String::toUpper(gameName), font, color);
+                std::make_shared<TextComponent>(Utils::Localization::capitalizeWords(gameName), font, color);
             gameEntry->setHorizontalScrolling(true);
             row.addElement(gameEntry, true, true, glm::ivec2 {1, 0});
             row.makeAcceptInputHandler([this, i] { returnResult(mScraperResults.at(i)); });
@@ -597,7 +597,7 @@ void GuiScraperSearch::onSearchError(const std::string& error,
 {
     if (fatalError) {
         LOG(LogWarning) << "GuiScraperSearch: " << Utils::String::replace(error, "\n", "");
-        mWindow->pushGui(new GuiMsgBox(Utils::String::toUpper(error), _("OK"), mCancelCallback, "",
+        mWindow->pushGui(new GuiMsgBox(error, _("OK"), mCancelCallback, "",
                                        nullptr, "", nullptr, "", nullptr, nullptr, true));
         return;
     }
@@ -618,14 +618,14 @@ void GuiScraperSearch::onSearchError(const std::string& error,
 
     if (mScrapeCount > 1) {
         LOG(LogError) << "GuiScraperSearch: " << Utils::String::replace(error, "\n", "");
-        mWindow->pushGui(new GuiMsgBox(Utils::String::toUpper(error), _("RETRY"),
+        mWindow->pushGui(new GuiMsgBox(error, _("RETRY"),
                                        std::bind(&GuiScraperSearch::search, this, mLastSearch),
                                        _("SKIP"), mSkipCallback, _("CANCEL"), mCancelCallback, "",
                                        nullptr, nullptr, true));
     }
     else {
         LOG(LogError) << "GuiScraperSearch: " << Utils::String::replace(error, "\n", "");
-        mWindow->pushGui(new GuiMsgBox(Utils::String::toUpper(error), _("RETRY"),
+        mWindow->pushGui(new GuiMsgBox(error, _("RETRY"),
                                        std::bind(&GuiScraperSearch::search, this, mLastSearch),
                                        _("CANCEL"), mCancelCallback, "", nullptr, "", nullptr,
                                        nullptr, true));
@@ -649,8 +649,8 @@ void GuiScraperSearch::updateInfoPane()
     if (i != -1 && static_cast<int>(mScraperResults.size()) > i) {
         ScraperSearchResult& res {mScraperResults.at(i)};
 
-        mResultName->setText(Utils::String::toUpper(res.mdl.get("name")));
-        mResultDesc->setText(Utils::String::toUpper(res.mdl.get("desc")));
+        mResultName->setText(Utils::Localization::capitalizeWords(res.mdl.get("name")));
+        mResultDesc->setText(res.mdl.get("desc"));
         mDescContainer->resetComponent();
 
         mResultThumbnail->setImage("");
@@ -684,30 +684,30 @@ void GuiScraperSearch::updateInfoPane()
 
         // Metadata.
         if (mScrapeRatings) {
-            mMD_Rating->setValue(Utils::String::toUpper(res.mdl.get("rating")));
+            mMD_Rating->setValue(Utils::Localization::capitalizeWords(res.mdl.get("rating")));
             mMD_Rating->setOpacity(1.0f);
         }
-        mMD_ReleaseDate->setValue(Utils::String::toUpper(res.mdl.get("releasedate")));
+        mMD_ReleaseDate->setValue(Utils::Localization::capitalizeWords(res.mdl.get("releasedate")));
 
         if (res.mdl.get("developer") == "unknown")
-            mMD_Developer->setText(Utils::String::toUpper(_(res.mdl.get("developer").c_str())));
+            mMD_Developer->setText(Utils::Localization::capitalizeWords(_(res.mdl.get("developer").c_str())));
         else
-            mMD_Developer->setText(Utils::String::toUpper(res.mdl.get("developer")));
+            mMD_Developer->setText(Utils::Localization::capitalizeWords(res.mdl.get("developer")));
 
         if (res.mdl.get("publisher") == "unknown")
-            mMD_Publisher->setText(Utils::String::toUpper(_(res.mdl.get("publisher").c_str())));
+            mMD_Publisher->setText(Utils::Localization::capitalizeWords(_(res.mdl.get("publisher").c_str())));
         else
-            mMD_Publisher->setText(Utils::String::toUpper(res.mdl.get("publisher")));
+            mMD_Publisher->setText(Utils::Localization::capitalizeWords(res.mdl.get("publisher")));
 
         if (res.mdl.get("genre") == "unknown")
-            mMD_Genre->setText(Utils::String::toUpper(_(res.mdl.get("genre").c_str())));
+            mMD_Genre->setText(Utils::Localization::capitalizeWords(_(res.mdl.get("genre").c_str())));
         else
-            mMD_Genre->setText(Utils::String::toUpper(res.mdl.get("genre")));
+            mMD_Genre->setText(Utils::Localization::capitalizeWords(res.mdl.get("genre")));
 
         if (res.mdl.get("players") == "unknown")
-            mMD_Players->setText(Utils::String::toUpper(_(res.mdl.get("players").c_str())));
+            mMD_Players->setText(Utils::Localization::capitalizeWords(_(res.mdl.get("players").c_str())));
         else
-            mMD_Players->setText(Utils::String::toUpper(res.mdl.get("players")));
+            mMD_Players->setText(Utils::Localization::capitalizeWords(res.mdl.get("players")));
 
         mGrid.onSizeChanged();
     }

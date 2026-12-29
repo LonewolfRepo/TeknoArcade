@@ -850,6 +850,7 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
     const bool pages {GamePages::active() && mGrid != nullptr &&
                       !CollectionSystemsManager::getInstance()->isEditing()};
     std::map<FileData*, int> copies;
+    std::map<SystemData*, std::shared_ptr<GuiComponent>> marks;
     mShownFor.clear();
     const std::vector<FileData*> files {
         !pages           ? allFiles :
@@ -998,16 +999,21 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                     const float s {Renderer::getScreenHeight() / 720.0f};
                     auto& data = mGrid->lastEntry().data;
                     data.tileColor = GamePages::tileColor(gridEntry.name);
-                    data.caption = std::make_shared<TextComponent>(
-                        GamePages::systemLabel((*it)->getSourceFileData()->getSystem()),
-                        Font::get(11 * s, FONT_REG), 0xFFFFFFD0);
-                    // The name ends above the system's.
+                    SystemData* system {(*it)->getSourceFileData()->getSystem()};
+                    auto& mark = marks[system]; // one for all of a system's tiles
+                    if (mark == nullptr)
+                        mark = GamePages::systemLogo(system, {80 * s, 24 * s});
+                    if (mark == nullptr)
+                        mark = std::make_shared<TextComponent>(GamePages::systemLabel(system),
+                                                               Font::get(11 * s, FONT_REG),
+                                                               0xFFFFFFD0);
+                    data.caption = mark;
+                    // The system at the top, the name at the bottom.
                     if (auto text = std::dynamic_pointer_cast<TextComponent>(data.item)) {
                         const glm::vec2 tile {mGrid->getTileSize()};
                         text->setHorizontalAlignment(ALIGN_LEFT);
                         text->setVerticalAlignment(ALIGN_BOTTOM);
-                        text->setSize(tile.x * 0.86f, tile.y - tile.x * 0.14f -
-                                                          data.caption->getSize().y * 2.0f);
+                        text->setSize(tile.x * 0.86f, tile.y - tile.x * 0.14f);
                     }
                     if ((*it)->getFavorite()) {
                         auto heart = std::make_shared<ImageComponent>();
@@ -1018,7 +1024,7 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                     }
                     if (copies[*it] > 1) {
                         auto badge = std::make_shared<TextComponent>(
-                            " " + std::to_string(copies[*it]) + " " + _("versions") + " ",
+                            " " + std::to_string(copies[*it]) + " " + _("Versions") + " ",
                             Font::get(11 * s, FONT_REG), 0xFFFFFFFF, ALIGN_CENTER);
                         badge->setBackgroundColor(0x0D0C12DD);
                         badge->setBackgroundCornerRadius(6 * s);

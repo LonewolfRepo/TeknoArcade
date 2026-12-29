@@ -27,8 +27,8 @@ GuiScraperMenu::GuiScraperMenu(std::string title)
     // Scraper service.
     mScraper = std::make_shared<OptionListComponent<std::string>>(_("SCRAPE FROM"), false);
     const std::string selectedScraper {Settings::getInstance()->getString("Scraper")};
-    mScraper->add(("SCREENSCRAPER"), "screenscraper", selectedScraper == "screenscraper");
-    mScraper->add(("THEGAMESDB"), "thegamesdb", selectedScraper == "thegamesdb");
+    mScraper->add("ScreenScraper", "screenscraper", selectedScraper == "screenscraper");
+    mScraper->add("TheGamesDB", "thegamesdb", selectedScraper == "thegamesdb");
     // If there are no objects returned, then there must be a manually modified entry in the
     // configuration file. Simply set the scraper to "screenscraper" in this case.
     if (mScraper->getSelectedObjects().size() == 0)
@@ -102,7 +102,7 @@ GuiScraperMenu::GuiScraperMenu(std::string title)
     mSystems = std::make_shared<OptionListComponent<SystemData*>>(_("SCRAPE THESE SYSTEMS"), true);
     for (unsigned int i {0}; i < SystemData::sSystemVector.size(); ++i) {
         if (!SystemData::sSystemVector[i]->hasPlatformId(PlatformIds::PLATFORM_IGNORE)) {
-            mSystems->add(Utils::String::toUpper(SystemData::sSystemVector[i]->getFullName()),
+            mSystems->add(Utils::Localization::capitalizeWords(SystemData::sSystemVector[i]->getFullName()),
                           SystemData::sSystemVector[i],
                           !SystemData::sSystemVector[i]->getPlatformIds().empty());
             SystemData::sSystemVector[i]->getScrapeFlag() ? mSystems->selectEntry(i) :
@@ -1261,7 +1261,7 @@ void GuiScraperMenu::pressedStart()
                                   "SET, RESULTS MAY BE INACCURATE");
             }
             mWindow->pushGui(
-                new GuiMsgBox(Utils::String::toUpper(warningString), _("PROCEED"),
+                new GuiMsgBox(warningString, _("PROCEED"),
                               std::bind(&GuiScraperMenu::start, this), _("CANCEL"), nullptr, "",
                               nullptr, "", nullptr, nullptr, false, true,
                               (mRenderer->getIsVerticalOrientation() ?

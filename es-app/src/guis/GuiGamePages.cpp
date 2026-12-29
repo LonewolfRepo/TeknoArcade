@@ -17,6 +17,7 @@
 #include "Window.h"
 #include "guis/GuiTeknoArcade.h"
 #include "guis/TeknoArcadeStyle.h"
+#include "resources/ResourceManager.h"
 #include "utils/LocalizationUtil.h"
 #include "utils/StringUtil.h"
 #include "views/ViewController.h"
@@ -113,23 +114,61 @@ namespace GamePages
         if (name == "favorites")
             return _("Favorites");
         if (name == "all")
-            return _("All games");
+            return _("All Games");
         // short names are the ones people say: NES, SNES, PSX, N64
         return name.size() <= 4 && !system->isCustomCollection() ? Utils::String::toUpper(name) :
                                                                    system->getFullName();
     }
 
-    std::string subtitle(FileData* game)
+    std::shared_ptr<ImageComponent> systemLogo(SystemData* system, const glm::vec2& size)
     {
+        const std::string path {":/graphics/teknoarcade/systems/" + system->getThemeFolder() +
+                                ".svg"};
+        if (system->isCollection() ||
+            ResourceManager::getInstance().getResourcePath(path, false).empty())
+            return nullptr;
+        auto logo = std::make_shared<ImageComponent>();
+        logo->setLinearInterpolation(true);
+        logo->setMaxSize(size);
+        logo->setImage(path);
+        return logo;
+    }
+
+    void renderFacts(const glm::mat4& trans, FileData* game, float x, float middle, bool centered)
+    {
+        const float s {Renderer::getScreenHeight() / 720.0f};
         FileData* source {game->getSourceFileData()};
-        std::string text {systemLabel(source->getSystem())};
+        std::string facts;
         const std::string developer {source->metadata.get("developer")};
         const std::string players {source->metadata.get("players")};
         if (!developer.empty() && developer != "unknown")
-            text += DOT + developer;
+            facts += DOT + developer;
         if (!players.empty() && players != "unknown")
-            text += DOT + players + " " + (players == "1" ? _("player") : _("players"));
-        return text;
+            facts += DOT + players + " " + (players == "1" ? _("Player") : _("Players"));
+
+        static std::string builtFor;
+        static std::shared_ptr<ImageComponent> logo;
+        static std::shared_ptr<TextComponent> text;
+        const std::string key {source->getSystem()->getName() + facts + std::to_string(s)};
+        if (text == nullptr || builtFor != key) {
+            builtFor = key;
+            logo = systemLogo(source->getSystem(), {88 * s, 26 * s});
+            text = std::make_shared<TextComponent>(
+                logo == nullptr ? systemLabel(source->getSystem()) + facts :
+                facts.empty()   ? "" :
+                                  facts.substr(DOT.size()),
+                Font::get(16.5f * s, FONT_REG), SOFT);
+        }
+        const float gap {logo == nullptr || facts.empty() ? 0.0f : 14 * s};
+        const float logoWidth {logo == nullptr ? 0.0f : logo->getSize().x + gap};
+        if (centered)
+            x -= (logoWidth + text->getSize().x) / 2;
+        if (logo != nullptr) {
+            logo->setPosition(x, middle - logo->getSize().y / 2);
+            logo->render(trans);
+        }
+        text->setPosition(x + logoWidth, middle - text->getSize().y / 2);
+        text->render(trans);
     }
 
     unsigned int tileColor(const std::string& name)
@@ -187,7 +226,7 @@ namespace GamePages
             SystemData* system;
             float x, w;
         };
-        static std::map<std::string, std::shared_ptr<TextComponent>> texts;
+        static std::map<std::string, std::shared_ptr<GuiComponent>> texts;
         static float builtFor {0.0f};
         if (builtFor != s) {
             texts.clear();
@@ -196,10 +235,17 @@ namespace GamePages
         auto text = [&](SystemData* system) {
             const bool on {system == current};
             auto& t = texts[(on ? "*" : "") + system->getName()];
-            if (!t)
-                t = std::make_shared<TextComponent>(
-                    systemLabel(system), Font::get(18 * s, on ? FONT_BOLD : FONT_REG),
-                    on ? 0xFFFFFFFF : SOFT);
+            if (!t) {
+                if (auto logo = systemLogo(system, {88 * s, 24 * s})) {
+                    logo->setColorShift(on ? 0xFFFFFFFF : SOFT);
+                    t = logo;
+                }
+                else {
+                    t = std::make_shared<TextComponent>(
+                        systemLabel(system), Font::get(18 * s, on ? FONT_BOLD : FONT_REG),
+                        on ? 0xFFFFFFFF : SOFT);
+                }
+            }
             return t;
         };
         std::vector<Tab> all;
@@ -334,12 +380,10 @@ GuiGameDetails::GuiGameDetails(FileData* game)
     mLogo = brandLogo(s, mSize.x);
     mTitle = std::make_shared<TextComponent>("", Font::get(48 * s, FONT_BLACK), 0xFFFFFFFF);
     mTitle->setPosition(426 * s, 96 * s);
-    mSubtitle = std::make_shared<TextComponent>("", Font::get(19 * s, FONT_REG), DIM);
-    mSubtitle->setPosition(426 * s, 166 * s);
 
     std::vector<std::pair<Action, std::string>> rows {{Action::PLAY, _("Play")}};
     if (!Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
-        rows.push_back({Action::SETTINGS, _("Game settings")});
+        rows.push_back({Action::SETTINGS, _("Game Settings")});
         rows.push_back({Action::CONTROLS, _("Controls")});
     }
     rows.push_back({Action::FAVORITE, ""});
@@ -360,7 +404,6 @@ void GuiGameDetails::refresh()
     FileData* game {mVersions[mVersion]};
     const auto titleFont = Font::get(48 * s, FONT_BLACK);
     mTitle->setText(fitText(titleFont, GamePages::title(game), 800 * s));
-    mSubtitle->setText(GamePages::subtitle(game));
     mCover = coverImage(game, 320 * s, 427 * s, 11 * s);
     mCoverName = nullptr;
     mBackdrop = coverImage(game, mSize.x * 0.7f, mSize.y, 0.0f);
@@ -383,9 +426,10 @@ void GuiGameDetails::refresh()
     if (last.size() >= 8 && last.substr(0, 4) != "1970")
         played = last.substr(0, 4) + "-" + last.substr(4, 2) + "-" + last.substr(6, 2);
     const std::pair<std::string, std::string> stats[] {
-        {_("Last played"), played},
-        {_("Times played"), game->metadata.get("playcount")},
-        {_("Play time"), game->getPlayTimeString(game->metadata.get("playtime"))}};
+        {_("Last Played"), played},
+        {_("Times Played"), game->metadata.get("playcount")},
+        {_("Play Time"), Utils::Localization::capitalizeWords(
+                               game->getPlayTimeString(game->metadata.get("playtime")))}};
     mStats.clear();
     float x {426 * s};
     for (auto& [label, value] : stats) {
@@ -400,8 +444,8 @@ void GuiGameDetails::refresh()
 
     for (Row& row : mRows) {
         if (row.action == Action::FAVORITE)
-            row.label->setText(game->getFavorite() ? _("Remove from favorites") :
-                                                     _("Add to favorites"));
+            row.label->setText(game->getFavorite() ? _("Remove From Favorites") :
+                                                     _("Add To Favorites"));
         if (row.action == Action::VERSION)
             row.value->setText(fitText(row.value->getFont(),
                                        "<  " + game->getDisplayName() + "  >", 380 * s));
@@ -496,7 +540,7 @@ void GuiGameDetails::render(const glm::mat4& parentTrans)
         mCoverName->render(trans);
     }
     mTitle->render(trans);
-    mSubtitle->render(trans);
+    GamePages::renderFacts(trans, mVersions[mVersion], 426 * s, 184 * s, false);
     for (auto& text : mStats)
         text->render(trans);
     const float w {560 * s}, h {52 * s};
@@ -586,8 +630,8 @@ void GuiGameSearch::find()
     mFirst = 0;
     mTyped->setText(mText);
     const std::string count {std::to_string(mFound.size())};
-    mCount->setText(mFound.empty() ? _("No games found") :
-                                     count + " " + (mFound.size() == 1 ? _("game") : _("games")));
+    mCount->setText(mFound.empty() ? _("No Games Found") :
+                                     count + " " + (mFound.size() == 1 ? _("Game") : _("Games")));
     if (mFound.empty() && mZone == Zone::GAMES)
         mZone = Zone::KEYS;
     showPage();
@@ -607,12 +651,15 @@ void GuiGameSearch::showPage()
         else {
             t.name = std::make_shared<TextComponent>(
                 GamePages::title(game), Font::get(15 * s, FONT_BLACK), 0xFFFFFFFF, ALIGN_LEFT,
-                ALIGN_BOTTOM, glm::ivec2 {0, 0}, glm::vec3 {0.0f}, glm::vec2 {130 * s, 158 * s},
+                ALIGN_BOTTOM, glm::ivec2 {0, 0}, glm::vec3 {0.0f}, glm::vec2 {130 * s, 178 * s},
                 0x00000000, 1.15f);
             t.name->setPosition(x + 10 * s, y + 10 * s);
-            t.system = std::make_shared<TextComponent>(GamePages::systemLabel(game->getSystem()),
-                                                       Font::get(12 * s, FONT_REG), 0xFFFFFFD0);
-            t.system->setPosition(x + 10 * s, y + 172 * s);
+            t.system = GamePages::systemLogo(game->getSystem(), {80 * s, 24 * s});
+            if (t.system == nullptr)
+                t.system = std::make_shared<TextComponent>(
+                    GamePages::systemLabel(game->getSystem()), Font::get(12 * s, FONT_REG),
+                    0xFFFFFFD0);
+            t.system->setPosition(x + 10 * s, y + 12 * s);
         }
         mTiles.push_back(t);
     }

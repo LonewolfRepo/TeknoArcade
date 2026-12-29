@@ -31,6 +31,7 @@
 #include "guis/GuiDetectDevice.h"
 #include "guis/GuiGameImporter.h"
 #include "guis/GuiMediaViewerOptions.h"
+#include "guis/GuiGamePages.h"
 #include "guis/GuiMsgBox.h"
 #include "guis/GuiOrphanedDataCleanup.h"
 #include "guis/GuiScraperMenu.h"
@@ -93,8 +94,10 @@ GuiMenu::GuiMenu()
             addEntry(_("UTILITIES"), mMenuColorPrimary, true, [this] { openUtilities(); });
     }
 
+    // TeknoArcade: its Settings page has a Quit row of its own; the reboot entries stay here.
     if (!Settings::getInstance()->getBool("ForceKiosk") &&
-        Settings::getInstance()->getString("UIMode") != "kiosk") {
+        Settings::getInstance()->getString("UIMode") != "kiosk" &&
+        (!GamePages::active() || Settings::getInstance()->getBool("ShowQuitMenu"))) {
 #if defined(__APPLE__)
         addEntry(_("QUIT TEKNOARCADE"), mMenuColorPrimary, false, [this] { openQuitMenu(); });
 #elif defined(__ANDROID__)
@@ -170,7 +173,7 @@ void GuiMenu::openUIOptions()
                 sortName = theme.second.capabilities.themeName;
             else
                 sortName = theme.first;
-            themesSorted.emplace_back(std::make_pair(Utils::String::toUpper(sortName),
+            themesSorted.emplace_back(std::make_pair(Utils::Localization::capitalizeWords(sortName),
                                                      std::make_pair(theme.first, theme.second)));
         }
         std::sort(themesSorted.begin(), themesSorted.end(),
@@ -255,7 +258,7 @@ void GuiMenu::openUIOptions()
                             break;
                         }
                     }
-                    themeVariant->add(Utils::String::toUpper(label), variant.name,
+                    themeVariant->add(Utils::Localization::capitalizeWords(label), variant.name,
                                       variant.name == selectedVariant, maxNameLength);
                 }
             }
@@ -310,7 +313,7 @@ void GuiMenu::openUIOptions()
                         break;
                     }
                 }
-                themeColorScheme->add(Utils::String::toUpper(label), colorScheme.name,
+                themeColorScheme->add(Utils::Localization::capitalizeWords(label), colorScheme.name,
                                       colorScheme.name == selectedColorScheme, maxNameLength);
             }
             if (themeColorScheme->getSelectedObjects().size() == 0)
@@ -354,7 +357,7 @@ void GuiMenu::openUIOptions()
         if (currentSet->second.capabilities.fontSizes.size() > 0) {
             for (auto& fontSize : currentSet->second.capabilities.fontSizes)
                 themeFontSize->add(
-                    Utils::String::toUpper(_(ThemeData::getFontSizeLabel(fontSize).c_str())),
+                    Utils::Localization::capitalizeWords(_(ThemeData::getFontSizeLabel(fontSize).c_str())),
                     fontSize, fontSize == selectedFontSize);
             if (themeFontSize->getSelectedObjects().size() == 0)
                 themeFontSize->selectEntry(0);
@@ -398,7 +401,7 @@ void GuiMenu::openUIOptions()
         if (currentSet->second.capabilities.aspectRatios.size() > 0) {
             for (auto& aspectRatio : currentSet->second.capabilities.aspectRatios) {
                 themeAspectRatio->add(
-                    Utils::String::toUpper(_(ThemeData::getAspectRatioLabel(aspectRatio).c_str())),
+                    Utils::Localization::capitalizeWords(_(ThemeData::getAspectRatioLabel(aspectRatio).c_str())),
                     aspectRatio, aspectRatio == selectedAspectRatio);
             }
             if (themeAspectRatio->getSelectedObjects().size() == 0)
@@ -463,7 +466,7 @@ void GuiMenu::openUIOptions()
             }
             const std::string transitions {
                 currentSet->second.capabilities.transitions.front().name};
-            themeTransitions->add(Utils::String::toUpper(label), transitions,
+            themeTransitions->add(Utils::Localization::capitalizeWords(label), transitions,
                                   transitions == selectedThemeTransitions);
         }
         else {
@@ -485,7 +488,7 @@ void GuiMenu::openUIOptions()
                     }
                 }
                 const std::string transitions {currentSet->second.capabilities.transitions[i].name};
-                themeTransitions->add(Utils::String::toUpper(label), transitions,
+                themeTransitions->add(Utils::Localization::capitalizeWords(label), transitions,
                                       transitions == selectedThemeTransitions);
             }
         }
@@ -557,7 +560,7 @@ void GuiMenu::openUIOptions()
         if (currentSet->second.capabilities.languages.size() > 0) {
             for (auto& language : currentSet->second.capabilities.languages) {
                 themeLanguage->add(
-                    Utils::String::toUpper(_(ThemeData::getLanguageLabel(language).c_str())),
+                    Utils::Localization::capitalizeWords(_(ThemeData::getLanguageLabel(language).c_str())),
                     language, language == selectedLanguage);
             }
             if (themeLanguage->getSelectedObjects().size() == 0)
@@ -670,7 +673,7 @@ void GuiMenu::openUIOptions()
                                       sysName == "favorites" || sysName == "last played")) {
             sysName = _(sysName.c_str());
         }
-        startupSystem->add(Utils::String::toUpper(sysName), (*it)->getName(),
+        startupSystem->add(Utils::Localization::capitalizeWords(sysName), (*it)->getName(),
                            Settings::getInstance()->getString("StartupSystem") == (*it)->getName(),
                            maxNameLength);
     }
@@ -755,9 +758,9 @@ void GuiMenu::openUIOptions()
     for (unsigned int i {0}; i < numSortTypes; ++i) {
         const FileData::SortType& sort {FileSorts::SortTypes[i]};
         if (sort.description == sortOrder)
-            defaultSortOrder->add(Utils::String::toUpper(_(sort.description.c_str())), &sort, true);
+            defaultSortOrder->add(Utils::Localization::capitalizeWords(_(sort.description.c_str())), &sort, true);
         else
-            defaultSortOrder->add(Utils::String::toUpper(_(sort.description.c_str())), &sort,
+            defaultSortOrder->add(Utils::Localization::capitalizeWords(_(sort.description.c_str())), &sort,
                                   false);
     }
     s->addWithLabel(_("GAMES DEFAULT SORT ORDER"), defaultSortOrder);

@@ -145,7 +145,7 @@ void GuiAlternativeEmulators::updateMenu(const std::string& systemName,
 
 void GuiAlternativeEmulators::selectorWindow(SystemData* system)
 {
-    auto s = new GuiSettings(Utils::String::toUpper(system->getFullName()));
+    auto s = new GuiSettings(Utils::Localization::capitalizeWords(system->getFullName()));
 
     std::string selectedLabel {system->getAlternativeEmulator()};
     std::string label;
@@ -217,7 +217,7 @@ void GuiAlternativeEmulators::selectorWindow(SystemData* system)
     // too large to fit. If so, allow the size to be exceeded up to the maximum size calculated
     // above.
     float systemTextWidth {
-        Font::get(FONT_SIZE_LARGE)->sizeText(Utils::String::toUpper(system->getFullName())).x *
+        Font::get(FONT_SIZE_LARGE)->sizeText(Utils::Localization::capitalizeWords(system->getFullName())).x *
         1.15f};
 
     float width {0.0f};

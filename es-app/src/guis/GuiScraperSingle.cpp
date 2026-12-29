@@ -54,7 +54,7 @@ GuiScraperSingle::GuiScraperSingle(ScraperSearchParams& params,
     mGrid.setEntry(mGameName, glm::ivec2 {0, 0}, false, true, glm::ivec2 {2, 2});
 
     mSystemName = std::make_shared<TextComponent>(
-        Utils::String::toUpper(mSearchParams.system->getFullName()), Font::get(FONT_SIZE_SMALL),
+        Utils::Localization::capitalizeWords(mSearchParams.system->getFullName()), Font::get(FONT_SIZE_SMALL),
         mMenuColorSecondary, ALIGN_CENTER);
     mGrid.setEntry(mSystemName, glm::ivec2 {0, 2}, false, true, glm::ivec2 {2, 1});
 

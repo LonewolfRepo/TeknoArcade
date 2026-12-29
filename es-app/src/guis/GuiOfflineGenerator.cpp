@@ -299,7 +299,7 @@ void GuiOfflineGenerator::update(int deltaTime)
         mGameQueue.pop();
 
         mGameName =
-            mGame->getName() + " [" + Utils::String::toUpper(mGame->getSystem()->getName()) + "]";
+            mGame->getName() + " [" + Utils::Localization::capitalizeWords(mGame->getSystem()->getName()) + "]";
         mProcessingVal->setText(mGameName);
 
         if (!Settings::getInstance()->getBool("MiximageOverwrite") &&

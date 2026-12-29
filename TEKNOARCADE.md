@@ -37,6 +37,10 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
   A system's folders are opened into its list.
 - B2 opens Details (play, the game's settings and controls, favorite, version), B3 Search (letters can
   also be typed on a keyboard), up from the top row goes to the tabs, Start opens TeknoArcade's Settings;
-  ES-DE's own menu is that page's last row.
-- Settings > Games > Logos and descriptions runs ES-DE's ScreenScraper download for the games
-  without them (LogoDownload in GuiTeknoArcade.cpp).
+  ES-DE's own menu and Quit are
+  that page's last rows.
+- Settings > Games > Logos And Descriptions runs ES-DE's ScreenScraper download, for the games
+  without them or for all games (LogoDownload in GuiTeknoArcade.cpp).
+- System logos (resources/graphics/teknoarcade/systems, from linear-es-de, MIT) are on the tabs, in the
+  details and on tiles without a cover. A system without a logo keeps its name.
+- ES-DE's upper case labels are shown Every Word Capitalized: caseLabel() in LocalizationUtil.cpp.

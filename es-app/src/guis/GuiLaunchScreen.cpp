@@ -110,7 +110,7 @@ void GuiLaunchScreen::displayLaunchScreen(FileData* game)
 
     float fontWidth {Font::get(gameNameFontSize *
                                std::min(Renderer::getScreenHeight(), Renderer::getScreenWidth()))
-                         ->sizeText(Utils::String::toUpper(game->getName()))
+                         ->sizeText(Utils::Localization::capitalizeWords(game->getName()))
                          .x};
 
     // Add a bit of width to compensate for the left and right spacers.
@@ -160,8 +160,8 @@ void GuiLaunchScreen::displayLaunchScreen(FileData* game)
 
     setSize(mSize.x, totalRowHeight);
 
-    mGameName->setText(Utils::String::toUpper(game->getName()));
-    mSystemName->setText(Utils::String::toUpper(game->getSystem()->getFullName()));
+    mGameName->setText(Utils::Localization::capitalizeWords(game->getName()));
+    mSystemName->setText(Utils::Localization::capitalizeWords(game->getSystem()->getFullName()));
 
     // For the marquee we strip away any transparent padding around the actual image.
     // When doing this, we restrict the scale-up to a certain percentage of the screen

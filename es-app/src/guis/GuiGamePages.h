@@ -26,7 +26,10 @@ namespace GamePages
     bool active(); // TeknoArcade's own theme is on
     std::string title(FileData* game); // the name without its (U) [!] tags
     std::string systemLabel(SystemData* system); // "NES", "PC Arcade"
-    std::string subtitle(FileData* game); // "NES · Konami · 1 player"
+    // The system's logo at most this large, nullptr for the few systems without one.
+    std::shared_ptr<ImageComponent> systemLogo(SystemData* system, const glm::vec2& size);
+    // The system's logo (or its name), developer and players on one line, around or from x.
+    void renderFacts(const glm::mat4& trans, FileData* game, float x, float middle, bool centered);
     unsigned int tileColor(const std::string& name); // for a game without a cover
 
     std::vector<SystemData*> tabs();
@@ -68,7 +71,7 @@ private:
     size_t mVersion;
     std::vector<Row> mRows;
     int mCursor;
-    std::shared_ptr<TextComponent> mTitle, mSubtitle, mCoverName;
+    std::shared_ptr<TextComponent> mTitle, mCoverName;
     std::vector<std::shared_ptr<TextComponent>> mStats;
     std::shared_ptr<ImageComponent> mBackdrop, mCover, mLogo;
 };
@@ -88,7 +91,8 @@ private:
     struct Tile {
         FileData* game;
         std::shared_ptr<ImageComponent> cover;
-        std::shared_ptr<TextComponent> name, system;
+        std::shared_ptr<TextComponent> name;
+        std::shared_ptr<GuiComponent> system;
     };
     void type(const std::string& key);
     void erase();

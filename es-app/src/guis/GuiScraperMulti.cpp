@@ -242,11 +242,11 @@ void GuiScraperMulti::doNextSearch()
     if (mQueueCountPerSystem.size() > 1) {
         const int totalGameCount {mQueueCountPerSystem[mSearchQueue.front().system].second};
         const std::string gameCountText {_n("GAME", "GAMES", totalGameCount)};
-        mSystem->setText(Utils::String::toUpper(mSearchQueue.front().system->getFullName()) + " [" +
+        mSystem->setText(Utils::Localization::capitalizeWords(mSearchQueue.front().system->getFullName()) + " [" +
                          std::to_string(totalGameCount) + " " + gameCountText + "]");
     }
     else {
-        mSystem->setText(Utils::String::toUpper(mSearchQueue.front().system->getFullName()));
+        mSystem->setText(Utils::Localization::capitalizeWords(mSearchQueue.front().system->getFullName()));
     }
     std::string scrapeName;
 

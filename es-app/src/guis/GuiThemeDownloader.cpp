@@ -814,7 +814,7 @@ void GuiThemeDownloader::populateGUI()
         return;
 
     for (auto& theme : mThemes) {
-        std::string themeName {Utils::String::toUpper(theme.name)};
+        std::string themeName {Utils::Localization::capitalizeWords(theme.name)};
         if (theme.newEntry && !theme.isCloned)
             themeName.append(" ").append(ViewController::BRANCH_CHAR);
         if (theme.isCloned)
@@ -1034,7 +1034,7 @@ void GuiThemeDownloader::updateGUI()
     updateHelpPrompts();
 
     for (size_t i {0}; i < mThemes.size(); ++i) {
-        std::string themeName {Utils::String::toUpper(mThemes[i].name)};
+        std::string themeName {Utils::Localization::capitalizeWords(mThemes[i].name)};
         if (mThemes[i].newEntry && !mThemes[i].isCloned)
             themeName.append(" ").append(ViewController::BRANCH_CHAR);
         if (mThemes[i].isCloned)
@@ -1123,7 +1123,7 @@ void GuiThemeDownloader::updateInfoPane()
         mAuthor->setText(_("THIS THEME ENTRY WILL BE REMOVED IN THE NEAR FUTURE"));
     else
         mAuthor->setText(_("CREATED BY") + " " +
-                         Utils::String::toUpper(mThemes[mList->getCursorId()].author));
+                         Utils::Localization::capitalizeWords(mThemes[mList->getCursorId()].author));
 }
 
 void GuiThemeDownloader::setupFullscreenViewer()

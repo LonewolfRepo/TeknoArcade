@@ -138,10 +138,10 @@ GuiGamelistOptions::GuiGamelistOptions(SystemData* system)
             for (unsigned int i {0}; i < numSortTypes; ++i) {
                 const FileData::SortType& sort {FileSorts::SortTypes.at(i)};
                 if (sort.description == sortType)
-                    mListSort->add(Utils::String::toUpper(_(sort.description.c_str())), &sort,
+                    mListSort->add(Utils::Localization::capitalizeWords(_(sort.description.c_str())), &sort,
                                    true);
                 else
-                    mListSort->add(Utils::String::toUpper(_(sort.description.c_str())), &sort,
+                    mListSort->add(Utils::Localization::capitalizeWords(_(sort.description.c_str())), &sort,
                                    false);
             }
 
@@ -199,7 +199,7 @@ GuiGamelistOptions::GuiGamelistOptions(SystemData* system)
         CollectionSystemsManager::getInstance()->isEditing()) {
         const std::string editingText {Utils::String::format(
             _("FINISH EDITING '%s' COLLECTION"),
-            Utils::String::toUpper(CollectionSystemsManager::getInstance()->getEditingCollection())
+            Utils::Localization::capitalizeWords(CollectionSystemsManager::getInstance()->getEditingCollection())
                 .c_str())};
         row.elements.clear();
         row.addElement(std::make_shared<TextComponent>(editingText, Font::get(FONT_SIZE_MEDIUM),
