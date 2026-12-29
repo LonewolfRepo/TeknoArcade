@@ -645,7 +645,7 @@ def do(pid: str, rid: str, value=None) -> dict:
                 raise OSError("not a checkout")
             changed = update_self(repo)
         except (OSError, subprocess.SubprocessError):
-            return {"message": ["Couldn't update. Run: python -m teknoarcade update"]}
+            return {"message": ["Couldn't update. Check the internet connection, then try again."]}
         return {"message": ["Updated. Restart TeknoArcade to use it." if changed else "TeknoArcade is up to date."]}
     raise KeyError(f"{pid} {rid}")
 
