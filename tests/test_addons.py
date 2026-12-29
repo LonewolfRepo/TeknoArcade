@@ -11,7 +11,7 @@ from teknoarcade import addon_store, addons, controls, launcher, library, settin
 from test_launcher import home, install  # noqa: F401  (home: the fixture)
 
 
-def make(home, aid, files=None, **data):
+def make(home, aid, files=None, /, **data):
     d = home / "addons" / aid
     d.mkdir(parents=True)
     (d / "addon.yaml").write_text(yaml.safe_dump({"name": aid, **data}))
