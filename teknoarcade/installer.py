@@ -246,15 +246,15 @@ def shortcut(icon: Path | None = None, log=print) -> Path | None:
     return link
 
 
-def update_available(repo: Path) -> bool:
-    """True when the TeknoArcade checkout is behind its branch on GitHub (False if it can't tell)."""
-    try:
-        subprocess.run(["git", "-C", str(repo), "fetch", "-q"], timeout=20, check=True, capture_output=True)
-        out = subprocess.run(["git", "-C", str(repo), "rev-list", "--count", "HEAD..@{u}"],
-                             capture_output=True, text=True, timeout=10, check=True).stdout
-        return int(out.strip() or 0) > 0
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return False
+def update_self(repo: Path) -> bool:
+    """Bring the TeknoArcade checkout up to date; True when that changed it. Its own branch only: the
+    repository's other branches hold menu builds, a long download."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True,
+                              timeout=60).stdout.strip()
+    before = git("rev-parse", "HEAD")
+    git("pull", "--ff-only", "--no-tags", "origin", git("rev-parse", "--abbrev-ref", "HEAD"))
+    return git("rev-parse", "HEAD") != before
 
 
 def lan_rules(exes: list[Path]) -> list[str]:

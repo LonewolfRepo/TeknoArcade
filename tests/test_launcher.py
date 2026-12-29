@@ -489,6 +489,14 @@ def test_curl_env_lets_windowsarcadeloader_download_when_revocation_servers_are_
     assert (Path(env["CURL_HOME"]) / "_curlrc").read_text() == "ssl-revoke-best-effort\n"
 
 
+def test_the_menu_opens_once(tmp_path):
+    from teknoarcade import esde
+    first = esde.only_one(tmp_path / "new" / "menu.lock")
+    assert first and esde.only_one(tmp_path / "new" / "menu.lock") is None
+    first.close()  # the first one ended
+    assert esde.only_one(tmp_path / "new" / "menu.lock")
+
+
 def test_menu_exe_renamed_or_stock(tmp_path, monkeypatch):
     from teknoarcade import launcher
     monkeypatch.setattr(launcher, "data_home", lambda: tmp_path)
