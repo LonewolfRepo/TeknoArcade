@@ -437,6 +437,17 @@ void HelpComponent::render(const glm::mat4& parentTrans)
         mGrid->setRotationOrigin(mHelpRotationOrigin);
         mGrid->setRotation(mHelpRotation);
         mGrid->render(trans);
+        // the icon is about as wide as high, beside its text
+        const glm::mat4 gridTrans {trans * mGrid->getTransform()};
+        const float h {mGrid->getSize().y};
+        for (auto& [button, label] : mButtons) {
+            if (button.find('/') != std::string::npos)
+                continue; // moving: the wheel or a finger does that
+            const bool iconFirst {mEntryLayout == EntryLayout::ICON_FIRST};
+            const float x {label->getPosition().x - (iconFirst ? h * 1.7f : h * 0.3f)};
+            mWindow->addHit(gridTrans, x, -h * 0.7f, label->getSize().x + h * 2.0f, h * 2.4f,
+                            [window = mWindow, name = button] { window->press(name); });
+        }
     }
 }
 
@@ -640,6 +651,7 @@ void HelpComponent::assignIcons()
 
 void HelpComponent::updateGrid()
 {
+    mButtons.clear();
     if (!Settings::getInstance()->getBool("ShowHelpPrompts") || mPrompts.empty()) {
         mGrid.reset();
         return;
@@ -695,6 +707,7 @@ void HelpComponent::updateGrid()
                                                    isDimmed ? mTextColorDimmed : mTextColor);
         lbl->setOpacity(isDimmed ? mHelpOpacityDimmed : mHelpOpacity);
         labels.push_back(lbl);
+        mButtons.push_back({it->first == "search" ? "rightthumbstickclick" : it->first, lbl});
 
         width +=
             icon->getSize().x + lbl->getSize().x +

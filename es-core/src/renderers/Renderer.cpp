@@ -58,6 +58,24 @@ void Renderer::setIcon()
     }
 }
 
+glm::vec2 Renderer::windowToScreen(int x, int y)
+{
+    int w {0}, h {0};
+    SDL_GetWindowSize(mSDLWindow, &w, &h);
+    if (w <= 0 || h <= 0)
+        return {-1.0f, -1.0f};
+    // the inverse of what pushClipRect() does with a box
+    const float px {static_cast<float>(x) * mWindowWidth / w - mScreenOffsetX};
+    const float py {static_cast<float>(y) * mWindowHeight / h - mScreenOffsetY};
+    if (mScreenRotation == 90)
+        return {py, mWindowWidth - px};
+    if (mScreenRotation == 180)
+        return {mWindowWidth - px, mWindowHeight - py};
+    if (mScreenRotation == 270)
+        return {mWindowHeight - py, px - mPaddingWidth};
+    return {px - mPaddingWidth, py - mPaddingHeight};
+}
+
 bool Renderer::createWindow()
 {
     LOG(LogInfo) << "Creating window...";

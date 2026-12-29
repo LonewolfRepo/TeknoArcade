@@ -41,6 +41,11 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
   that page's last rows.
 - Settings > Games > Logos And Descriptions runs ES-DE's ScreenScraper download, for the games
   without them or for all games (LogoDownload in GuiTeknoArcade.cpp).
+- Details has Addons, which opens the game's page of TeknoArcade's Addons.
+- Mouse and touch, on every screen: click or tap a row, tab, key or a button prompt at the bottom; a game's
+  cover is chosen by the first click and played by the next. The wheel, or dragging up and down, scrolls;
+  the right button is Back. Screens call Window::addHit() for each place while they draw. The pointer hides
+  after 3 seconds and when a key or button is pressed.
 - System logos (resources/graphics/teknoarcade/systems, from linear-es-de, MIT) are on the tabs, in the
   details and on tiles without a cover. A system without a logo keeps its name.
 - ES-DE's upper case labels are shown Every Word Capitalized: caseLabel() in LocalizationUtil.cpp.

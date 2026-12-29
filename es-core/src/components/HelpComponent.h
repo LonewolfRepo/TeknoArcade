@@ -46,6 +46,7 @@ private:
     std::shared_ptr<ComponentGrid> mGrid;
 
     std::vector<HelpPrompt> mPrompts;
+    std::vector<std::pair<std::string, std::shared_ptr<TextComponent>>> mButtons; // for a click or tap
     std::map<std::string, std::string> mIconPathMap;
 
     std::shared_ptr<Font> mFont;

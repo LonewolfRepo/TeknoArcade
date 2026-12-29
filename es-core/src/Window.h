@@ -24,6 +24,7 @@
 #include "resources/Font.h"
 #include "resources/TextureResource.h"
 
+#include <functional>
 #include <atomic>
 #include <memory>
 #include <queue>
@@ -100,6 +101,23 @@ public:
 
     void input(InputConfig* config, Input input);
     void textInput(const std::string& text, const bool pasting = false);
+
+    // TeknoArcade: mouse and touch (SDL sends a finger as a mouse). While it draws, a screen says what each
+    // place does: click runs on a click or tap, hover when the mouse moves over it. Only the places drawn by
+    // the top screen in the last frame count. A place outside clip (left, top, right, bottom) is cut off.
+    void addHit(const glm::mat4& trans,
+                float x,
+                float y,
+                float w,
+                float h,
+                const std::function<void()>& click,
+                const std::function<void()>& hover = nullptr,
+                const glm::vec4& clip = {0.0f, 0.0f, 1.0e6f, 1.0e6f});
+    void pointerMotion(const glm::vec2& pos, bool touch);
+    void pointerButton(const glm::vec2& pos, bool down);
+    void hidePointer();
+    void press(const std::string& button); // as if this button ("a", "b", "up"...) was pressed and let go
+    bool isPointerPress() const { return mPointerPress; }
     void logInput(InputConfig* config, Input input);
     void update(int deltaTime);
     void render();
@@ -220,6 +238,21 @@ private:
     };
 
     static inline std::map<std::string, std::shared_ptr<ImageComponent>> sHelpPromptsImageCache;
+
+    struct Hit {
+        glm::vec4 box; // left, top, right, bottom
+        std::function<void()> click, hover;
+    };
+    const Hit* hitAt(const glm::vec2& pos) const;
+
+    std::vector<Hit> mHits;
+    glm::vec2 mPointerDown {0.0f, 0.0f}; // where the button or finger went down
+    float mDragged {0.0f}; // how far of the drag is not scrolled yet
+    float mDragLast {0.0f};
+    bool mPointerHeld {false};
+    bool mDragging {false};
+    bool mPointerPress {false};
+    int mPointerTime {0}; // ms until the pointer hides, 0: hidden
 
     Renderer* mRenderer;
     std::vector<std::unique_ptr<HelpComponent>>* mHelpComponents;

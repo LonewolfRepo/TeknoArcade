@@ -57,7 +57,7 @@ public:
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    enum class Action { PLAY, SETTINGS, CONTROLS, FAVORITE, VERSION };
+    enum class Action { PLAY, SETTINGS, ADDONS, CONTROLS, FAVORITE, VERSION };
     struct Row {
         Action action;
         std::shared_ptr<TextComponent> label, value;

@@ -85,6 +85,7 @@ Window* Window::getInstance()
 
 void Window::pushGui(GuiComponent* gui)
 {
+    mHits.clear();
     mGuiStack.push_back(gui);
     gui->updateHelpPrompts();
 }
@@ -93,6 +94,7 @@ void Window::removeGui(GuiComponent* gui)
 {
     for (auto it = mGuiStack.cbegin(); it != mGuiStack.cend(); ++it) {
         if (*it == gui) {
+            mHits.clear(); // not at the top: every small part that goes away comes here
             it = mGuiStack.erase(it);
 
             // We just popped the stack and the stack is not empty.
@@ -256,8 +258,124 @@ void Window::deinit()
     mRenderer->deinit();
 }
 
+void Window::addHit(const glm::mat4& trans,
+                    float x,
+                    float y,
+                    float w,
+                    float h,
+                    const std::function<void()>& click,
+                    const std::function<void()>& hover,
+                    const glm::vec4& clip)
+{
+    const glm::vec4 from {trans * glm::vec4 {x, y, 0.0f, 1.0f}};
+    const glm::vec4 to {trans * glm::vec4 {x + w, y + h, 0.0f, 1.0f}};
+    const glm::vec4 box {std::max(from.x, clip.x), std::max(from.y, clip.y),
+                         std::min(to.x, clip.z), std::min(to.y, clip.w)};
+    if (box.x < box.z && box.y < box.w)
+        mHits.push_back({box, click, hover});
+}
+
+const Window::Hit* Window::hitAt(const glm::vec2& pos) const
+{
+    for (auto it = mHits.crbegin(); it != mHits.crend(); ++it) // the last drawn is on top
+        if (pos.x >= it->box.x && pos.x < it->box.z && pos.y >= it->box.y && pos.y < it->box.w)
+            return &*it;
+    return nullptr;
+}
+
+void Window::press(const std::string& button)
+{
+    InputConfig* config {InputManager::getInstance().getInputConfigByDevice(DEVICE_KEYBOARD)};
+    Input input;
+    if (!config || !config->getInputByName(button, &input) || (peekGui() && !peekGui()->takesPointer()))
+        return;
+    mPointerPress = true;
+    input.value = 1;
+    this->input(config, input);
+    input.value = 0;
+    this->input(config, input);
+    mPointerPress = false;
+}
+
+void Window::hidePointer()
+{
+    if (mPointerTime > 0)
+        SDL_ShowCursor(SDL_DISABLE);
+    mPointerTime = 0;
+}
+
+void Window::pointerMotion(const glm::vec2& pos, bool touch)
+{
+    if (mBlockInput || mGameLaunchedState)
+        return;
+    if (!touch) {
+        if (mPointerTime == 0)
+            SDL_ShowCursor(SDL_ENABLE);
+        mPointerTime = 3000;
+    }
+    if (isScreensaverActive() || mRenderMediaViewer || mRenderPDFViewer)
+        return;
+    mTimeSinceLastInput = 0;
+    if (!mPointerHeld) {
+        const Hit* hit {hitAt(pos)};
+        if (hit && hit->hover && !touch) {
+            const auto hover = hit->hover; // a copy: it may draw or open something else
+            hover();
+        }
+        return;
+    }
+    // a finger (or the held mouse) that moves up or down pulls the list with it
+    const float step {mRenderer->getScreenHeight() / 12.0f};
+    if (!mDragging && std::abs(pos.y - mPointerDown.y) < step / 3.0f &&
+        std::abs(pos.x - mPointerDown.x) < step / 3.0f)
+        return;
+    mDragging = true;
+    mDragged += pos.y - mDragLast;
+    mDragLast = pos.y;
+    for (; mDragged >= step; mDragged -= step)
+        press("up");
+    for (; mDragged <= -step; mDragged += step)
+        press("down");
+}
+
+void Window::pointerButton(const glm::vec2& pos, bool down)
+{
+    if (mBlockInput || mGameLaunchedState) {
+        mPointerHeld = false;
+        return;
+    }
+    if (down) {
+        mPointerHeld = true;
+        mDragging = false;
+        mPointerDown = pos;
+        mDragLast = pos.y;
+        mDragged = 0.0f;
+        return;
+    }
+    const bool click {mPointerHeld && !mDragging};
+    mPointerHeld = false;
+    if (!click)
+        return;
+    mTimeSinceLastInput = 0;
+    if (isScreensaverActive() || mRenderMediaViewer || mRenderPDFViewer) {
+        press("b"); // closes them
+        return;
+    }
+    const Hit* hit {hitAt(pos)};
+    if (!hit || hit != hitAt(mPointerDown) || (peekGui() && !peekGui()->takesPointer()))
+        return;
+    const auto run = hit->click;
+    mHits.clear(); // the click may delete what these point to
+    if (run)
+        run();
+}
+
 void Window::input(InputConfig* config, Input input)
 {
+    mHits.clear(); // until the next frame: it may delete what these point to
+    if (!mPointerPress)
+        hidePointer();
+
     if (mBlockInput)
         return;
 
@@ -396,6 +514,11 @@ void Window::logInput(InputConfig* config, Input input)
 
 void Window::update(int deltaTime)
 {
+    if (mPointerTime > 0 && !mPointerHeld && (mPointerTime -= deltaTime) <= 0) {
+        mPointerTime = 1;
+        hidePointer();
+    }
+
     if (mInvalidateCacheTimer > 0) {
         mInvalidateCacheTimer = glm::clamp(mInvalidateCacheTimer - deltaTime, 0, 500);
         if (mHelpComponents != nullptr) {
@@ -526,6 +649,7 @@ void Window::render()
 
     glm::mat4 trans {mRenderer->getIdentity()};
 
+    mHits.clear();
     mRenderedHelpPrompts = false;
     bool menuIsOpen {false};
 
@@ -658,6 +782,7 @@ void Window::render()
             }
 
             mBackgroundOverlay->render(trans);
+            mHits.clear(); // what is behind the top screen can't be clicked
 
             // Scale-up menu opening effect.
             if (Settings::getInstance()->getString("MenuOpeningEffect") == "scale-up" &&

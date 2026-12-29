@@ -8,6 +8,8 @@
 
 #include "components/ButtonComponent.h"
 
+#include "Window.h"
+
 #include "Settings.h"
 #include "resources/Font.h"
 #include "utils/StringUtil.h"
@@ -157,6 +159,9 @@ void ButtonComponent::render(const glm::mat4& parentTrans)
                             0x0000FF33);
     }
 
+    if (mPressedFunc && mEnabled)
+        mWindow->addHit(parentTrans * getTransform(), 0.0f, 0.0f, mSize.x, mSize.y,
+                        [func = mPressedFunc] { func(); });
     mButtonText->setColor(getCurTextColor());
     if (mOpacity != 1.0f)
         mButtonText->setOpacity(mOpacity);

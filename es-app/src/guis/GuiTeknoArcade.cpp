@@ -533,6 +533,19 @@ void GuiTeknoArcade::move(int dir)
     showSide();
 }
 
+void GuiTeknoArcade::point(int i)
+{
+    if (i == mCursor || i >= static_cast<int>(mRows.size()))
+        return;
+    const int was {mCursor};
+    mCursor = i;
+    mMode = Mode::LIST; // away from a row that asked to press A again
+    mMessage.clear();
+    showValue(mRows[was]);
+    showSide();
+    updateHelpPrompts();
+}
+
 void GuiTeknoArcade::sendChanges()
 {
     std::string set;
@@ -1051,6 +1064,14 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
             row.labelText->render(trans);
             continue;
         }
+        if (mMode == Mode::LIST || mMode == Mode::CONFIRM)
+            mWindow->addHit(
+                trans, x0, y, w, rowH,
+                [this, i] {
+                    point(i);
+                    accept();
+                },
+                [this, i] { point(i); });
         if (sel)
             roundRect(trans, x0, y, w, rowH, GRAD_A, GRAD_B, true, 12 * s);
         row.iconImage->setColorShift(sel ? 0xFFFFFFFF : ICON);

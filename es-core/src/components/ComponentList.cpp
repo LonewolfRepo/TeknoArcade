@@ -8,6 +8,9 @@
 
 #include "components/ComponentList.h"
 
+#include "InputManager.h"
+#include "Window.h"
+
 #include "resources/Font.h"
 #include "utils/LocalizationUtil.h"
 
@@ -264,6 +267,28 @@ void ComponentList::render(const glm::mat4& parentTrans)
         mRenderer->setMatrix(trans);
         mRenderer->drawRect(0.0f, mSelectorBarOffset, mSize.x, mRowHeight, mMenuColorSelector,
                             mMenuColorSelector, false, mOpacity, mDimming);
+    }
+
+    // TeknoArcade: a click or tap chooses a row, as going to it and pressing OK does.
+    const glm::vec4 bounds {clipRectPosX, clipRectPosY, clipRectPosX + clipRectSizeX,
+                            clipRectPosY + clipRectSizeY};
+    for (int i {0}; i < static_cast<int>(mEntries.size()); ++i) {
+        mWindow->addHit(
+            trans, 0.0f, i * mRowHeight, mSize.x, mRowHeight,
+            [this, i] {
+                if (i != mCursor) {
+                    mCursor = i;
+                    onCursorChanged(CursorState::CURSOR_STOPPED);
+                }
+                InputConfig* config {
+                    InputManager::getInstance().getInputConfigByDevice(DEVICE_KEYBOARD)};
+                Input input;
+                if (config->getInputByName("a", &input)) {
+                    input.value = 1;
+                    this->input(config, input);
+                }
+            },
+            nullptr, bounds);
     }
 
     // Draw our entries.

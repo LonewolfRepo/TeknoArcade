@@ -84,6 +84,8 @@ public:
     // Return true if the input is consumed, false if it should continue to be passed
     // to other children.
     virtual bool input(InputConfig* config, Input input);
+    // TeknoArcade: false while a key or button is being captured, when a click must not press one.
+    virtual bool takesPointer() { return true; }
 
     // Called when time passes.
     // Default implementation calls updateSelf(deltaTime) and updateChildren(deltaTime).

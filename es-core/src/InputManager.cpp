@@ -13,12 +13,14 @@
 #include "Log.h"
 #include "Scripting.h"
 #include "Window.h"
+#include "renderers/Renderer.h"
 #include "resources/ResourceManager.h"
 #include "utils/FileSystemUtil.h"
 #include "utils/LocalizationUtil.h"
 #include "utils/PlatformUtil.h"
 #include "utils/StringUtil.h"
 
+#include <algorithm>
 #include <iostream>
 #include <pugixml.hpp>
 
@@ -354,6 +356,31 @@ bool InputManager::parseEvent(const SDL_Event& event)
 
             return true;
         }
+#if !defined(__ANDROID__) && !defined(__IOS__)
+        // TeknoArcade: a finger comes as a mouse too, from SDL_TOUCH_MOUSEID.
+        case SDL_MOUSEMOTION: {
+            mWindow->pointerMotion(
+                Renderer::getInstance()->windowToScreen(event.motion.x, event.motion.y),
+                event.motion.which == SDL_TOUCH_MOUSEID);
+            return true;
+        }
+        case SDL_MOUSEBUTTONDOWN:
+        case SDL_MOUSEBUTTONUP: {
+            const bool down {event.type == SDL_MOUSEBUTTONDOWN};
+            if (event.button.button == SDL_BUTTON_LEFT)
+                mWindow->pointerButton(
+                    Renderer::getInstance()->windowToScreen(event.button.x, event.button.y), down);
+            else if (down && (event.button.button == SDL_BUTTON_RIGHT ||
+                              event.button.button == SDL_BUTTON_X1))
+                mWindow->press("b");
+            return true;
+        }
+        case SDL_MOUSEWHEEL: {
+            for (int i {0}; i < std::min(std::abs(event.wheel.y), 5); ++i)
+                mWindow->press(event.wheel.y > 0 ? "up" : "down");
+            return true;
+        }
+#endif
         case SDL_KEYDOWN: {
             if (SDL_IsTextInputActive()) {
                 // Paste from clipboard.

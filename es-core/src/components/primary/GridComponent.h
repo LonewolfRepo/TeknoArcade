@@ -9,6 +9,7 @@
 #ifndef ES_CORE_COMPONENTS_PRIMARY_GRID_COMPONENT_H
 #define ES_CORE_COMPONENTS_PRIMARY_GRID_COMPONENT_H
 
+#include "Window.h"
 #include "components/IList.h"
 #include "components/primary/PrimaryComponent.h"
 
@@ -836,6 +837,22 @@ template <typename T> void GridComponent<T>::render(const glm::mat4& parentTrans
         }
 
         const glm::vec3 itemPos {mEntries.at(*it).data.item->getPosition()};
+        // TeknoArcade: the first click or tap goes to an item, the next one opens it.
+        const glm::mat4 gridTrans {parentTrans * List::getTransform()};
+        Window::getInstance()->addHit(
+            trans, itemPos.x - mItemSize.x / 2.0f, itemPos.y - mItemSize.y / 2.0f, mItemSize.x,
+            mItemSize.y,
+            [this, i = static_cast<int>(*it)] {
+                if (i == mCursor) {
+                    Window::getInstance()->press("a");
+                    return;
+                }
+                if (mCancelTransitionsCallback)
+                    mCancelTransitionsCallback();
+                this->setCursor(mEntries.at(i).object);
+            },
+            nullptr,
+            {gridTrans[3].x, gridTrans[3].y, gridTrans[3].x + dim.x, gridTrans[3].y + dim.y});
         glm::vec2 originInwards {0.5f, 0.5f};
         glm::vec2 offsetInwards {0.0f, 0.0f};
 

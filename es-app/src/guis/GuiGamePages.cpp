@@ -14,6 +14,7 @@
 
 #include "CollectionSystemsManager.h"
 #include "Settings.h"
+#include "Sound.h"
 #include "Window.h"
 #include "guis/GuiTeknoArcade.h"
 #include "guis/TeknoArcadeStyle.h"
@@ -272,6 +273,16 @@ namespace GamePages
             auto t = text(tab.system);
             t->setPosition(left + skew / 2 + (tab.w - t->getSize().x) / 2, (h - t->getSize().y) / 2);
             t->render(trans);
+            Window::getInstance()->addHit(
+                trans, left, 0.0f, tab.w, h,
+                [system = tab.system, current] {
+                    if (system == current)
+                        return;
+                    ViewController::getInstance()->cancelViewTransitions();
+                    NavigationSounds::getInstance().playThemeNavigationSound(QUICKSYSSELECTSOUND);
+                    ViewController::getInstance()->goToGamelist(system);
+                },
+                nullptr, {trans[3].x, trans[3].y, trans[3].x + room + skew, trans[3].y + h});
         }
         renderer->popClipRect();
     }
@@ -382,6 +393,7 @@ GuiGameDetails::GuiGameDetails(FileData* game)
     std::vector<std::pair<Action, std::string>> rows {{Action::PLAY, _("Play")}};
     if (!Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
         rows.push_back({Action::SETTINGS, _("Game Settings")});
+        rows.push_back({Action::ADDONS, _("Addons")});
         rows.push_back({Action::CONTROLS, _("Controls")});
     }
     rows.push_back({Action::FAVORITE, ""});
@@ -486,6 +498,10 @@ void GuiGameDetails::accept()
             GuiTeknoArcade::open("rom/" + game->getPath());
             break;
         }
+        case Action::ADDONS: {
+            GuiTeknoArcade::open("romaddons/" + game->getPath());
+            break;
+        }
         case Action::CONTROLS: {
             GuiTeknoArcade::open("romkeys/" + game->getPath());
             break;
@@ -563,6 +579,13 @@ void GuiGameDetails::render(const glm::mat4& parentTrans)
         Row& row {mRows[i]};
         const float x {426 * s}, y {302 * s + i * h};
         const bool sel {i == mCursor};
+        mWindow->addHit(
+            trans, x, y, w, h,
+            [this, i] {
+                mCursor = i;
+                accept();
+            },
+            [this, i] { mCursor = i; });
         if (sel)
             roundRect(trans, x, y, w, h, GRAD_A, GRAD_B, true, 11 * s);
         row.label->setColor(sel ? 0xFFFFFFFF : TEXT);
@@ -781,7 +804,7 @@ bool GuiGameSearch::input(InputConfig* config, Input input)
     if (input.value == 0)
         return true;
     const bool keyboard {config->getDeviceId() == DEVICE_KEYBOARD && input.type == TYPE_KEY};
-    if (keyboard && input.id == SDLK_BACKSPACE && !mText.empty())
+    if (keyboard && !mWindow->isPointerPress() && input.id == SDLK_BACKSPACE && !mText.empty())
         erase();
     else if (config->isMappedTo("b", input))
         delete this;
@@ -839,6 +862,12 @@ void GuiGameSearch::render(const glm::mat4& parentTrans)
         const float x {(56 + (wide ? (i - SPACE) * 211.0f : (i % KEY_COLUMNS) * 70.4f)) * s};
         const float y {(191 + (wide ? 6 : i / KEY_COLUMNS) * 60) * s};
         const bool sel {mZone == Zone::KEYS && i == mKey};
+        mWindow->addHit(trans, x, y, w, h, [this, i] {
+            mZone = Zone::KEYS;
+            mKey = i;
+            accept();
+            updateHelpPrompts();
+        });
         roundRect(trans, x, y, w, h, sel ? GRAD_A : 0x2B2740FF, sel ? GRAD_B : 0x2B2740FF, true,
                   9 * s);
         auto& text = mKeyTexts[i];
@@ -861,6 +890,15 @@ void GuiGameSearch::render(const glm::mat4& parentTrans)
     for (int i {0}; i < static_cast<int>(mChips.size()); ++i) {
         auto& text = mChips[i].second;
         const float w {text->getSize().x + 32 * s};
+        mWindow->addHit(
+            trans, x, 119 * s, w, 42 * s,
+            [this, i] {
+                mZone = Zone::CHIPS;
+                mChip = i;
+                find();
+                updateHelpPrompts();
+            },
+            nullptr, {left, 0.0f, right, mSize.y});
         const bool on {i == mChip}, focus {on && mZone == Zone::CHIPS};
         if (focus)
             roundRect(trans, x - 3 * s, 119 * s, w + 6 * s, 42 * s, 0xFFFFFFFF, 0xFFFFFFFF, false,
@@ -879,6 +917,15 @@ void GuiGameSearch::render(const glm::mat4& parentTrans)
         Tile& t {mTiles[i]};
         const float tx {(526 + (i % GAME_COLUMNS) * 172) * s};
         const float ty {(218 + (i / GAME_COLUMNS) * 214) * s};
+        mWindow->addHit(trans, tx, ty, 150 * s, 200 * s, [this, game = mFirst + i] {
+            if (mZone == Zone::GAMES && game == mGame) {
+                accept(); // the second tap plays it
+                return;
+            }
+            mZone = Zone::GAMES;
+            mGame = game;
+            updateHelpPrompts();
+        });
         if (mZone == Zone::GAMES && mFirst + i == mGame)
             ring(trans, tx, ty, 150 * s, 200 * s, s);
         if (t.cover)

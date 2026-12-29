@@ -549,6 +549,10 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
     };
     const bool isGame {mPrimary->size() > 0 && getCursor()->getType() == GAME};
 
+    if (sTabsFocused && mWindow->isPointerPress()) {
+        sTabsFocused = false; // the mouse and a finger go to the tabs themselves
+        updateHelpPrompts();
+    }
     if (sTabsFocused) {
         if (config->isMappedLike("left", input)) {
             ViewController::getInstance()->goToPrevGamelist();
@@ -567,7 +571,8 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
             return true;
         }
     }
-    else if (config->isMappedLike("up", input) && mGrid != nullptr && !mPrimary->isScrolling() &&
+    else if (!mWindow->isPointerPress() && config->isMappedLike("up", input) && mGrid != nullptr &&
+             !mPrimary->isScrolling() &&
              mPrimary->getCursor() < mGrid->getColumnCount()) {
         sTabsFocused = true;
         NavigationSounds::getInstance().playThemeNavigationSound(SCROLLSOUND);

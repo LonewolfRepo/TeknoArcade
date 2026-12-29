@@ -37,6 +37,10 @@ public:
     void update(int deltaTime) override;
     void render(const glm::mat4& parentTrans) override;
     std::vector<HelpPrompt> getHelpPrompts() override;
+    bool takesPointer() override
+    {
+        return mMode != Mode::CAPTURE || mRows[mCursor].type == "calibrate";
+    }
 
 private:
     struct Row {
@@ -64,6 +68,7 @@ private:
     void accept();
     void change(int dir);
     void move(int dir);
+    void point(int i); // the mouse or a finger on a row
     void doAction(const std::string& id, const std::string& valueJson, const std::string& busy);
     void startCapture(bool pads);
     void captured(const std::string& json); // "" when skipped, by a timeout
