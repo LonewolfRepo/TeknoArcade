@@ -337,8 +337,8 @@ def spice2x(controls: dict, existing: str | None = None, game: str | None = None
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
-LONG = {**{f"b{n}": f"Button {n}" for n in range(1, 9)}, "up": "Stick up", "down": "Stick down",
-        "left": "Stick left", "right": "Stick right", "start": "Start", "coin": "Coin"}
+LONG = {**{f"b{n}": f"Button {n}" for n in range(1, 9)}, "up": "Stick Up", "down": "Stick Down",
+        "left": "Stick Left", "right": "Stick Right", "start": "Start", "coin": "Coin"}
 KEY_NAMES = {"lctrl": "L Ctrl", "rctrl": "R Ctrl", "lalt": "L Alt", "ralt": "R Alt", "lshift": "L Shift",
              "rshift": "R Shift", "space": "Space", "enter": "Enter", "esc": "Esc", "up": "Up", "down": "Down",
              "left": "Left", "right": "Right", "kpdot": "Num .", "kpenter": "Num Enter",

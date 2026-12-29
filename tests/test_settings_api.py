@@ -28,7 +28,7 @@ def test_a_folder_is_added_with_its_system(tmp_path, monkeypatch):
     (games / "sub" / "Contra.zip").write_text("x")  # no hint in its name: NES because the user said so
     (games / "Track.col").write_text("x")  # not an NES file
     page = settings_api.handle({"page": f"library/system/{games}"})
-    assert page["title"] == "Which system?" and page["rows"][0]["label"] == "PC Arcade"
+    assert page["title"] == "Which System?" and page["rows"][0]["label"] == "PC Arcade"
     monkeypatch.setattr("teknoarcade.__main__.sync_library", lambda *a, **k: None)
     settings_api.handle({"page": f"library/system/{games}", "do": f"use:nes|{games}"})
     from teknoarcade import library
@@ -38,7 +38,7 @@ def test_a_folder_is_added_with_its_system(tmp_path, monkeypatch):
     folder_row = settings_api.handle({"page": "library/folders"})["rows"][0]
     assert folder_row["heading"] == "Nintendo Entertainment System" and folder_row["help"].startswith(str(games.resolve()))
     page = settings_api.handle({"page": f"library/folder/{games.resolve()}"})
-    assert [r["label"] for r in page["rows"]] == ["System", "Remove this folder from the library"]
+    assert [r["label"] for r in page["rows"]] == ["System", "Remove This Folder From The Library"]
     assert page["rows"][1]["icon"] == "delete" and "Nothing is deleted" in page["rows"][1]["help"]
     defaults = settings_api.handle({"page": "library/defaults"})["rows"]
     assert defaults[0]["label"] == "PC Arcade" and defaults[0]["help"].split("\n")[0].endswith(str(Path("roms", "windows-arcade")))
@@ -52,7 +52,7 @@ def test_six_groups_display_sound_guns_and_wheel(tmp_path, monkeypatch):
     from teknoarcade import display, wheels
     assert [r["label"] for r in settings_api.handle({"page": ""})["rows"]] == \
         ["Games", "Controllers", "Display", "Sound", "Emulators", "System"]
-    for pid in ["library", "library/folders", "controls/panel", "controls/wheel", "controls/shifter", "controls/guns",
+    for pid in ["library", "library/logos", "library/folders", "controls/panel", "controls/wheel", "controls/shifter", "controls/guns",
                 "display", "sound", "emulators", "system"]:
         assert settings_api.handle({"page": pid})["rows"], pid
     settings_api.handle({"page": "display", "set": {"shape": "stretch", "pixels": "smooth", "scanlines": True}})

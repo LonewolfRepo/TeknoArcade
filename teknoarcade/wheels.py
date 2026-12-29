@@ -49,9 +49,9 @@ def calibration(steps: dict) -> tuple[str, dict]:
 
 def summary(cal: dict | None) -> str:
     if not cal:
-        return "Not set up"
+        return "Not Set Up"
     parts = [p for p in ("steering", "gas", "brake", "clutch") if p in cal]
-    return ", ".join(parts).capitalize() + (f"; {len(cal.get('buttons', {}))} buttons" if cal.get("buttons") else "")
+    return ", ".join(parts).title() + (f"; {len(cal.get('buttons', {}))} Buttons" if cal.get("buttons") else "")
 
 
 def file(wal_root: Path, wheels: dict | None) -> tuple[Path, str] | None:
