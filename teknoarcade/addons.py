@@ -20,9 +20,19 @@ and one or more parts:
     buttons: {b2: b4, b3: b5}     # panel button -> the game's button it acts as; the two swap
     dips: {Difficulty: Hard}      # MAME operator switches, as MAME names them
     settings: {retroarch: {crt: true}}  # a game profile's settings, SETTINGS only
+    memory:                       # a PC arcade game's code or data while it runs (memory.py): the whole list or nothing
+      - {at: 0x1a2b0, was: "0A", to: "14"}  # bytes from the start of the game's exe, or of `module: name.dll`
+
+or several changes, each with its own switch in the menu and any of the parts above (the parts outside
+`options` are then always used):
+
+    options:
+      lives: {name: Start With 30 Lives, description: More of them, cheat: lives.cht}
+      night: {name: Night Colors, patch: night.ips, default: false}  # off until the user switches it on
 
 A game's own addons are switched on in its profile (`addons: [id]`), the ones for a system or every game in
-settings.yaml (`addons: {on: [id]}`); a game leaves one of those out with `addons_off: [id]`."""
+settings.yaml (`addons: {on: [id]}`); a game leaves one of those out with `addons_off: [id]`. The options the user
+switched are beside it: `addon_options: {id: {option: true}}` in the profile, `addons: {options: ...}` in settings.yaml."""
 from __future__ import annotations
 
 import copy
@@ -38,17 +48,17 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-from .launcher import LaunchError, _deep_merge, data_home, load_data, user_settings
+from .launcher import LaunchError, _deep_merge, data_home, host_os, load_data, user_settings
 
 CATEGORIES = ["Gameplay", "Cheats", "Controls", "Look And Sound", "Cabinet"]
 PATCHES = {".ips": "--ips", ".bps": "--bps", ".ups": "--ups"}
 PARTS = {"patch": "Game Patch", "files": "Replaced Files", "cheat": "Cheat", "buttons": "Buttons",
-         "frame": "Frame", "dips": "Operator Settings", "settings": "Settings"}
+         "frame": "Frame", "dips": "Operator Settings", "settings": "Settings", "memory": "Memory"}
 # Windows and Linux run these, a program loads them as code, or (.config, .manifest...) they say what code to load
 _PROGRAMS = set(".exe .dll .com .scr .pif .cpl .ocx .sys .drv .ax .msi .msp .bat .cmd .ps1 .psm1 .vbs .vbe .js .jse .wsf "
                 ".wsh .hta .lnk .url .reg .inf .scf .jar .py .pyc .pyw .lua .sh .so .appimage .desktop .asi "
                 ".gadget .application .chm .config .manifest .local".split())
-MAX_SIZE, MAX_FILES = 2 << 30, 20000
+MAX_SIZE, MAX_FILES, MAX_OPTIONS = 2 << 30, 20000, 50
 _WAL_ENV = ("WAL_FREEPLAY", "WAL_VOLUME", "WAL_KEEP_ASPECT_RATIO", "WAL_D3D9_MAX_FPS", "WAL_WINDOW_SIZE", "WAL_HIDE_CURSOR",
             "WAL_CROSSHAIR", "WAL_SPLITSCREEN")
 # What an addon may set: never a path, a program, an argument or a network option
@@ -74,10 +84,20 @@ class Addon:
     data: dict = field(default_factory=dict)
     problem: str = ""      # why it can't be used
     builtin: bool = False
+    option: str = ""       # its key, when this is one of an addon's options
+
+    @property
+    def options(self) -> list[Addon]:
+        """Its changes with a switch of their own, each as an addon with only that change."""
+        options = self.data.get("options")
+        if self.option or not isinstance(options, dict):
+            return []
+        reach = {k: self.data[k] for k in ("system", "game") if self.data.get(k)}
+        return [Addon(self.id, self.folder, {**o, **reach}, option=str(key)) for key, o in options.items() if isinstance(o, dict)]
 
     @property
     def name(self) -> str:
-        return str(self.data.get("name") or self.id)
+        return str(self.data.get("name") or self.option or self.id)
 
     @property
     def systems(self) -> list[str]:
@@ -134,6 +154,10 @@ def _flat(node: dict, at: str = ""):
 def _problem(a: Addon) -> str:
     """Why this addon can't be used, "" when it can."""
     d = a.data
+    options = d.get("options") or {}
+    if not isinstance(options, dict) or len(options) > MAX_OPTIONS or not all(
+            isinstance(k, str) and re.fullmatch(r"[a-z0-9_-]{1,40}", k) and isinstance(o, dict) for k, o in options.items()):
+        return f"Its options must be a list of names in small letters, {MAX_OPTIONS} at most, each with what it changes."
     for key in ("name", "author", "version", "description"):
         if isinstance(d.get(key), (dict, list)):
             return f"Its {key} in addon.yaml isn't a text."
@@ -158,9 +182,22 @@ def _problem(a: Addon) -> str:
             count, total = count + 1, total + p.stat().st_size
     if count > MAX_FILES or total > MAX_SIZE:
         return "It is too big."
-    if not a.parts:
-        return "It changes nothing yet: name its patch, files, cheat, frame, buttons, dips or settings in addon.yaml."
-    if not a.games and {"patch", "files", "cheat", "dips"} & set(a.parts):
+    if not a.parts and not options:
+        return f"It changes nothing yet: name its {', '.join([*PARTS][:-1])} or {[*PARTS][-1]} in addon.yaml."
+    if a.parts and (why := _part_problem(a, root)):
+        return why
+    for o in a.options:
+        if any(isinstance(o.data.get(k), (dict, list)) for k in ("name", "description")) or not isinstance(o.data.get("default", True), bool):
+            return f"The name, description or default of its option {o.option} can't be used."
+        if why := _part_problem(o, root) if o.parts else "It changes nothing.":
+            return f"Option {o.name}: {why}"
+    return ""
+
+
+def _part_problem(a: Addon, root: Path) -> str:
+    """Why the parts of an addon, or of one of its options, can't be used."""
+    d = a.data
+    if not a.games and {"patch", "files", "cheat", "dips", "memory"} & set(a.parts):
         return "It must say which game it is for in addon.yaml."
     for part in ("patch", "files", "cheat", "frame"):
         if not d.get(part):
@@ -188,6 +225,9 @@ def _problem(a: Addon) -> str:
             return f"Its value for {path} can't be used."
         if path.startswith("feedback.") and not isinstance(value, (bool, int)):
             return f"Its value for {path} must be a number, true or false."
+    if d.get("memory"):
+        from .memory import problem
+        return problem(d["memory"])
     return ""
 
 
@@ -319,11 +359,14 @@ def same_copy(a: Addon, profile: dict) -> bool:
 
 
 def blocked(a: Addon, profile: dict) -> str:
-    """Why this game can't have an addon that is for it, "" when it can."""
+    """Why this game can't have an addon (or an option of one) that is for it, "" when it can."""
     if a.problem:
         return a.problem
+    if a.options and not a.parts and all(whys := [blocked(o, profile) for o in a.options]):
+        return whys[0]
     emu = _emulator(profile)
-    needs = {"patch": "retroarch", "cheat": "retroarch", "files": "windowsarcadeloader", "dips": "mame"}
+    needs = {"patch": "retroarch", "cheat": "retroarch", "files": "windowsarcadeloader", "dips": "mame",
+             "memory": "windowsarcadeloader"}
     if (a.reach == 2 or a.parts == ["frame"]) and (part := next(
             (p for p in a.parts if {**needs, "frame": "retroarch"}.get(p, emu) != emu), None)):
         return f"Its {PARTS[part].lower()} can't be used with this game's emulator."
@@ -331,6 +374,8 @@ def blocked(a: Addon, profile: dict) -> str:
         cores = profile.get("core") or load_data("systems.yaml")[profile["system"]].get("core")
         if all(no_patch(c, profile["system"]) for c in _list(cores)):
             return "This system's RetroArch core can't use game patches."
+    if a.data.get("memory") and host_os() != "windows":
+        return "Memory addons work only on Windows for now."
     if not same_copy(a, profile):
         return "It was made for another version of this game."
     if a.data.get("files"):
@@ -348,11 +393,59 @@ def is_on(a: Addon, profile: dict, settings: dict) -> bool:
 
 
 def conflict(a: Addon, b: Addon) -> bool:
-    """Two that can't both be on: one patch, one frame and one button layout at a time, and never the same file."""
-    if a.id == b.id or a.reach != b.reach or (a.systems and b.systems and not set(a.systems) & set(b.systems)):
+    """Two that can't both be on: one patch, one frame and one button layout at a time, and never the same file or
+    memory. Two options of one addon can both be .ips patches, which RetroArch applies one after the other."""
+    # shortcut: an addon counts with all its options, also those switched off; ask for the choices when that annoys
+    if a.id == b.id and not (a.option and b.option and a.option != b.option):
         return False
-    return any(a.data.get(p) and b.data.get(p) for p in ("patch", "frame", "buttons")) or \
-        bool({f.lower() for f in a.files()} & {f.lower() for f in b.files()})
+    if a.reach != b.reach or (a.systems and b.systems and not set(a.systems) & set(b.systems)):
+        return False
+    if a.id != b.id and (a.options or b.options):
+        return any(conflict(x, y) for x in _all(a) for y in _all(b))
+    from .memory import overlap
+    ips = a.id == b.id and all(str(x.data.get("patch")).lower().endswith(".ips") for x in (a, b))
+    return any(a.data.get(p) and b.data.get(p) for p in ("frame", "buttons", *(() if ips else ("patch",)))) or \
+        bool({f.lower() for f in a.files()} & {f.lower() for f in b.files()}) or \
+        overlap(a.data.get("memory") or [], b.data.get("memory") or [])
+
+
+def _all(a: Addon) -> list[Addon]:
+    """Its always used parts and each of its options, one by one."""
+    own = Addon(a.id, a.folder, {k: v for k, v in a.data.items() if k != "options"}, option=a.option)
+    return ([own] if own.parts else []) + a.options
+
+
+def _choices(a: Addon, profile: dict | None, settings: dict) -> dict:
+    """{option: on} as the user set them: a game's own addon in its profile, the others in settings.yaml."""
+    node = profile if a.reach == 2 else settings.get("addons")
+    got = ((node or {}).get("addon_options" if a.reach == 2 else "options") or {}).get(a.id)
+    return got if isinstance(got, dict) else {}
+
+
+def chosen(a: Addon, profile: dict | None, settings: dict) -> list[Addon]:
+    """What an addon that is on changes: its own parts, and the options that are on and can be together."""
+    was, out = _choices(a, profile, settings), []
+    for x in _all(a):
+        if (not x.option or was.get(x.option, x.data.get("default", True))) and not any(_clash(x, y) for y in out):
+            out.append(x)
+    return out
+
+
+def _clash(a: Addon, b: Addon) -> bool:
+    """Two changes of one addon that can't be together; its own parts count as an option here."""
+    named = [Addon(x.id, x.folder, x.data, option=x.option or "*") for x in (a, b)]
+    return conflict(*named)
+
+
+def choose(a: Addon, key: str, value: bool, profile: dict | None, settings: dict) -> None:
+    """Switch one option in the profile or the settings; the ones it can't be on with go off."""
+    now = {x.option for x in chosen(a, profile, settings) if x.option}
+    new = next((o for o in a.options if o.option == key), None)
+    if new is None or (value and any(_clash(new, x) for x in _all(a) if not x.option)):
+        return  # it can't be used with what the addon always changes
+    now = {o.option for o in a.options if o.option in now and not (value and _clash(o, new))} - {key} | ({key} if value else set())
+    node = profile if a.reach == 2 else settings.setdefault("addons", {})
+    node.setdefault("addon_options" if a.reach == 2 else "options", {})[a.id] = {o.option: o.option in now for o in a.options}
 
 
 def switch(on: list, a: Addon, value: bool) -> list[str]:
@@ -360,7 +453,7 @@ def switch(on: list, a: Addon, value: bool) -> list[str]:
     ids = [i for i in on or [] if i != a.id]
     if not value:
         return ids
-    return [i for i in ids if not ((b := load(i)) and conflict(a, b))] + [a.id]
+    return [i for i in ids if not ((b := load(i)) and not b.problem and conflict(a, b))] + [a.id]
 
 
 def apply(profile: dict) -> tuple[dict, list[str]]:
@@ -368,7 +461,7 @@ def apply(profile: dict) -> tuple[dict, list[str]]:
     under `addon`. `addons: false` starts the original game."""
     settings, warnings = user_settings(), []
     out = copy.deepcopy(profile)
-    add = {"cheats": [], "files": {}}
+    add = {"patches": [], "cheats": [], "files": {}, "memory": []}
     if profile.get("addons") is False:
         return {**out, "addon": add}, []
     ids = [*((settings.get("addons") or {}).get("on") or []), *(profile.get("addons") or [])]
@@ -378,13 +471,19 @@ def apply(profile: dict) -> tuple[dict, list[str]]:
             why = blocked(a, profile)
             if why:
                 warnings.append(f"addon {a.name} is not used: {why}")
-            else:
-                active.append(a)
+                continue
+            for x in chosen(a, profile, settings):
+                if x.option and (why := blocked(x, profile)):
+                    warnings.append(f"addon {a.name}: {x.name} is not used: {why}")
+                else:
+                    active.append(x)
     base: dict = {}
     for a in sorted(active, key=lambda a: a.reach):
         _deep_merge(base, _settings(a))
         if a.data.get("patch"):
-            add["patch"], add["saves"] = a.folder / str(a.data["patch"]), a.id
+            if add.get("saves") != a.id:  # the closest addon's, with its other .ips options
+                add["patches"], add["saves"] = [], a.id
+            add["patches"].append(a.folder / str(a.data["patch"]))
         if a.data.get("cheat"):
             add["cheats"].append(a.folder / str(a.data["cheat"]))
         if a.data.get("frame"):
@@ -392,6 +491,8 @@ def apply(profile: dict) -> tuple[dict, list[str]]:
         if a.data.get("buttons"):
             add["buttons"] = {k: str(v) for k, v in a.data["buttons"].items()}
         add["files"].update(a.files())
+        if a.data.get("memory"):
+            add["memory"].append((a.name, a.data["memory"]))
         if a.data.get("dips"):
             _deep_merge(base, {"mame": {"dips": _dips(a, profile, warnings)}})
     return {**_deep_merge(base, out), "addon": add}, warnings
@@ -560,13 +661,16 @@ def create(profile: dict) -> Path:
         head["game_checksum"] = crc
     emu = _emulator(profile)
     hints = {"retroarch": ["patch: my-patch.ips      # .ips, .bps or .ups", "cheat: my-cheats.cht", "frame: my-frame.png"],
-             "windowsarcadeloader": ["files: files             # a folder laid out as the game's, with only the files you changed"],
+             "windowsarcadeloader": ["files: files             # a folder laid out as the game's, with only the files you changed",
+                                     'memory: [{at: 0x1a2b0, was: "0A", to: "14"}]  # in the game\'s exe while it runs'],
              "mame": ["dips: {Difficulty: Hard}  # the game's operator settings"]}.get(emu, [])
     if emu == "windowsarcadeloader":
         (dest / "files").mkdir()
     (dest / "addon.yaml").write_text(
         yaml.safe_dump(head, sort_keys=False, allow_unicode=True) +
         "\n# What it changes: put your file in this folder, then take the # away from its line.\n" +
-        "".join(f"# {h}\n" for h in [*hints, "buttons: {b1: b4, b2: b5}  # button 1 acts as the game's button 4..."]),
+        "".join(f"# {h}\n" for h in [*hints, "buttons: {b1: b4, b2: b5}  # button 1 acts as the game's button 4..."]) +
+        "\n# Several changes, each with its own switch: put them under options instead.\n"
+        "# options:\n#   first: {name: First Change, cheat: first.cht}\n#   second: {name: Second Change, cheat: second.cht}\n",
         encoding="utf-8")
     return dest

@@ -7,7 +7,7 @@ import zipfile
 import pytest
 import yaml
 
-from teknoarcade import addon_store, addons, controls, launcher, library, settings_api
+from teknoarcade import addon_store, addons, controls, launcher, library, memory, settings_api
 from test_launcher import home, install  # noqa: F401  (home: the fixture)
 
 
@@ -182,6 +182,87 @@ def test_the_pages_switch_one_patch_at_a_time(home):
     assert saved["addons_off"] == ["two-button-top-row"]
     made = addons.create(saved | {"id": profile["id"]})
     assert "changes nothing yet" in addons.read(made).problem and addons.read(made).data["game_checksum"]
+
+
+def test_options_have_their_own_switches(home):
+    install(home, "retroarch", "retroarch")
+    profile = nes(home)
+    cht = b'cheats = 1\ncheat0_code = "SXIOPO"\n'
+    a = make(home, "remix", {"red.ips": b"PATCHred", "calm.ips": b"PATCHcalm", "hard.bps": b"BPS1", "l.cht": cht},
+             system="nes", game="Castlevania", options={
+                 "red": {"name": "Red Armor", "patch": "red.ips"}, "calm": {"patch": "calm.ips"},
+                 "hard": {"name": "Harder", "patch": "hard.bps", "default": False}, "lives": {"name": "Lives", "cheat": "l.cht"}})
+    assert not a.problem
+    pid, inner = f"addons/game/{profile['id']}", f"addons/game/{profile['id']}/remix"
+    rows = lambda p: {r["id"]: r for r in settings_api.handle({"page": p})["rows"]}
+    saved = lambda: yaml.safe_load((home / "profiles" / f"{profile['id']}.yaml").read_text()) | {"id": profile["id"]}
+    assert rows(pid)[inner]["value"] == "Off"
+    settings_api.handle({"page": inner, "set": {"use": True, "o:lives": False}})
+    assert rows(pid)[inner]["value"] == "2 Of 4 On"
+    launch = launcher.prepare(saved(), "linux")
+    first = launch.cmd[2]  # both .ips patches, side by side as RetroArch looks for them
+    assert launch.cmd[1] == "--ips" and launch.files[first] == b"PATCHred" and launch.files[first + "1"] == b"PATCHcalm"
+    assert not any(k.endswith(".cht") for k in launch.files)
+    settings_api.handle({"page": inner, "set": {"o:hard": True, "o:lives": True}})  # .bps needs the original game
+    now = rows(inner)
+    assert [now[f"o:{k}"]["value"] for k in ("red", "calm", "hard", "lives")] == [False, False, True, True]
+    assert launcher.prepare(saved(), "linux").cmd[1:3] == ["--bps", str(a.folder / "hard.bps")]
+    settings_api.handle({"page": inner, "set": {"use": False}})
+    assert rows(pid)[inner]["value"] == "Off" and rows(inner)["o:hard"]["value"] is True  # remembered
+
+
+def test_options_of_an_addon_for_every_game(home):
+    make(home, "look", options={"sharp": {"settings": {"settings": {"video_smooth": False}}},
+                                "whole": {"settings": {"settings": {"video_scale_integer": True}}, "default": False}})
+    settings_api.handle({"page": "addons/options/look", "set": {"use": True, "o:whole": True, "o:sharp": False}})
+    got, _ = addons.apply(nes(home))
+    assert got["settings"] == {"video_scale_integer": "true"}
+    for bad in ({"A b": {"buttons": {"b1": "b2"}}}, {"x": {"buttons": {"b1": "b9"}}}, {"x": {}}, ["x"]):
+        shown = make(home, f"bad{len(str(bad))}", options=bad)
+        assert shown.problem and shown.options is not None
+
+
+class Memory:
+    """A game's memory: one module of 64 bytes at 0x1000."""
+    def __init__(self, stuck=None):
+        self.data, self.stuck = bytearray(range(64)), stuck
+
+    def base(self, module):
+        return (0x1000, 64) if module in (None, "game.dll") else None
+
+    def read(self, at, n):
+        return bytes(self.data[at - 0x1000:at - 0x1000 + n])
+
+    def write(self, at, data):
+        if at - 0x1000 == self.stuck:
+            return False
+        self.data[at - 0x1000:at - 0x1000 + len(data)] = data
+        return True
+
+
+def test_memory_lines_apply_together_or_not_at_all():
+    good, other = {"at": 4, "was": "04 05", "to": "90 90"}, {"module": "game.dll", "at": 9, "was": "09", "to": "00"}
+    m = Memory()
+    assert memory.put([good, other], m.base, m.read, m.write) and m.data[4:6] == b"\x90\x90" and m.data[9] == 0
+    for wrong in ({**other, "was": "08"}, {**other, "module": "no.dll"}, {**other, "at": 64}):
+        m = Memory()
+        assert not memory.put([good, wrong], m.base, m.read, m.write) and m.data == bytearray(range(64))
+    m = Memory(stuck=9)
+    with pytest.raises(OSError):
+        memory.put([good, other], m.base, m.read, m.write)
+    assert m.data == bytearray(range(64))
+
+
+@pytest.mark.parametrize("lines, why", [
+    ({"at": 1}, "list"), ([{"at": 1, "was": "00"}], "needs"), ([{"at": "x", "was": "00", "to": "01"}], "number"),
+    ([{"at": 1, "was": "0", "to": "1"}], "bytes in quotes"), ([{"at": 1, "was": "00", "to": "01 02"}], "equally long"),
+    ([{"at": 1, "was": "00", "to": "01", "module": "../x.dll"}], "name of a file"),
+    ([{"at": 1, "was": "00 01", "to": "01 02"}, {"at": 2, "was": "01", "to": "05"}], "twice"),
+    ([{"at": 1, "was": "00", "to": "01"}], ""),
+])
+def test_what_memory_lines_are_refused(lines, why):
+    got = memory.problem(lines)
+    assert why in got if why else got == ""
 
 
 def test_a_store_installs_only_what_its_list_names(home, monkeypatch):

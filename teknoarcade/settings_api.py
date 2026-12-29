@@ -486,10 +486,10 @@ def _game(stem: str):
 
 
 def _by_rom(pid: str) -> str:
-    """rom/<file> and romkeys/<file>, a game's pages opened from the menu's Details: its games/ or
-    keys/game: page. Any other page id as it is."""
+    """rom/<file>, romkeys/<file> and romaddons/<file>, a game's pages opened from the menu's Details: its
+    games/, keys/game: or addons/game/ page. Any other page id as it is."""
     head, _, rom = pid.partition("/")
-    if head not in ("rom", "romkeys"):
+    if head not in ("rom", "romkeys", "romaddons"):
         return pid
     from . import game_settings, library
     real = Path(rom).resolve()
@@ -497,7 +497,7 @@ def _by_rom(pid: str) -> str:
         if profile.get("rom") and Path(profile["rom"]).resolve() == real:
             if head == "romkeys" and not path.exists():
                 game_settings.save(path, profile)  # its keys are kept in its profile
-            return f"games/{path.stem}" if head == "rom" else f"keys/game:{path.stem}"
+            return {"rom": "games/", "romkeys": "keys/game:", "romaddons": "addons/game/"}[head] + path.stem
     raise KeyError(rom)
 
 

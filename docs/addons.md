@@ -33,6 +33,39 @@ An addon has one or more of these parts:
 | `dips: {Difficulty: Hard}` | Operator switches, by MAME's own names | MAME |
 | `buttons: {b2: b4}` | Panel button 2 acts as the game's button 4 (and 4 as 2) | Every emulator TeknoArcade sets the controls of |
 | `settings: {retroarch: {crt: true}}` | A game profile's picture, sound, wheel and gun settings | See `SETTINGS` in `teknoarcade/addons.py` |
+| `memory: [...]` | Changes bytes in the running game, see below | PC Arcade on Windows |
+
+### Several changes in one addon
+
+Put them under `options`, and each gets its own switch on the addon's page. An option takes the same parts as an addon.
+Parts outside `options` are used whenever the addon is on.
+
+```yaml
+name: Castle Remix
+system: nes
+game: Castlevania
+options:
+  red:   {name: Red Armor, description: A new color for the armor., patch: red.ips}
+  lives: {name: Start With 30 Lives, cheat: lives.cht}
+  night: {name: Night Colors, patch: night.ips, default: false}   # off until it is switched on
+```
+
+Up to 10 `.ips` patches can be on together. They are applied in the order of the list, so make sure they don't change the
+same bytes. `.bps` and `.ups` patches fit only the original game, so one of them can't be on with another patch.
+All of an addon's options share its saves.
+
+### Memory
+
+```yaml
+memory:
+  - {at: 0x1a2b0, was: "0A", to: "14"}                       # in the game's exe
+  - {module: game.dll, at: 0x400, was: "74 05", to: "90 90"}  # in a DLL from the game's folder
+```
+
+`at` counts bytes from where the exe or DLL starts in memory. All lines are written together, once each finds its `was`
+bytes, or none is. TeknoArcade looks for them for a minute from the start, and only in the game it started. A change to
+something the game does in its very first moments may come too late. Settings > System > Troubleshooting shows the last
+start's log, which says whether the change was made. TeknoArcade ships no memory addons.
 
 The closest addon wins: a game's own, then its system's, then every game's. The game's own settings win over all of them.
 One game patch, one frame and one button layout can be on at a time.
@@ -48,5 +81,5 @@ A store is one JSON file on any `https://` address. Add its address under Addon 
    "url": "red-armor.zip", "sha256": "<the zip's SHA-256>"}]}
 ```
 
-`id` uses small letters, digits, `.`, `_` and `-`. `url` may be relative to the list. Entries of a `kind` this
+`id` uses small letters, digits, `.`, `_` and `-`. `url` may be relative to the list. Its `options` are not listed there. Entries of a `kind` this
 version doesn't know are skipped. Share only what you are allowed to share: no game content.

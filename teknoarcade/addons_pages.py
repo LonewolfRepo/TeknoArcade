@@ -2,6 +2,7 @@
 
     addons                  every addon, and the switches of the ones for a system or every game
     addons/game/<game>      one game's addons
+    addons/game/<game>/<addon>, addons/options/<addon>   the switches inside one addon
     addons/store            the stores' addons for the games the user has
     addons/store/game/<game>, /item/<key>, /list, /from/<n>"""
 from __future__ import annotations
@@ -16,7 +17,7 @@ from .addons import Addon, PARTS
 from .launcher import LaunchError
 
 _ICONS = {"patch": "tune", "files": "photo_library", "cheat": "bolt", "buttons": "sports_esports", "frame": "tv",
-          "dips": "settings", "settings": "settings"}
+          "dips": "settings", "settings": "settings", "memory": "bolt"}
 
 
 def _games() -> list[tuple[str, Path, dict]]:
@@ -41,12 +42,35 @@ def _about(a: Addon, *more: str) -> str:
     """The text beside an addon: who made it, what it does, and what to know."""
     d = a.data
     by = " ".join(filter(None, [f"By {d['author']}." if d.get("author") else "", f"Version {d['version']}." if d.get("version") else ""]))
-    kinds = ", ".join(PARTS[p] for p in a.parts)
+    kinds = ", ".join(PARTS[p] for p in PARTS if any(p in x.parts for x in [a, *a.options]))
     return "\n".join(filter(None, [by, kinds, str(d.get("description") or ""), *more]))
 
 
 def _icon(a: Addon) -> str:
-    return _ICONS[a.parts[0]] if a.parts else "download"
+    parts = a.parts or [p for o in a.options for p in o.parts]
+    return _ICONS[parts[0]] if parts else "download"
+
+
+def _options_row(pid: str, a: Addon, on: bool, profile: dict | None, settings: dict, *more: str) -> dict:
+    """An addon with options: a page of switches instead of one switch."""
+    names = [x.name for x in addons.chosen(a, profile, settings) if x.option]
+    return settings_api.row(pid, "page", a.name, _about(a, *more, "On now: " + (", ".join(names) or "nothing") + "." if on else ""),
+                            icon=_icon(a), value=f"{len(names)} Of {len(a.options)} On" if on else "Off")
+
+
+def _options_page(a: Addon, on: bool, profile: dict | None, settings: dict) -> dict:
+    row = settings_api.row
+    now = {x.option for x in addons.chosen(a, profile, settings)}
+    rows = [row("use", "switch", "Use This Addon", _about(a, "Off turns all of it off and remembers your choices."), value=on, icon="download"),
+            row("h-options", "header", "Choose What It Changes")]
+    for o in a.options:
+        why = addons.blocked(o, profile) if profile else ""
+        note = "Can't be on together with this addon's other game patches." if o.data.get("patch") and not \
+            str(o.data["patch"]).lower().endswith(".ips") and sum(1 for x in a.options if x.data.get("patch")) > 1 else ""
+        rows.append(row(f"x:{o.option}", "info", o.name, _about(o, why), icon="info", value="Off") if why else
+                    row(f"o:{o.option}", "switch", o.name, _about(o, note, "Your game files are never changed. It applies the next "
+                        "time the game starts."), icon=_icon(o), value=o.option in now))
+    return {"title": a.name, "rows": rows}
 
 
 def game_row(stem: str, profile: dict) -> dict:
@@ -90,9 +114,11 @@ def page(rest: str) -> dict:
         wide = sorted((a for a in good if a.reach < 2), key=lambda a: (a.reach, a.name.lower()))
         if wide:
             rows.append(row("h-wide", "header", "For Many Games"))
-            rows += [row(f"a:{a.id}", "switch", a.name, _about(a, f"For {_systems(a) or 'every game'}.",
-                         "A game can leave it out on its own Addons page."), icon=_icon(a),
-                         value=a.id in ((settings.get("addons") or {}).get("on") or [])) for a in wide]
+            for a in wide:
+                on = a.id in ((settings.get("addons") or {}).get("on") or [])
+                about = f"For {_systems(a) or 'every game'}.", "A game can leave it out on its own Addons page."
+                rows.append(_options_row(f"addons/options/{a.id}", a, on, None, settings, *about) if a.options else
+                            row(f"a:{a.id}", "switch", a.name, _about(a, *about), icon=_icon(a), value=on))
         own = [(a, next((g for g in games if addons.matches(a, g[2])), None)) for a in good if a.reach == 2]
         if own:
             rows.append(row("h-own", "header", "For One Game"))
@@ -110,6 +136,13 @@ def page(rest: str) -> dict:
             row("open", "action", "Open The Addons Folder", "Put an addon's folder or zip file in it, and it appears here.\n"
                 f"{addons.folder()}", icon="folder")]}
     kind, _, name = rest.partition("/")
+    if kind == "options" or kind == "game" and "/" in name:
+        stem, _, aid = name.rpartition("/")
+        a = addons.load(aid)
+        if not a or a.problem or not a.options:
+            _missing(rest)
+        profile = _game(stem)[2] if stem else None
+        return _options_page(a, addons.is_on(a, profile or {}, settings), profile, settings)
     if kind == "game":
         title, _, profile = _game(name)
         rows = []
@@ -126,7 +159,10 @@ def page(rest: str) -> dict:
                     rows.append(row(f"x:{a.id}", "info", a.name, _about(a, why), icon="info", value="Off"))
                     continue
                 note = {"patch": "One game patch can be on at a time. It keeps its own saves.",
-                        "files": "The originals come back when it is off."}.get(a.parts[0], "")
+                        "files": "The originals come back when it is off."}.get((a.parts or [""])[0], "")
+                if a.options and not wide:
+                    rows.append(_options_row(f"addons/game/{name}/{a.id}", a, addons.is_on(a, profile, settings), profile, settings))
+                    continue
                 rows.append(row(f"a:{a.id}", "switch", a.name, _about(a, note, "Your game files are never changed."),
                                 icon=_icon(a), value=addons.is_on(a, profile, settings)))
         n = len(_offers(profile))
@@ -202,9 +238,19 @@ def apply(rest: str, changes: dict) -> None:
         _set("new_store", str(changes.get("url") or ""))
         return
     profile = None
-    if rest.startswith("game/"):
+    kind, _, name = rest.partition("/")
+    stem, _, aid = name.rpartition("/") if kind == "options" or "/" in name else (name, "", "")
+    if kind == "game":
         from . import game_settings
-        _, path, profile = _game(rest[len("game/"):])
+        _, path, profile = _game(stem)
+    if aid and (inner := addons.load(aid)) and not inner.problem:  # one addon's own page
+        settings = launcher.user_settings()
+        for rid, value in changes.items():
+            if rid.startswith("o:"):
+                addons.choose(inner, rid[2:], bool(value), profile, settings)
+        if inner.reach < 2:
+            settings_api._save(settings)
+        changes = {f"a:{aid}": changes["use"]} if "use" in changes else {}
     for rid, value in changes.items():
         a = addons.load(rid[2:]) if rid.startswith("a:") else None
         if not a or a.problem:
@@ -218,7 +264,7 @@ def apply(rest: str, changes: dict) -> None:
             off = [i for i in profile.get("addons_off") or [] if i != a.id]
             profile["addons_off"] = off if value else [*off, a.id]
     if profile is not None:
-        for key in ("addons", "addons_off"):
+        for key in ("addons", "addons_off", "addon_options"):
             if not profile.get(key):
                 profile.pop(key, None)
         game_settings.save(path, profile)
