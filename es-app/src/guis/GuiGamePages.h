@@ -71,7 +71,8 @@ private:
     size_t mVersion;
     std::vector<Row> mRows;
     int mCursor;
-    std::shared_ptr<TextComponent> mTitle, mCoverName;
+    std::shared_ptr<GuiComponent> mTitle; // its logo, or its name
+    std::shared_ptr<TextComponent> mCoverName;
     std::vector<std::shared_ptr<TextComponent>> mStats;
     std::shared_ptr<ImageComponent> mBackdrop, mCover, mLogo;
 };

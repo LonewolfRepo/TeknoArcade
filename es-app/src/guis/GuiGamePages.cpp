@@ -378,8 +378,6 @@ GuiGameDetails::GuiGameDetails(FileData* game)
     mVersion = std::find(mVersions.cbegin(), mVersions.cend(), game->getSourceFileData()) -
                mVersions.cbegin();
     mLogo = brandLogo(s, mSize.x);
-    mTitle = std::make_shared<TextComponent>("", Font::get(48 * s, FONT_BLACK), 0xFFFFFFFF);
-    mTitle->setPosition(426 * s, 96 * s);
 
     std::vector<std::pair<Action, std::string>> rows {{Action::PLAY, _("Play")}};
     if (!Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
@@ -402,8 +400,25 @@ void GuiGameDetails::refresh()
 {
     const float s {mScale};
     FileData* game {mVersions[mVersion]};
-    const auto titleFont = Font::get(48 * s, FONT_BLACK);
-    mTitle->setText(fitText(titleFont, GamePages::title(game), 800 * s));
+    // the game's logo, or its name: on two smaller lines when it is too long for one
+    const std::string name {GamePages::title(game)};
+    const std::string logo {game->getMarqueePath()};
+    if (!logo.empty()) {
+        auto image = std::make_shared<ImageComponent>();
+        image->setLinearInterpolation(true);
+        image->setMipmapping(true);
+        image->setMaxSize(460 * s, 122 * s);
+        image->setImage(logo);
+        image->setPosition(426 * s, 162 * s - image->getSize().y);
+        mTitle = image;
+    }
+    else {
+        const bool wide {Font::get(48 * s, FONT_BLACK)->sizeText(name).x > 800 * s};
+        mTitle = std::make_shared<TextComponent>(
+            name, Font::get((wide ? 38 : 48) * s, FONT_BLACK), 0xFFFFFFFF, ALIGN_LEFT, ALIGN_BOTTOM,
+            glm::ivec2 {0, 0}, glm::vec3 {426 * s, 42 * s, 0.0f}, glm::vec2 {(wide ? 670 : 800) * s, 120 * s},
+            0x00000000, 1.15f);
+    }
     mCover = coverImage(game, 320 * s, 427 * s, 11 * s);
     mCoverName = nullptr;
     mBackdrop = coverImage(game, mSize.x * 0.7f, mSize.y, 0.0f);
