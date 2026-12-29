@@ -57,6 +57,11 @@ ROOT = [("library", "Games", "Where your games come from, and each game's own se
         ("system", "System", "Update, linked cabinets, troubleshooting")]
 
 
+def _update_row() -> dict:  # looks on GitHub when pressed, not when the page opens
+    return row("update", "action", "Update TeknoArcade", "Look for a new version on GitHub and install it",
+               busy="Looking for a new version...")
+
+
 def page(pid: str) -> dict:
     head, _, rest = pid.partition("/")
     if pid == "":
@@ -340,15 +345,8 @@ def page(pid: str) -> dict:
             row("volume", "choice", "Game Volume", "The volume games start at, in RetroArch, MAME, Supermodel and PC Arcade games. A game can differ: Games > Game Settings",
                 value=str(d["volume"]), choices=[[str(v), f"{v}%"] for v in (0, 25, 50, 60, 70, 80, 90, 100)])]}
     if pid == "system":
-        from .installer import update_available
-        repo = Path(__file__).resolve().parent.parent
-        try:
-            newer = (repo / ".git").exists() and update_available(repo)
-        except Exception:  # offline
-            newer = False
         return {"title": "System", "rows": [
-            row("update", "action", "Update TeknoArcade", "Restart TeknoArcade after updating" if newer else "Checked on GitHub just now",
-                value="Update Available" if newer else "Up To Date", busy="Updating TeknoArcade..."),
+            _update_row(),
             row("lan", "page", "Linked Cabinets", "Several cabinets playing one game together"),
             row("troubleshooting", "page", "Troubleshooting", "What happened the last time a game started"),
             row("about", "info", "About", f"TeknoArcade, free and open source (GPL-3.0). Settings are kept in {settings_path()}.",
@@ -364,13 +362,7 @@ def page(pid: str) -> dict:
         return {"title": "Last Game Start", "rows": [row(f"l{i}", "info", line[:90]) for i, line in enumerate(lines)]
                 or [row("none", "info", "No Game Has Been Started Yet")]}
     if pid == "update":
-        from .installer import update_available
-        repo = Path(__file__).resolve().parent.parent
-        newer = (repo / ".git").exists() and update_available(repo)
-        return {"title": "Update", "rows": [
-            row("update", "action", "Update Now" if newer else "TeknoArcade Is Up To Date",
-                "Restart TeknoArcade after updating" if newer else "Checked on GitHub just now",
-                busy="Updating TeknoArcade...")]}
+        return {"title": "Update", "rows": [_update_row()]}
     raise KeyError(pid)
 
 
@@ -646,11 +638,15 @@ def do(pid: str, rid: str, value=None) -> dict:
         except Exception as e:  # declined the prompt, or no PowerShell
             return {"message": ["The firewall rules weren't added.", str(e)[:110]]}
     if rid == "update":
+        from .installer import update_self
         repo = Path(__file__).resolve().parent.parent
-        ok = (repo / ".git").exists() and subprocess.call(["git", "-C", str(repo), "pull", "--ff-only"],
-                                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
-        return {"message": ["Updated. Restart TeknoArcade to use it." if ok else
-                            "Couldn't update. Run: python -m teknoarcade update"]}
+        try:
+            if not (repo / ".git").exists():
+                raise OSError("not a checkout")
+            changed = update_self(repo)
+        except (OSError, subprocess.SubprocessError):
+            return {"message": ["Couldn't update. Run: python -m teknoarcade update"]}
+        return {"message": ["Updated. Restart TeknoArcade to use it." if changed else "TeknoArcade is up to date."]}
     raise KeyError(f"{pid} {rid}")
 
 
