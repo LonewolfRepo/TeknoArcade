@@ -155,7 +155,7 @@ def page(pid: str) -> dict:
     if pid == "controls/games":
         paths = sorted((launcher.data_home() / "profiles").glob("*.yaml"))
         return {"title": "Keys For One Game", "rows": [
-            row(f"keys/game:{p.stem}", "page", p.stem.replace("-", " ").title(), "") for p in paths]
+            row(f"keys/game:{p.stem}", "page", _profile_name(p), "") for p in paths]
             or [row("none", "info", "No Games Yet", "Add your games with Games > Add A Game Folder first")]}
     if head == "keys":
         layer, _, player = rest.partition("/")
@@ -309,7 +309,7 @@ def page(pid: str) -> dict:
                 rows.append(row(f"o{i}", "text", _caps(o.label), o.description, value="" if v is None else str(v)))
         if len(rows) == 1:
             rows.append(row("none", "info", "No Other Settings Of Its Own Here", "Its emulator's own menu has them (MAME: Tab, RetroArch: F1)"))
-        return {"title": name, "rows": rows}
+        return {"title": _game_title(name), "rows": rows}
     if pid == "emulators":
         os_name = launcher.host_os()
         ready, need, optional = [], [], []
@@ -425,7 +425,22 @@ def _panel(node: dict, player: str) -> dict:
 
 def _layer_title(layer: str) -> str:
     kind, _, name = layer.partition(":")
-    return {"all": "All Emulators", "emu": name, "game": name.replace("-", " ").title()}[kind]
+    if kind == "game":
+        return _game_title(_profile_name(launcher.data_home() / "profiles" / f"{name}.yaml"))
+    return "All Emulators" if kind == "all" else \
+        launcher.load_data("emulators.yaml").get(name, {}).get("name") or EMU_NAMES.get(name, name)
+
+
+def _profile_name(path: Path) -> str:
+    try:
+        return launcher.load_profile(path)["name"]
+    except (launcher.LaunchError, OSError, ValueError, KeyError):  # a damaged profile: its file's name
+        return path.stem.replace("-", " ").title()
+
+
+def _game_title(name: str) -> str:
+    """The name without its (USA) [!] tags, as the menu shows it."""
+    return re.sub(r"\s*(\([^()]*\)|\[[^\[\]]*\])", "", name).strip() or name
 
 
 def _layer(layer: str, settings: dict | None = None):

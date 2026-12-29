@@ -117,7 +117,8 @@ def test_a_games_pages_open_by_its_file(tmp_path, monkeypatch):
     rom = library.settings()["roms"] / "nes" / "Contra (USA).nes"
     rom.parent.mkdir(parents=True)
     rom.write_bytes(b"x")
-    assert settings_api.handle({"page": f"rom/{rom}"})["title"] == "Contra (USA)"
+    assert settings_api.handle({"page": f"rom/{rom}"})["title"] == "Contra"
     keys = settings_api.handle({"page": f"romkeys/{rom}"})
+    assert keys["title"] == "Contra"
     assert [r["label"] for r in keys["rows"]] == [f"Player {n}" for n in range(1, 5)]
     assert "went wrong" in settings_api.handle({"page": "rom/nothing"})["message"][0]
