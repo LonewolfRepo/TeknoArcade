@@ -1,6 +1,7 @@
 """Hook TeknoArcade into ES-DE: a custom es_systems.xml whose systems launch through us."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -121,6 +122,35 @@ def brand(esde_exe: Path) -> list[str]:
         theirs.write_bytes(ours)
         done.append(name)
     return done
+
+
+def only_one(lock: Path):
+    """Hold on to what this returns while the menu runs. None: one is already open, and it is in front now."""
+    if os.name == "nt":
+        import ctypes
+        import msvcrt
+        user32 = ctypes.windll.user32
+        user32.FindWindowW.restype = ctypes.c_void_p
+        hwnd = user32.FindWindowW("SDL_app", "TeknoArcade")  # the class too: a folder window can have that title
+        if hwnd:
+            hwnd = ctypes.c_void_p(hwnd)
+            if user32.IsIconic(hwnd):
+                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            user32.SetForegroundWindow(hwnd)
+            return None
+    # the first one may still be looking for games, with no window yet
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    held = open(lock, "w")
+    try:
+        if os.name == "nt":
+            msvcrt.locking(held.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        held.close()
+        return None
+    return held
 
 
 def retitle(title: str = "TeknoArcade", wait: float = 30.0) -> None:

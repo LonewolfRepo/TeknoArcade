@@ -202,6 +202,10 @@ def main(argv: list[str] | None = None) -> int:
             sink = outputs.serial_sink(args.serial) if args.serial else None
             return outputs.view(outputs.Hub(port=int(port), on_change=sink).start())
         elif args.cmd == "menu":
+            held = esde.only_one(launcher.data_home() / "menu.lock")  # freed when this process ends
+            if not held:
+                print("TeknoArcade is already open.")
+                return 0
             try:
                 exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             except launcher.LaunchError as e:
