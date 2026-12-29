@@ -42,6 +42,9 @@ def _save(settings: dict) -> None:
     save_yaml(settings_path(), settings)
 
 
+from . import addons_pages  # noqa: E402  (it uses row and the settings functions above)
+
+
 # --- pages -------------------------------------------------------------------------------------
 ROOT = [("library", "Games", "Where your games come from, and each game's own settings"),
         ("controls", "Controllers", "Players, then each device: arcade panel, pads, wheel, shifter, light guns"),
@@ -196,7 +199,8 @@ def page(pid: str) -> dict:
                 confirm="Download logos and descriptions from ScreenScraper?"),
             row("h-each", "header", "Each game"),
             row("games", "page", "Game settings", "One game's own options, test menu, and its own controls. "
-                "Anything set there is just for that game.")]}
+                "Anything set there is just for that game."),
+            row("addons", "page", "Addons", "Changes people make for games: patches, cheats, frames, button layouts")]}
     if pid == "library/folders":
         from . import library
         lib = library.settings()
@@ -272,7 +276,8 @@ def page(pid: str) -> dict:
     if head == "games":
         name, _, profile, opts = _game(rest)
         rows = [row(f"keys/game:{rest}", "page", "Change controls for this game",
-                    "Keys just for this game. Everything else uses Controllers.")]
+                    "Keys just for this game. Everything else uses Controllers."),
+                addons_pages.game_row(rest, profile)]
         if _is_wal(profile):
             rows.append(row("test-menu", "action", "Open the test menu",
                             "The operator menu: coins, sound, calibration... F2 / R3 if it doesn't open",
@@ -291,9 +296,11 @@ def page(pid: str) -> dict:
                                 choices=[[c, o.show(c)] for c in vals]))
             else:
                 rows.append(row(f"o{i}", "text", o.label, o.description, value="" if v is None else str(v)))
-        if len(rows) == 1:
+        if len(rows) == 2:
             rows.append(row("none", "info", "No other settings of its own here", "Its emulator's own menu has them (MAME: Tab, RetroArch: F1)"))
         return {"title": name, "rows": rows}
+    if head == "addons":
+        return addons_pages.page(rest)
     if pid == "emulators":
         os_name = launcher.host_os()
         ready, need, optional = [], [], []
@@ -524,6 +531,8 @@ def apply(pid: str, changes: dict) -> None:
             else:
                 devices.pop(name, None)
         _save(settings)
+    elif head == "addons":
+        addons_pages.apply(rest, changes)
     elif head == "games":
         from . import game_settings
         _, path, profile, opts = _game(rest)
@@ -543,6 +552,8 @@ def apply(pid: str, changes: dict) -> None:
 
 def do(pid: str, rid: str, value=None) -> dict:
     head, _, rest = pid.partition("/")
+    if head == "addons":
+        return addons_pages.do(rest, rid)
     if head == "keys":
         layer, _, player = rest.partition("/")
         node, save = _layer(layer)
@@ -703,7 +714,7 @@ def _logo(sid: str | None) -> dict:
     return {"image": str(logo)} if logo.is_file() else {}
 
 
-ICONS = {"controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
+ICONS = {"addons": "download", "controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
          "display": "tv", "sound": "volume_up", "system": "settings", "about": "about", "library/folders": "folder",
          "library/defaults": "folder", "controls/panel": "videogame_asset", "controls/wheel": "steering",
          "controls/shifter": "shifter", "controls/guns": "my_location", "wheel-cal": "steering", "wheel-buttons": "radio_button_checked",
@@ -726,7 +737,7 @@ def icon(r: dict) -> str:
         return ICONS[rid]
     for prefix, name in (("keys/", "keyboard"), ("library/browse/", "folder"), ("use:", "sports_esports"), ("library/system/", "sports_esports"), ("library/folder/", "folder"),
                          ("default:", "folder"), ("remove:", "delete"),
-                         ("games/", "videogame_asset")):
+                         ("games/", "videogame_asset"), ("addons/", "download")):
         if rid.startswith(prefix):
             return name
     if rid[:1] == "b" and rid[1:].isdigit():
@@ -750,6 +761,8 @@ def crumb(pid: str) -> str:
         path = ["Settings", "Controllers"]
     elif head == "games":
         path = ["Settings", "Games"] + (["Game settings"] if rest else [])
+    elif head == "addons":
+        path = ["Settings", "Games"] + (["Addons"] if rest else []) + (["Addon Store"] if rest.startswith("store/") else [])
     elif pid in ("lan", "troubleshooting", "update"):
         path = ["Settings", "System"]
     else:

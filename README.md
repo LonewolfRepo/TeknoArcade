@@ -99,6 +99,8 @@ through `teknoarcade launch <file> --system <id>`. A game that was scanned uses 
 - Trackballs and spinners (USB mice on a panel) drive MAME's trackball, dial and paddle games.
 - Cheats, per game (Game settings): MAME with its cheat.7z in MAME's folder; RetroArch with your
   `<data>/cheats/<core>/<game>.cht`.
+- Addons (Settings > Games > Addons): patches, replaced files, cheats, frames and button layouts, made by anyone.
+  How to make one, and an addon store: [docs/addons.md](docs/addons.md).
 - Linked cabinets: Settings > Linked cabinets (LAN) lets every installed emulator through the Windows firewall.
 - Settings shows "Update available!" when GitHub has a newer TeknoArcade.
 - NAOMI and Atomiswave games in Flycast get the same panel keys.

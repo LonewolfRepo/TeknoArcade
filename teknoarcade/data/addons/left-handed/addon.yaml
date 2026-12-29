@@ -1,0 +1,6 @@
+name: Left-Handed Panel
+author: TeknoArcade
+version: "1.0"
+category: Controls
+description: "The buttons are mirrored: B1 and B3 trade places, and so do B4 and B6."
+buttons: {b1: b3, b4: b6}

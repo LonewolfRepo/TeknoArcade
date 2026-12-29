@@ -77,11 +77,25 @@ def resolve(emu_id: str, profile: dict, settings: dict) -> dict | None:
               game or {}]
     keyboard = {p: dict(keys) for p, keys in DEFAULT_KEYS.items()}
     pads: dict = {}
-    for layer in layers:
+    for n, layer in enumerate(layers):
+        if n == len(layers) - 1:  # an addon's button layout, except for a player whose keys the game has its own
+            order = _swapped((profile.get("addon") or {}).get("buttons") or {})
+            own = layer.get("keyboard") or {}
+            keyboard = {p: keys if own.get(p) else {order.get(b, b): k for b, k in keys.items()} for p, keys in keyboard.items()}
+            pads = {g: {**pad, "map": {order.get(b, b): r for b, r in (pad.get("map") or {}).items()}} for g, pad in pads.items()}
         for p, keys in (layer.get("keyboard") or {}).items():
             keyboard.setdefault(p, {}).update(keys)
         pads.update(layer.get("pads") or {})
     return {"keyboard": keyboard, "pads": pads}
+
+
+def _swapped(buttons: dict) -> dict:
+    """{panel button: the game's button it acts as} for all eight: each pair swaps, so none loses its job."""
+    order = {b: b for b in PANEL if b[1:].isdigit()}
+    for panel, game in buttons.items():
+        other = next(b for b, g in order.items() if g == game)
+        order[panel], order[other] = game, order[panel]
+    return order
 
 
 def sdl_mappings(pads: dict) -> str:

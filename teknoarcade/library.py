@@ -383,6 +383,8 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
             if head.startswith(_MIRROR):
                 source = Path(os.path.realpath(head[len(_MIRROR):]))
                 if inside(source):
+                    from . import addons
+                    addons.swap(dst, {})  # the originals' links back first
                     _unmirror(dst, source if source.is_dir() else None, marker)
                     # what the game or TeknoArcade wrote here (saves, settings, extra files) stays, off the menu
                     if not any(dst.iterdir()):
