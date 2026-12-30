@@ -55,6 +55,12 @@ private:
         std::vector<std::pair<std::string, std::string>> steps; // wizard: panel id, prompt
         std::vector<std::string> items;
         std::map<std::string, std::string> panel; // panel id -> key label, for this row
+        struct CardLine {
+            std::string icon, text, about;
+            bool good;
+        };
+        std::string cardTitle; // a card in the side icon's place: a game's copies
+        std::vector<CardLine> card;
         int seconds {6};
         std::shared_ptr<TextComponent> labelText, valueText;
         std::shared_ptr<ImageComponent> iconImage;

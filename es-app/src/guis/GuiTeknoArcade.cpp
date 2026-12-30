@@ -352,6 +352,8 @@ GuiTeknoArcade::~GuiTeknoArcade()
     endCapture();
     if (Utils::String::startsWith(mPage, "players"))
         Players::reload();
+    if (Utils::String::startsWith(mPage, "library/checkup"))
+        GamePages::readHidden();
 }
 
 void GuiTeknoArcade::load(const rapidjson::Value& reply)
@@ -393,6 +395,15 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
                 if (c.IsArray() && c.Size() == 2 && c[0].IsString() && c[1].IsString())
                     row.steps.push_back({c[0].GetString(), c[1].GetString()});
         row.panel = panelOf(r);
+        if (r.HasMember("card") && r["card"].IsObject() && r["card"].HasMember("lines") &&
+            r["card"]["lines"].IsArray()) {
+            row.cardTitle = str(r["card"], "title");
+            for (auto& c : r["card"]["lines"].GetArray())
+                if (c.IsArray() && c.Size() == 4 && c[0].IsString() && c[1].IsString() &&
+                    c[2].IsString() && c[3].IsBool())
+                    row.card.push_back(
+                        {c[0].GetString(), c[1].GetString(), c[2].GetString(), c[3].GetBool()});
+        }
         if (r.HasMember("items") && r["items"].IsArray())
             for (auto& c : r["items"].GetArray())
                 if (c.IsString())
@@ -434,7 +445,7 @@ void GuiTeknoArcade::showValue(Row& row)
     std::string text;
     if (row.type == "choice" && !row.choices.empty())
         text = "<  " + row.choices[row.choice].second + "  >";
-    else if (row.type == "key" || row.type == "text" || row.type == "info")
+    else if (row.type != "switch" && row.type != "choice" && row.type != "header")
         text = row.value; // the short state; help goes beside
     const bool isCursor {!mRows.empty() && &row == &mRows[mCursor]};
     if (isCursor && mMode == Mode::CAPTURE)
@@ -1181,9 +1192,29 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
         mNote->render(trans);
     }
     else if (!mRows.empty()) {
-        const float sx {740 * s}, sy {150 * s};
+        const float sx {740 * s};
+        float sy {150 * s};
         Renderer::getInstance()->setMatrix(trans);
-        if (mSideImage) {
+        const Row& current {mRows[mCursor]};
+        if (!current.card.empty()) {
+            const float top {137 * s}, height {(66 + 62 * current.card.size()) * s};
+            roundRect(trans, sx, top, 500 * s, height, 0x1D1930FF, 0x1D1930FF, false, 14 * s);
+            const auto bold = Font::get(20 * s, FONT_BOLD);
+            GamePages::text(trans, fitText(bold, current.cardTitle, 450 * s), 20 * s, FONT_BOLD,
+                            0xFFFFFFFF, sx + 24 * s, top + 16 * s);
+            float y {top + 54 * s};
+            for (auto& line : current.card) {
+                const unsigned int color {line.good ? 0x7FE0A8FF : TEXT};
+                GamePages::icon(trans, line.icon, sx + 24 * s, y + 3 * s, 22 * s, color);
+                GamePages::text(trans, fitText(Font::get(18 * s, FONT_REG), line.text, 410 * s), 18 * s,
+                                FONT_REG, color, sx + 59 * s, y);
+                GamePages::text(trans, fitText(Font::get(16 * s, FONT_REG), line.about, 425 * s), 16 * s,
+                                FONT_REG, DIM, sx + 59 * s, y + 26 * s);
+                y += 62 * s;
+            }
+            sy = top + height - 128 * s; // the title below it
+        }
+        else if (mSideImage) {
             mSideIcon->setColorShift(0xFFFFFFFF);
             mSideIcon->setPosition(sx + (200 * s - mSideIcon->getSize().x) / 2,
                                    sy + (134 * s - mSideIcon->getSize().y) / 2);

@@ -165,13 +165,8 @@ namespace
         for (SystemData* system : SystemData::sSystemVector) {
             if (system->isCollection() || !system->isGameSystem() || system->getName() == "teknoarcade")
                 continue;
-            for (FileData* game : system->getRootFolder()->getFilesRecursive(GAME)) {
-                std::string path {Utils::FileSystem::createRelativePath(
-                    game->getPath(), system->getStartPath(), false)};
-                if (Utils::String::startsWith(path, "./"))
-                    path = path.substr(2);
-                run(system, game, system->getName() + "/" + path);
-            }
+            for (FileData* game : system->getRootFolder()->getFilesRecursive(GAME))
+                run(system, game, Players::gameKey(game));
         }
     }
 
@@ -227,6 +222,16 @@ namespace
 
 namespace Players
 {
+    std::string gameKey(FileData* game)
+    {
+        SystemData* system {game->getSourceFileData()->getSystem()};
+        std::string path {Utils::FileSystem::createRelativePath(game->getPath(),
+                                                                system->getStartPath(), false)};
+        if (Utils::String::startsWith(path, "./"))
+            path = path.substr(2);
+        return system->getName() + "/" + path;
+    }
+
     void start()
     {
         readPlayers();

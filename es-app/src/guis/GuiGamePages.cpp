@@ -13,6 +13,7 @@
 #include "guis/GuiGamePages.h"
 
 #include "CollectionSystemsManager.h"
+#include "Players.h"
 #include "Settings.h"
 #include "Sound.h"
 #include "Window.h"
@@ -40,6 +41,28 @@ namespace
     const int GAME_COLUMNS {4}, GAMES_SHOWN {8};
     // the panel's and the tabs' measures, in 1280x720 units
     const float TABS_H {61.0f}, TAB_SKEW {20.0f};
+
+    // a text file of ours in the app data folder, a game on each line
+    std::set<std::string> readLines(const std::string& name)
+    {
+        const std::string path {Utils::FileSystem::getAppDataDirectory() + "/" + name};
+#if defined(_WIN64)
+        std::ifstream file {Utils::String::stringToWideString(path), std::ios::binary};
+#else
+        std::ifstream file {path, std::ios::binary};
+#endif
+        std::set<std::string> lines;
+        for (std::string line; std::getline(file, line);)
+            if (!line.empty())
+                lines.insert(line);
+        return lines;
+    }
+
+    std::set<std::string>& hiddenCopies()
+    {
+        static std::set<std::string> hidden {readLines("hidden-copies.txt")};
+        return hidden;
+    }
 
     std::string keyName(int key)
     {
@@ -347,6 +370,17 @@ namespace GamePages
         renderer->popClipRect();
     }
 
+    void readHidden()
+    {
+        const auto before = hiddenCopies();
+        hiddenCopies() = readLines("hidden-copies.txt");
+        if (hiddenCopies() == before)
+            return;
+        for (SystemData* system : SystemData::sSystemVector)
+            ViewController::getInstance()->onFileChanged(system->getRootFolder(), true);
+        Players::reload(); // Home's cue to look again
+    }
+
     std::vector<FileData*> allGames()
     {
         std::vector<FileData*> games;
@@ -457,6 +491,8 @@ namespace GamePages
                 out.push_back(file);
                 continue;
             }
+            if (!hiddenCopies().empty() && hiddenCopies().count(Players::gameKey(file)))
+                continue;
             const std::string key {file->getSourceFileData()->getSystem()->getName() + "/" +
                                    nameKey(file)};
             const auto place = places.find(key);
@@ -724,22 +760,7 @@ std::vector<HelpPrompt> GuiGameDetails::getHelpPrompts()
 
 namespace
 {
-    // the games that start without it, a path on each line
-    std::string quietFile() { return Utils::FileSystem::getAppDataDirectory() + "/how-to-play-off.txt"; }
-
-    std::set<std::string> quietGames()
-    {
-#if defined(_WIN64)
-        std::ifstream file {Utils::String::stringToWideString(quietFile()), std::ios::binary};
-#else
-        std::ifstream file {quietFile(), std::ios::binary};
-#endif
-        std::set<std::string> games;
-        for (std::string line; std::getline(file, line);)
-            if (!line.empty())
-                games.insert(line);
-        return games;
-    }
+    const std::string QUIET {"how-to-play-off.txt"}; // the games that start without it
 
     std::string pathOf(FileData* game) { return game->getSourceFileData()->getPath(); }
 
@@ -757,7 +778,7 @@ namespace
 bool GuiHowToPlay::before(FileData* game)
 {
     if (!active() || Settings::getInstance()->getString("TeknoArcadeCommand").empty() ||
-        quietGames().count(pathOf(game)))
+        readLines(QUIET).count(Players::gameKey(game)))
         return false;
     rapidjson::Document reply;
     // nothing to show, or no answer: the game just starts
@@ -780,7 +801,7 @@ GuiHowToPlay::GuiHowToPlay(FileData* game, const rapidjson::Document& reply)
     , mGame {game}
     , mName {GamePages::title(game)}
     , mKeys {pairs(reply, "keys")}
-    , mBefore {quietGames().count(pathOf(game)) == 0}
+    , mBefore {readLines(QUIET).count(Players::gameKey(game)) == 0}
     , mOnSwitch {false}
 {
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
@@ -821,15 +842,16 @@ void GuiHowToPlay::accept()
 void GuiHowToPlay::toggle()
 {
     mBefore = !mBefore;
-    auto games = quietGames();
+    auto games = readLines(QUIET);
     if (mBefore)
-        games.erase(pathOf(mGame));
+        games.erase(Players::gameKey(mGame));
     else
-        games.insert(pathOf(mGame));
+        games.insert(Players::gameKey(mGame));
+    const std::string path {Utils::FileSystem::getAppDataDirectory() + "/" + QUIET};
 #if defined(_WIN64)
-    std::ofstream file {Utils::String::stringToWideString(quietFile()), std::ios::binary};
+    std::ofstream file {Utils::String::stringToWideString(path), std::ios::binary};
 #else
-    std::ofstream file {quietFile(), std::ios::binary};
+    std::ofstream file {path, std::ios::binary};
 #endif
     for (auto& game : games)
         file << game << "\n";

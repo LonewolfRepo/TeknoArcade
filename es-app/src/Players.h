@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+class FileData;
+
 namespace Players
 {
     struct Player {
@@ -22,6 +24,8 @@ namespace Players
         bool ownSaves {false};
     };
     const size_t MAX {8};
+
+    std::string gameKey(FileData* game); // "nes/Contra (USA).nes", its name in the files kept here
 
     void start(); // at the start, and when the games were read again
     void reload(); // Settings may have changed players.json

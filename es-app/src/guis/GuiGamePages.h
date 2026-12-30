@@ -58,6 +58,7 @@ namespace GamePages
                      bool focused, float left, float right, float y,
                      const std::function<void(int)>& choose);
 
+    void readHidden(); // the copies Library Check-Up left out of the lists, and the lists again if they changed
     std::vector<FileData*> allGames(); // of every system by name, copies of one game as one
     // Copies of a game (other regions, revisions) in its own system, itself included.
     std::vector<FileData*> versions(FileData* game);

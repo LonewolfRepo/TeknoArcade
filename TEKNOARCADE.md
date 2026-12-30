@@ -59,6 +59,8 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
   played, two players, a system.
 - How To Play (GuiHowToPlay): the game's buttons on the panel before it starts, from TeknoArcade's howto.py; games
   switched off are listed in `how-to-play-off.txt`, and a game nobody wrote the buttons of starts at once.
+- Library Check-Up is a Settings page (TeknoArcade's checkup.py); the copies it leaves out of the lists are in
+  `hidden-copies.txt` (GamePages::group skips them), never deleted.
 - Two-Player Pick: each player picks a game on the same controls, the wheel chooses one.
 - Players (Players.cpp): each has their own favorites, play time and last played games, in the app data folder's
   players/<id>.json; the gamelist.xml files hold the current player's. Without players nothing is different, the
