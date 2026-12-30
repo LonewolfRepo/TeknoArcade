@@ -289,10 +289,15 @@ namespace
 
 } // namespace
 
+bool GuiTeknoArcade::ask(const std::string& page, rapidjson::Document& reply)
+{
+    return call("{\"page\":" + jsonQuote(page) + "}", reply);
+}
+
 void GuiTeknoArcade::open(const std::string& page)
 {
     rapidjson::Document reply;
-    if (!call("{\"page\":" + jsonQuote(page) + "}", reply)) {
+    if (!ask(page, reply)) {
         Window::getInstance()->pushGui(
             new GuiMsgBox(_("TEKNOARCADE DID NOT ANSWER. SEE ES_LOG.TXT FOR THE COMMAND.")));
         return;

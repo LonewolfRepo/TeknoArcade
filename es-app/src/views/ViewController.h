@@ -95,7 +95,7 @@ public:
     }
 
     void onFileChanged(FileData* file, bool reloadGamelist);
-    void triggerGameLaunch(FileData* game);
+    void triggerGameLaunch(FileData* game, bool ready = false); // ready: How To Play was shown
     const bool getGameLaunchTriggered() { return (mGameToLaunch != nullptr); }
 
     bool input(InputConfig* config, Input input) override;

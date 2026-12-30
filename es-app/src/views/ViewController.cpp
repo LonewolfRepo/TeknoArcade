@@ -1046,7 +1046,7 @@ void ViewController::onFileChanged(FileData* file, bool reloadGamelist)
         it->second->onFileChanged(file, reloadGamelist);
 }
 
-void ViewController::triggerGameLaunch(FileData* game)
+void ViewController::triggerGameLaunch(FileData* game, bool ready)
 {
     // TeknoArcade's Settings entry: its full-screen Settings pages, here in the menu.
     if (game->getSourceFileData()->getSystem()->getName() == "teknoarcade" &&
@@ -1054,6 +1054,8 @@ void ViewController::triggerGameLaunch(FileData* game)
         GuiTeknoArcade::open("");
         return;
     }
+    if (!ready && GuiHowToPlay::before(game))
+        return;
     mGameToLaunch = game;
     mWindow->setBlockInput(true);
     GuiHome::gameStarts(); // only this screen, without others over it, starts the game

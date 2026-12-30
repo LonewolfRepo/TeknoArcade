@@ -31,6 +31,8 @@ class GuiTeknoArcade : public GuiComponent
 public:
     // Open a page (id "" is the top Settings page) full screen, on top of what is shown.
     static void open(const std::string& page);
+    // What a page says, for a screen of its own (GuiHowToPlay); false when TeknoArcade didn't answer.
+    static bool ask(const std::string& page, rapidjson::Document& reply);
     ~GuiTeknoArcade();
 
     bool input(InputConfig* config, Input input) override;

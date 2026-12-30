@@ -16,6 +16,8 @@
 #include "components/ImageComponent.h"
 #include "components/TextComponent.h"
 
+#include <rapidjson/document.h>
+
 #include <functional>
 #include <map>
 #include <memory>
@@ -78,7 +80,7 @@ public:
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    enum class Action { PLAY, SETTINGS, ADDONS, CONTROLS, FAVORITE, VERSION };
+    enum class Action { PLAY, HOWTO, SETTINGS, ADDONS, CONTROLS, FAVORITE, VERSION };
     struct Row {
         Action action;
         std::shared_ptr<TextComponent> label, value;
@@ -96,6 +98,33 @@ private:
     std::shared_ptr<TextComponent> mCoverName;
     std::vector<std::shared_ptr<TextComponent>> mStats;
     std::shared_ptr<ImageComponent> mBackdrop, mCover, mLogo;
+};
+
+// A game's buttons on the panel, before it starts (until the player switches that off for the game)
+// and from its Details. TeknoArcade knows the buttons (its howto.py).
+class GuiHowToPlay : public GuiComponent
+{
+public:
+    static bool before(FileData* game); // true: it is on the screen, and starts the game
+    static void open(FileData* game);
+
+    bool input(InputConfig* config, Input input) override;
+    void render(const glm::mat4& parentTrans) override;
+    std::vector<HelpPrompt> getHelpPrompts() override;
+
+private:
+    GuiHowToPlay(FileData* game, const rapidjson::Document& reply);
+    void accept();
+    void toggle();
+
+    float mScale;
+    FileData* mGame;
+    std::string mName;
+    std::map<std::string, std::string> mPanel; // "stick", "b1"...: what it does
+    std::vector<std::pair<std::string, std::string>> mKeys;
+    std::vector<std::shared_ptr<TextComponent>> mTips;
+    bool mBefore, mOnSwitch;
+    std::shared_ptr<ImageComponent> mLogo;
 };
 
 class GuiGameSearch : public GuiComponent

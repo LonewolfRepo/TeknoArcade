@@ -19,6 +19,7 @@
 #include "guis/GuiTeknoArcade.h"
 #include "guis/TeknoArcadeStyle.h"
 #include "resources/ResourceManager.h"
+#include "utils/FileSystemUtil.h"
 #include "utils/LocalizationUtil.h"
 #include "utils/StringUtil.h"
 #include "views/ViewController.h"
@@ -26,6 +27,8 @@
 #include <SDL2/SDL.h>
 
 #include <algorithm>
+#include <fstream>
+#include <set>
 
 using namespace TeknoArcadeStyle;
 using namespace GamePages;
@@ -499,6 +502,7 @@ GuiGameDetails::GuiGameDetails(FileData* game)
 
     std::vector<std::pair<Action, std::string>> rows {{Action::PLAY, _("Play")}};
     if (!Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
+        rows.push_back({Action::HOWTO, _("How To Play")});
         rows.push_back({Action::SETTINGS, _("Game Settings")});
         rows.push_back({Action::ADDONS, _("Addons")});
         rows.push_back({Action::CONTROLS, _("Controls")});
@@ -601,6 +605,10 @@ void GuiGameDetails::accept()
             ViewController::getInstance()->triggerGameLaunch(game);
             return;
         }
+        case Action::HOWTO: {
+            GuiHowToPlay::open(game);
+            break;
+        }
         case Action::SETTINGS: {
             GuiTeknoArcade::open("rom/" + game->getPath());
             break;
@@ -682,7 +690,7 @@ void GuiGameDetails::render(const glm::mat4& parentTrans)
     GamePages::renderFacts(trans, mVersions[mVersion], 426 * s, 184 * s, false);
     for (auto& text : mStats)
         text->render(trans);
-    const float w {560 * s}, h {52 * s};
+    const float w {560 * s}, h {48 * s};
     for (int i {0}; i < static_cast<int>(mRows.size()); ++i) {
         Row& row {mRows[i]};
         const float x {426 * s}, y {302 * s + i * h};
@@ -710,6 +718,217 @@ void GuiGameDetails::render(const glm::mat4& parentTrans)
 std::vector<HelpPrompt> GuiGameDetails::getHelpPrompts()
 {
     return {HelpPrompt("a", _("ok")), HelpPrompt("b", _("back"))};
+}
+
+// ---- How To Play --------------------------------------------------------------------------
+
+namespace
+{
+    // the games that start without it, a path on each line
+    std::string quietFile() { return Utils::FileSystem::getAppDataDirectory() + "/how-to-play-off.txt"; }
+
+    std::set<std::string> quietGames()
+    {
+#if defined(_WIN64)
+        std::ifstream file {Utils::String::stringToWideString(quietFile()), std::ios::binary};
+#else
+        std::ifstream file {quietFile(), std::ios::binary};
+#endif
+        std::set<std::string> games;
+        for (std::string line; std::getline(file, line);)
+            if (!line.empty())
+                games.insert(line);
+        return games;
+    }
+
+    std::string pathOf(FileData* game) { return game->getSourceFileData()->getPath(); }
+
+    std::vector<std::pair<std::string, std::string>> pairs(const rapidjson::Value& reply, const char* key)
+    {
+        std::vector<std::pair<std::string, std::string>> out;
+        if (reply.HasMember(key) && reply[key].IsArray())
+            for (auto& p : reply[key].GetArray())
+                if (p.IsArray() && p.Size() == 2 && p[0].IsString() && p[1].IsString())
+                    out.push_back({p[0].GetString(), p[1].GetString()});
+        return out;
+    }
+} // namespace
+
+bool GuiHowToPlay::before(FileData* game)
+{
+    if (!active() || Settings::getInstance()->getString("TeknoArcadeCommand").empty() ||
+        quietGames().count(pathOf(game)))
+        return false;
+    rapidjson::Document reply;
+    // nothing to show, or no answer: the game just starts
+    if (!GuiTeknoArcade::ask("romhowto/" + pathOf(game), reply) || !reply.HasMember("panel") ||
+        !reply["panel"].IsObject() || reply["panel"].ObjectEmpty())
+        return false;
+    Window::getInstance()->pushGui(new GuiHowToPlay(game, reply));
+    return true;
+}
+
+void GuiHowToPlay::open(FileData* game)
+{
+    rapidjson::Document reply;
+    if (GuiTeknoArcade::ask("romhowto/" + pathOf(game), reply) && reply.HasMember("panel"))
+        Window::getInstance()->pushGui(new GuiHowToPlay(game, reply));
+}
+
+GuiHowToPlay::GuiHowToPlay(FileData* game, const rapidjson::Document& reply)
+    : mScale {Renderer::getScreenHeight() / 720.0f}
+    , mGame {game}
+    , mName {GamePages::title(game)}
+    , mKeys {pairs(reply, "keys")}
+    , mBefore {quietGames().count(pathOf(game)) == 0}
+    , mOnSwitch {false}
+{
+    setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
+    const float s {mScale};
+    mLogo = brandLogo(s, mSize.x);
+    if (reply["panel"].IsObject())
+        for (auto it = reply["panel"].MemberBegin(); it != reply["panel"].MemberEnd(); ++it)
+            if (it->value.IsString())
+                mPanel[it->name.GetString()] = it->value.GetString();
+    auto tips = pairs(reply, "tips");
+    const std::string players {game->getSourceFileData()->metadata.get("players")};
+    if (!players.empty() && players != "unknown")
+        tips.push_back({_("Players"), Utils::String::replace(players, "-", " to ")});
+    float y {182 * s};
+    for (auto& [what, does] : tips)
+        for (const bool heading : {true, false}) {
+            auto tip = std::make_shared<TextComponent>(
+                heading ? what : does, Font::get(18 * s, heading ? FONT_BOLD : FONT_REG),
+                heading ? 0xFFFFFFFF : SOFT, ALIGN_LEFT, ALIGN_TOP, glm::ivec2 {0, 1});
+            tip->setSize(345 * s, 0);
+            tip->setPosition(900 * s, y);
+            y += tip->getSize().y + (heading ? 0 : 20 * s);
+            mTips.push_back(tip);
+        }
+}
+
+void GuiHowToPlay::accept()
+{
+    if (mOnSwitch) {
+        toggle();
+        return;
+    }
+    FileData* game {mGame};
+    delete this;
+    ViewController::getInstance()->triggerGameLaunch(game, true);
+}
+
+void GuiHowToPlay::toggle()
+{
+    mBefore = !mBefore;
+    auto games = quietGames();
+    if (mBefore)
+        games.erase(pathOf(mGame));
+    else
+        games.insert(pathOf(mGame));
+#if defined(_WIN64)
+    std::ofstream file {Utils::String::stringToWideString(quietFile()), std::ios::binary};
+#else
+    std::ofstream file {quietFile(), std::ios::binary};
+#endif
+    for (auto& game : games)
+        file << game << "\n";
+    updateHelpPrompts();
+}
+
+bool GuiHowToPlay::input(InputConfig* config, Input input)
+{
+    if (input.value == 0)
+        return true;
+    if (config->isMappedTo("b", input)) {
+        delete this;
+        return true;
+    }
+    if (config->isMappedTo("a", input))
+        accept();
+    else if (config->isMappedTo("x", input))
+        toggle();
+    else if (config->isMappedLike("left", input) || config->isMappedLike("right", input)) {
+        mOnSwitch = !mOnSwitch;
+        updateHelpPrompts();
+    }
+    return true;
+}
+
+void GuiHowToPlay::render(const glm::mat4& parentTrans)
+{
+    const float s {mScale};
+    const glm::mat4 trans {parentTrans * getTransform()};
+    background(trans, mSize);
+    mLogo->render(trans);
+    header(trans, mName, _("How To Play"));
+    roundRect(trans, 40 * s, 127 * s, 827 * s, 426 * s, 0x1D1930FF, 0x1D1930FF, false, 14 * s);
+
+    auto circle = [&](float x, float y, float r, bool on) {
+        roundRect(trans, (x - r) * s, (y - r) * s, 2 * r * s, 2 * r * s, on ? GRAD_A : 0x252139FF,
+                  on ? GRAD_B : 0x252139FF, true, r * s);
+    };
+    auto name = [&](const std::string& id, float x, float y) {
+        const auto font = Font::get(19 * s, FONT_BOLD);
+        text(trans, fitText(font, mPanel[id], 126 * s), 19 * s, FONT_BOLD, 0xFFFFFFFF, x * s, y * s,
+             0.5f);
+    };
+    const bool stick {mPanel.count("stick") > 0};
+    roundRect(trans, 100 * s, 220 * s, 154 * s, 154 * s, 0x2D2846FF, 0x2D2846FF, false, 77 * s);
+    circle(177, 297, 40, stick);
+    icon(trans, "open_with", 157 * s, 277 * s, 40 * s, stick ? 0xFFFFFFFF : 0x6D678CFF);
+    if (stick)
+        name("stick", 177, 390);
+    const std::tuple<std::string, float, float> places[] {
+        {"b1", 380, 233}, {"b2", 511, 216}, {"b3", 641, 216}, {"b7", 772, 216},
+        {"b4", 380, 387}, {"b5", 511, 370}, {"b6", 641, 370}, {"b8", 772, 370}};
+    for (auto& [id, x, y] : places) {
+        const bool on {mPanel.count(id) > 0};
+        circle(x, y, 40, on);
+        text(trans, Utils::String::toUpper(id), 23 * s, FONT_BOLD, on ? 0xFFFFFFFF : 0x6D678CFF, x * s,
+             (y - 17) * s, 0.5f);
+        if (on)
+            name(id, x, y + 45);
+    }
+    float x {73 * s};
+    for (auto& [keys, does] : mKeys) {
+        x += text(trans, keys, 17 * s, FONT_BOLD, 0xFFFFFFFF, x, 492 * s) + 10 * s;
+        x += text(trans, does, 17 * s, FONT_REG, SOFT, x, 492 * s) + 36 * s;
+    }
+
+    if (!mTips.empty())
+        text(trans, _("Good To Know"), 28 * s, FONT_BOLD, 0xFFFFFFFF, 900 * s, 130 * s);
+    for (auto& tip : mTips)
+        tip->render(trans);
+
+    // Start, and the switch
+    if (!mOnSwitch)
+        roundRect(trans, 36 * s, 571 * s, 208 * s, 61 * s, 0xFFFFFFFF, 0xFFFFFFFF, false, 15 * s);
+    roundRect(trans, 40 * s, 575 * s, 200 * s, 53 * s, GRAD_A, GRAD_B, true, 11 * s);
+    icon(trans, "play", 98 * s, 589 * s, 25 * s, 0xFFFFFFFF);
+    text(trans, _("Start"), 20 * s, FONT_BOLD, 0xFFFFFFFF, 133 * s, 586 * s);
+    mWindow->addHit(trans, 40 * s, 575 * s, 200 * s, 53 * s, [this] {
+        mOnSwitch = false;
+        accept();
+    });
+    if (mOnSwitch)
+        roundRect(trans, 264 * s, 575 * s, 603 * s, 53 * s, 0x3A3560FF, 0x3A3560FF, false, 11 * s);
+    text(trans, _("Show This Before The Game Starts"), 21 * s, FONT_REG, TEXT, 285 * s, 585 * s);
+    const unsigned int track {mBefore ? 0x2BB673FF : 0x3A3750FF}, knob {mBefore ? 0xFFFFFFFF : 0x8A86A3FF};
+    roundRect(trans, 799 * s, 587 * s, 50 * s, 28 * s, track, track, false, 14 * s);
+    roundRect(trans, (mBefore ? 825 : 803) * s, 591 * s, 20 * s, 20 * s, knob, knob, false, 10 * s);
+    mWindow->addHit(trans, 264 * s, 575 * s, 603 * s, 53 * s, [this] {
+        mOnSwitch = true;
+        toggle();
+    });
+    mWindow->renderHelpPromptsEarly();
+}
+
+std::vector<HelpPrompt> GuiHowToPlay::getHelpPrompts()
+{
+    return {HelpPrompt("a", mOnSwitch ? _("change") : _("start")),
+            HelpPrompt("x", mBefore ? _("don't show again for this game") : _("show before this game")),
+            HelpPrompt("b", _("back"))};
 }
 
 // ---- Search -------------------------------------------------------------------------------
