@@ -297,7 +297,7 @@ void GuiAddonStore::render(const glm::mat4& parentTrans)
     const glm::mat4 trans {parentTrans * getTransform()};
     background(trans, mSize);
     mLogo->render(trans);
-    header(trans, _("Settings") + "  \xE2\x80\xBA  " + _("Games"), _("Addon Store"));
+    header(trans, _("Settings") + "  \xE2\x80\xBA  " + _("Addons"), _("Addon Store"));
     renderChips(trans, mChips, mChip, mZone == Zone::CHIPS, 40 * s, mSize.x - 40 * s, 124 * s, [this](int i) {
         if (mBusy)
             return;

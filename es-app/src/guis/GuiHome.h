@@ -51,11 +51,17 @@ public:
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    enum class Zone { TABS, PLAYER, HERO, TILES, ROW };
+    enum class Zone { TABS, PLAYER, HERO, ROW };
     void load(); // again whenever players or games changed
     void move(int dx, int dy);
     void chooseInRow(int game);
     void accept();
+    void openHomeTab();
+    int buttons() const { return mHero ? 4 : 1; }
+    void renderHero(const glm::mat4& trans);
+    void renderNav(const glm::mat4& trans);
+    void renderPlayer(const glm::mat4& trans);
+    void renderRow(const glm::mat4& trans);
     FileData* chosen() const;
 
     static inline GuiHome* sHome {nullptr};
@@ -64,15 +70,16 @@ private:
     float mScale;
     int mVersion;
     Zone mZone;
-    int mButton, mTile, mGame;
+    int mTab {0}, mButton, mGame; // the tab, the hero's button and the row's game highlighted
     FileData* mHero; // nullptr without any games
     bool mPlayed; // the hero is the last one played, not just one to try
     std::string mName, mFacts;
-    std::shared_ptr<ImageComponent> mPicture;
+    std::shared_ptr<ImageComponent> mPicture, mLogo;
     std::vector<FileData*> mRow;
     std::map<int, GameCover> mCovers; // of the row's games seen so far
     int mFirst; // the row's first game in view
     float mScroll; // where the row is, in games, on its way to mFirst
+    float mGrow {0.0f}; // how far the highlighted cover has grown, 0..1
     int mHeld, mHeldTime; // left or right held down in the row
     std::string mRowTitle;
 };
