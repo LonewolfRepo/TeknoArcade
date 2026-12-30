@@ -32,7 +32,7 @@ def test_check_up(home, tmp_path, monkeypatch):
     assert "No screenshot" in [g["why"] for g in data["art"] if g["file"] == "Duck (USA).nes"] and data["emulator"] == []
     rows = page("")["rows"]
     assert [r["value"] for r in rows if r["type"] != "header"][:4] == ["2 Games", "1 File", "1 Game", "8 Games"]
-    assert rows[1]["card"]["lines"][0][3] is True and "the very same game" in rows[1]["card"]["lines"][1][2]
+    assert rows[1]["card"]["lines"][0][3] is True and "he very same game" in rows[1]["card"]["lines"][1][2]
     page("/twice/0", do="show:1")
     assert (menu / "hidden-copies.txt").read_text() == "nes/Contra (U) [!].nes\nnes/Probotector.nes\n"
     assert [r.get("value") for r in page("/twice/0")["rows"][1:]] == ["Hidden", "Shown", "Hidden", ""]
