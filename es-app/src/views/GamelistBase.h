@@ -33,6 +33,9 @@
 class GamelistBase : public GuiComponent
 {
 public:
+    // TeknoArcade: the system tabs have the highlight (kept while moving from tab to tab).
+    static inline bool sTabsFocused {false};
+
     FileData* getCursor() { return mPrimary->getSelected(); }
     void setCursor(FileData*);
 
@@ -124,8 +127,6 @@ protected:
 
     // TeknoArcade: copies of a game share one tile; this maps each copy left out to the one shown.
     std::map<FileData*, FileData*> mShownFor;
-    // The system tabs have the highlight (kept while moving from tab to tab).
-    static inline bool sTabsFocused {false};
 
 private:
 };

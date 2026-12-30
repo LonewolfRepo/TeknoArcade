@@ -591,8 +591,7 @@ std::vector<HelpPrompt> GamelistView::getHelpPrompts()
             prompts.push_back(HelpPrompt("y", _("favorite")));
         }
         prompts.push_back(HelpPrompt("search", _("search")));
-        if (mRoot->getSystem()->getName() != "all" || !mCursorStack.empty())
-            prompts.push_back(HelpPrompt("b", _("back")));
+        prompts.push_back(HelpPrompt("b", _("back")));
         return prompts;
     }
 

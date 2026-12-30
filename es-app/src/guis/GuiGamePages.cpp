@@ -28,6 +28,7 @@
 #include <algorithm>
 
 using namespace TeknoArcadeStyle;
+using namespace GamePages;
 
 namespace
 {
@@ -50,7 +51,10 @@ namespace
     {
         return Utils::String::toLower(GamePages::title(game));
     }
+} // namespace
 
+namespace GamePages
+{
     std::shared_ptr<ImageComponent> brandLogo(float s, float width)
     {
         auto logo = std::make_shared<ImageComponent>();
@@ -63,6 +67,8 @@ namespace
 
     void background(const glm::mat4& trans, const glm::vec2& size)
     {
+        // nothing under this page can be clicked
+        Window::getInstance()->addHit(trans, 0.0f, 0.0f, size.x, size.y, nullptr);
         Renderer::getInstance()->setMatrix(trans);
         Renderer::getInstance()->drawRect(0, 0, size.x, size.y, 0x1C1A26FF, 0x0D0C12FF);
         Renderer::getInstance()->drawRect(0, 0, size.x, size.y * 0.55f, 0x2E2458A0, 0x2E245800);
@@ -91,13 +97,52 @@ namespace
 
     void tile(const glm::mat4& trans, FileData* game, float x, float y, float w, float h, float s)
     {
-        const unsigned int color {GamePages::tileColor(GamePages::title(game))};
+        const unsigned int color {tileColor(title(game))};
         roundRect(trans, x, y, w, h, color, ((color >> 1) & 0x7F7F7F00) | 0xFF, false, 10 * s);
     }
-} // namespace
 
-namespace GamePages
-{
+    void icon(const glm::mat4& trans, const std::string& name, float x, float y, float size,
+              unsigned int color)
+    {
+        static std::map<std::string, std::shared_ptr<ImageComponent>> icons;
+        auto& image = icons[name + std::to_string(static_cast<int>(size))];
+        if (!image) {
+            image = std::make_shared<ImageComponent>();
+            image->setLinearInterpolation(true);
+            image->setResize(size, size); // first: then each size is drawn from the SVG on its own
+            image->setImage(":/graphics/teknoarcade/" + name + ".svg");
+        }
+        image->setColorShift(color);
+        image->setPosition(x, y);
+        image->render(trans);
+    }
+
+    float text(const glm::mat4& trans, const std::string& value, float size, const std::string& font,
+               unsigned int color, float x, float y, float align)
+    {
+        TextComponent label {value, Font::get(size, font), color};
+        label.setPosition(x - label.getSize().x * align, y);
+        label.render(trans);
+        return label.getSize().x;
+    }
+
+    void header(const glm::mat4& trans, const std::string& crumb, const std::string& name)
+    {
+        const float s {Renderer::getScreenHeight() / 720.0f};
+        backArrow(trans);
+        text(trans, crumb, 17 * s, FONT_REG, DIM, 96 * s, 30 * s);
+        text(trans, name, 40 * s, FONT_BLACK, 0xFFFFFFFF, 96 * s, 50 * s);
+    }
+
+    void backArrow(const glm::mat4& trans)
+    {
+        const float s {Renderer::getScreenHeight() / 720.0f};
+        roundRect(trans, 40 * s, 36 * s, 40 * s, 40 * s, 0x3A3560FF, 0x3A3560FF, false, 20 * s);
+        icon(trans, "arrow_back", 48.5f * s, 44.5f * s, 23 * s, 0xFFFFFFFF);
+        Window::getInstance()->addHit(trans, 32 * s, 28 * s, 56 * s, 56 * s,
+                                      [] { Window::getInstance()->press("b"); });
+    }
+
     bool active() { return Settings::getInstance()->getString("Theme") == "teknoarcade-es-de"; }
 
     std::string title(FileData* game)
@@ -199,12 +244,12 @@ namespace GamePages
 
     SystemData* nextTab(SystemData* from, int dir)
     {
-        const std::vector<SystemData*> all {tabs()};
+        std::vector<SystemData*> all {tabs()};
+        all.insert(all.begin(), nullptr); // Home
         const auto it = std::find(all.cbegin(), all.cend(), from);
-        if (it == all.cend())
-            return all.empty() ? from : all.front();
         const int count {static_cast<int>(all.size())};
-        return all[(static_cast<int>(it - all.cbegin()) + dir + count) % count];
+        const int place {it == all.cend() ? 0 : static_cast<int>(it - all.cbegin()) + dir};
+        return all[(place + count) % count];
     }
 
     void renderTabs(const glm::mat4& trans, SystemData* current, bool focused)
@@ -235,9 +280,14 @@ namespace GamePages
         }
         auto text = [&](SystemData* system) {
             const bool on {system == current};
-            auto& t = texts[(on ? "*" : "") + system->getName()];
+            auto& t = texts[(on ? "*" : "") + (system ? system->getName() : "")];
             if (!t) {
-                if (auto logo = systemLogo(system, {88 * s, 24 * s})) {
+                if (!system) {
+                    t = std::make_shared<TextComponent>(
+                        _("Home"), Font::get(18 * s, on ? FONT_BOLD : FONT_REG),
+                        on ? 0xFFFFFFFF : SOFT);
+                }
+                else if (auto logo = systemLogo(system, {88 * s, 24 * s})) {
                     logo->setColorShift(on ? 0xFFFFFFFF : SOFT);
                     t = logo;
                 }
@@ -251,8 +301,11 @@ namespace GamePages
         };
         std::vector<Tab> all;
         float x {20 * s}, room {width - 190 * s}, shift {0.0f};
-        for (SystemData* system : tabs()) {
-            const float w {text(system)->getSize().x + 54 * s};
+        std::vector<SystemData*> systems {tabs()};
+        systems.insert(systems.begin(), nullptr); // Home
+        const float house {28 * s}; // its icon, before the word
+        for (SystemData* system : systems) {
+            const float w {text(system)->getSize().x + 54 * s + (system ? 0.0f : house)};
             all.push_back({system, x, w});
             if (system == current && x + w > room)
                 shift = x + w - room; // many systems: keep the current one in view
@@ -271,20 +324,74 @@ namespace GamePages
             if (tab.system == current && focused)
                 renderer->drawRect(left, h - 4 * s, tab.w, 4 * s, 0xFFFFFFFF, 0xFFFFFFFF);
             auto t = text(tab.system);
-            t->setPosition(left + skew / 2 + (tab.w - t->getSize().x) / 2, (h - t->getSize().y) / 2);
+            const float inset {tab.system ? 0.0f : house};
+            t->setPosition(left + skew / 2 + (tab.w - inset - t->getSize().x) / 2 + inset,
+                           (h - t->getSize().y) / 2);
             t->render(trans);
+            if (!tab.system)
+                icon(trans, "home", left + skew / 2 + 24 * s, (h - 22 * s) / 2, 22 * s,
+                     current ? SOFT : 0xFFFFFFFF);
             Window::getInstance()->addHit(
                 trans, left, 0.0f, tab.w, h,
                 [system = tab.system, current] {
                     if (system == current)
                         return;
-                    ViewController::getInstance()->cancelViewTransitions();
                     NavigationSounds::getInstance().playThemeNavigationSound(QUICKSYSSELECTSOUND);
-                    ViewController::getInstance()->goToGamelist(system);
+                    openTab(system);
                 },
                 nullptr, {trans[3].x, trans[3].y, trans[3].x + room + skew, trans[3].y + h});
         }
         renderer->popClipRect();
+    }
+
+    std::vector<FileData*> allGames()
+    {
+        std::vector<FileData*> games;
+        std::map<FileData*, int> counts;
+        std::map<FileData*, FileData*> shownFor;
+        for (SystemData* system : tabs())
+            if (!system->isCollection() && system->isGameSystem())
+                for (FileData* game :
+                     group(system->getRootFolder()->getFilesRecursive(GAME), counts, shownFor))
+                    games.push_back(game);
+        std::sort(games.begin(), games.end(),
+                  [](FileData* a, FileData* b) { return nameKey(a) < nameKey(b); });
+        return games;
+    }
+
+    void renderChips(const glm::mat4& trans, const std::vector<std::string>& chips, int chosen,
+                     bool focused, float left, float right, float y,
+                     const std::function<void(int)>& choose)
+    {
+        const float s {Renderer::getScreenHeight() / 720.0f};
+        const auto font = Font::get(15 * s, FONT_REG);
+        // the chips scroll so that the chosen one stays in view
+        float x {left};
+        for (int i {0}; i <= chosen; ++i)
+            x += font->sizeText(chips[i]).x + 42 * s;
+        x = left - std::max(0.0f, x - 10 * s - right);
+        Renderer::getInstance()->setMatrix(trans);
+        Renderer::getInstance()->pushClipRect(
+            glm::ivec2 {static_cast<int>(left - 4 * s), static_cast<int>(y - 12 * s)},
+            glm::ivec2 {static_cast<int>(right - left + 8 * s), static_cast<int>(60 * s)});
+        for (int i {0}; i < static_cast<int>(chips.size()); ++i) {
+            const float w {font->sizeText(chips[i]).x + 32 * s};
+            Window::getInstance()->addHit(trans, x, y - 3 * s, w, 42 * s, [choose, i] { choose(i); },
+                                          nullptr, {left, 0.0f, right, Renderer::getScreenHeight()});
+            const bool on {i == chosen}, focus {on && focused};
+            if (focus)
+                roundRect(trans, x - 3 * s, y - 3 * s, w + 6 * s, 42 * s, 0xFFFFFFFF, 0xFFFFFFFF,
+                          false, 21 * s);
+            const unsigned int from {focus ? GRAD_A : on ? 0xFFFFFFFF : 0x2B2740FF};
+            roundRect(trans, x, y, w, 36 * s, from, focus ? GRAD_B : from, true, 18 * s);
+            text(trans, chips[i], 15 * s, FONT_REG,
+                 focus ? 0xFFFFFFFF :
+                 on    ? 0x1C1A26FF :
+                         TEXT,
+                 x + 16 * s, y + (36 * s - font->getHeight(1.5f)) / 2);
+            x += w + 10 * s;
+        }
+        Renderer::getInstance()->popClipRect();
     }
 
     std::vector<FileData*> versions(FileData* game)
@@ -564,6 +671,7 @@ void GuiGameDetails::render(const glm::mat4& parentTrans)
         renderer->drawRect(0.0f, mSize.y * 0.6f, mSize.x, mSize.y * 0.4f, 0x0D0C12FF, 0x0D0C12FF);
     }
     mLogo->render(trans);
+    backArrow(trans);
     if (mCover)
         mCover->render(trans);
     else {
@@ -621,7 +729,7 @@ GuiGameSearch::GuiGameSearch()
     const float s {mScale};
     mLogo = brandLogo(s, mSize.x);
     mTitle = std::make_shared<TextComponent>(_("Search"), Font::get(40 * s, FONT_BLACK), 0xFFFFFFFF);
-    mTitle->setPosition(56 * s, 36 * s);
+    mTitle->setPosition(96 * s, 36 * s);
     mTyped = std::make_shared<TextComponent>("", Font::get(23 * s, FONT_BOLD), 0xFFFFFFFF);
     mCount = std::make_shared<TextComponent>("", Font::get(20 * s, FONT_BOLD), 0xFFFFFFFF);
     mCount->setPosition(526 * s, 180 * s);
@@ -630,25 +738,18 @@ GuiGameSearch::GuiGameSearch()
             keyName(i), Font::get((i < SPACE ? 20 : 17) * s, i < SPACE ? FONT_BOLD : FONT_REG), TEXT));
 
     auto chip = [&](const std::string& system, const std::string& label) {
-        mChips.push_back({system, std::make_shared<TextComponent>(
-                                      label, Font::get(15 * s, FONT_REG), TEXT)});
+        mChips.push_back(system);
+        mChipTexts.push_back(label);
     };
     chip("", _("All"));
     chip("favorites", _("Favorites"));
-    std::map<FileData*, int> counts;
-    std::map<FileData*, FileData*> shownFor;
     for (SystemData* system : GamePages::tabs()) {
         if (system->isCollection() || !system->isGameSystem())
             continue;
-        const auto files = system->getRootFolder()->getFilesRecursive(GAME);
-        if (files.empty())
-            continue;
-        chip(system->getName(), GamePages::systemLabel(system));
-        for (FileData* game : GamePages::group(files, counts, shownFor))
-            mAll.push_back(game);
+        if (!system->getRootFolder()->getFilesRecursive(GAME).empty())
+            chip(system->getName(), GamePages::systemLabel(system));
     }
-    std::sort(mAll.begin(), mAll.end(),
-              [](FileData* a, FileData* b) { return nameKey(a) < nameKey(b); });
+    mAll = GamePages::allGames();
     find();
 }
 
@@ -656,7 +757,7 @@ void GuiGameSearch::find()
 {
     mFound.clear();
     const std::string text {Utils::String::toLower(mText)};
-    const std::string& chip {mChips[mChip].first};
+    const std::string& chip {mChips[mChip]};
     for (FileData* game : mAll) {
         if (chip == "favorites" ? !game->getFavorite() :
                                   !chip.empty() && game->getSystem()->getName() != chip)
@@ -847,6 +948,7 @@ void GuiGameSearch::render(const glm::mat4& parentTrans)
     background(trans, mSize);
     mLogo->render(trans);
     mTitle->render(trans);
+    backArrow(trans);
 
     roundRect(trans, 56 * s, 113 * s, 414 * s, 58 * s, 0x6D5BB8FF, 0x6D5BB8FF, false, 11 * s);
     roundRect(trans, 57.5f * s, 114.5f * s, 411 * s, 55 * s, 0x12111AFF, 0x12111AFF, false, 10 * s);
@@ -876,41 +978,13 @@ void GuiGameSearch::render(const glm::mat4& parentTrans)
         text->render(trans);
     }
 
-    // the chips scroll so that the chosen one stays in view
-    const float left {526 * s}, right {mSize.x - 48 * s};
-    float x {left}, shift {0.0f};
-    for (int i {0}; i <= mChip; ++i)
-        x += mChips[i].second->getSize().x + 42 * s;
-    shift = std::max(0.0f, x - 10 * s - right);
-    x = left - shift;
-    Renderer::getInstance()->setMatrix(trans);
-    Renderer::getInstance()->pushClipRect(
-        glm::ivec2 {static_cast<int>(left - 4 * s), static_cast<int>(110 * s)},
-        glm::ivec2 {static_cast<int>(right - left + 8 * s), static_cast<int>(60 * s)});
-    for (int i {0}; i < static_cast<int>(mChips.size()); ++i) {
-        auto& text = mChips[i].second;
-        const float w {text->getSize().x + 32 * s};
-        mWindow->addHit(
-            trans, x, 119 * s, w, 42 * s,
-            [this, i] {
-                mZone = Zone::CHIPS;
-                mChip = i;
-                find();
-                updateHelpPrompts();
-            },
-            nullptr, {left, 0.0f, right, mSize.y});
-        const bool on {i == mChip}, focus {on && mZone == Zone::CHIPS};
-        if (focus)
-            roundRect(trans, x - 3 * s, 119 * s, w + 6 * s, 42 * s, 0xFFFFFFFF, 0xFFFFFFFF, false,
-                      21 * s);
-        const unsigned int from {focus ? GRAD_A : on ? 0xFFFFFFFF : 0x2B2740FF};
-        roundRect(trans, x, 122 * s, w, 36 * s, from, focus ? GRAD_B : from, true, 18 * s);
-        text->setColor(focus ? 0xFFFFFFFF : on ? 0x1C1A26FF : TEXT);
-        text->setPosition(x + 16 * s, 122 * s + (36 * s - text->getSize().y) / 2);
-        text->render(trans);
-        x += w + 10 * s;
-    }
-    Renderer::getInstance()->popClipRect();
+    GamePages::renderChips(trans, mChipTexts, mChip, mZone == Zone::CHIPS, 526 * s,
+                           mSize.x - 48 * s, 122 * s, [this](int i) {
+                               mZone = Zone::CHIPS;
+                               mChip = i;
+                               find();
+                               updateHelpPrompts();
+                           });
 
     mCount->render(trans);
     for (int i {0}; i < static_cast<int>(mTiles.size()); ++i) {

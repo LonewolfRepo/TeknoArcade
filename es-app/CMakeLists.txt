@@ -46,6 +46,8 @@ set(ES_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettings.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHome.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Players.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/TeknoArcadeStyle.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSystemStatusOptions.h
@@ -102,6 +104,8 @@ set(ES_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHome.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Players.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSystemStatusOptions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiThemeDownloader.cpp

@@ -99,6 +99,8 @@ public:
     const bool getGameLaunchTriggered() { return (mGameToLaunch != nullptr); }
 
     bool input(InputConfig* config, Input input) override;
+    // Back from a game that ran beside the menu: true when this button is not for the menu
+    bool gameReturned(InputConfig* config, Input input);
     void update(int deltaTime) override;
     void render(const glm::mat4& parentTrans) override;
 

@@ -18,6 +18,7 @@
 #include "FileFilterIndex.h"
 #include "InputManager.h"
 #include "Log.h"
+#include "Players.h"
 #include "Scripting.h"
 #include "Settings.h"
 #include "Sound.h"
@@ -32,6 +33,7 @@
 #include "guis/GuiGameImporter.h"
 #include "guis/GuiMenu.h"
 #include "guis/GuiGamePages.h"
+#include "guis/GuiHome.h"
 #include "guis/GuiTeknoArcade.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "guis/GuiTextEditPopup.h"
@@ -532,6 +534,9 @@ void ViewController::goToStart(bool playTransition)
         Settings::getInstance()->setString("StartupSystem", "");
     }
 
+    if (GamePages::active())
+        Players::start();
+
     if (Settings::getInstance()->getString("StartupView") == "gamelist") {
         goToGamelist(selectedSystem);
         if (!playTransition)
@@ -539,6 +544,12 @@ void ViewController::goToStart(bool playTransition)
     }
     else {
         goToSystemView(selectedSystem, playTransition);
+    }
+
+    if (GamePages::active() && playTransition) { // TeknoArcade starts here
+        GuiHome::open();
+        if (Players::ask())
+            mWindow->pushGui(new GuiWhosPlaying());
     }
 }
 
@@ -724,7 +735,10 @@ void ViewController::goToNextGamelist()
     assert(system);
     NavigationSounds::getInstance().playThemeNavigationSound(QUICKSYSSELECTSOUND);
     mNextSystem = true;
-    goToGamelist(GamePages::active() ? GamePages::nextTab(system, 1) : system->getNext());
+    if (GamePages::active())
+        GamePages::openTab(GamePages::nextTab(system, 1));
+    else
+        goToGamelist(system->getNext());
 }
 
 void ViewController::goToPrevGamelist()
@@ -734,7 +748,10 @@ void ViewController::goToPrevGamelist()
     assert(system);
     NavigationSounds::getInstance().playThemeNavigationSound(QUICKSYSSELECTSOUND);
     mNextSystem = false;
-    goToGamelist(GamePages::active() ? GamePages::nextTab(system, -1) : system->getPrev());
+    if (GamePages::active())
+        GamePages::openTab(GamePages::nextTab(system, -1));
+    else
+        goToGamelist(system->getPrev());
 }
 
 void ViewController::goToGamelist(SystemData* system)
@@ -1039,6 +1056,7 @@ void ViewController::triggerGameLaunch(FileData* game)
     }
     mGameToLaunch = game;
     mWindow->setBlockInput(true);
+    GuiHome::gameStarts(); // only this screen, without others over it, starts the game
 }
 
 void ViewController::launch(FileData* game)
@@ -1108,7 +1126,10 @@ void ViewController::launch(FileData* game)
         // This is a workaround so that any keys or button presses used for exiting the emulator
         // are not captured upon returning.
         setAnimation(new LambdaAnimation([](float t) {}, 1), 0,
-                     [this] { mWindow->setBlockInput(false); });
+                     [this] {
+                         mWindow->setBlockInput(false);
+                         GuiHome::gameEnded();
+                     });
     });
 }
 
@@ -1255,7 +1276,7 @@ std::shared_ptr<SystemView> ViewController::getSystemListView()
     return mSystemListView;
 }
 
-bool ViewController::input(InputConfig* config, Input input)
+bool ViewController::gameReturned(InputConfig* config, Input input)
 {
     // If using the %RUNINBACKGROUND% variable in a launch command or if enabling the
     // RunInBackground setting, ES-DE will run in the background while a game is launched.
@@ -1293,6 +1314,13 @@ bool ViewController::input(InputConfig* config, Input input)
             eventParams.clear();
         }
     }
+    return false;
+}
+
+bool ViewController::input(InputConfig* config, Input input)
+{
+    if (gameReturned(config, input))
+        return true;
 
     // Open the main menu.
     if (!(UIModeController::getInstance()->isUIModeKid() &&
@@ -1669,6 +1697,7 @@ void ViewController::checkWindowSizeChanged()
         mWindow->stopPDFViewer();
     }
 
+    const bool home {GuiHome::close()};
     // This is done quite ungracefully, essentially forcekilling all open windows.
     while (mWindow->getGuiStackSize() > 1)
         mWindow->removeGui(mWindow->peekGui());
@@ -1687,6 +1716,8 @@ void ViewController::checkWindowSizeChanged()
         reloadAll();
         goToStart(false);
         resetCamera();
+        if (home)
+            GuiHome::open();
     }
     else {
         noGamesDialog();
@@ -1722,6 +1753,7 @@ void ViewController::rescanROMDirectory()
 
     if (SystemData::sSystemVector.empty()) {
         // It's possible that there are no longer any games.
+        GuiHome::close();
         mWindow->setBlockInput(false);
         mWindow->invalidateCachedBackground();
         mWindow->passHelpComponents(nullptr);

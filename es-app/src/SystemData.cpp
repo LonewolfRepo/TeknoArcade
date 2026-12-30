@@ -17,6 +17,7 @@
 #include "GamelistFileParser.h"
 #include "InputManager.h"
 #include "Log.h"
+#include "Players.h"
 #include "Settings.h"
 #include "ThemeData.h"
 #include "UIModeController.h"
@@ -2051,6 +2052,7 @@ void SystemData::writeMetaData()
 
 void SystemData::onMetaDataSavePoint()
 {
+    Players::save(); // TeknoArcade: the current player keeps their own copy
     if (Settings::getInstance()->getString("SaveGamelistsMode") != "always")
         return;
 

@@ -1,0 +1,42 @@
+//  SPDX-License-Identifier: MIT
+//
+//  TeknoArcade
+//  Players.h
+//
+//  The people who play: each has their own favorites, play time and last played games. What the
+//  menu shows (its gamelist.xml files) is always the current player's; players/<id>.json in the
+//  app data folder keeps each player's own, and players/players.json their names and pictures
+//  (TeknoArcade's Settings pages change those, see its players.py). Without players nothing changes.
+//
+
+#ifndef ES_APP_PLAYERS_H
+#define ES_APP_PLAYERS_H
+
+#include <string>
+#include <vector>
+
+namespace Players
+{
+    struct Player {
+        std::string id, name, picture; // id "": the guest
+        bool ownSaves {false};
+    };
+    const size_t MAX {8};
+
+    void start(); // at the start, and when the games were read again
+    void reload(); // Settings may have changed players.json
+    void save(); // the current player's favorites and play time, whenever a game's data changes
+
+    const std::vector<Player>& all();
+    const Player& guest();
+    const Player& current(); // the guest without players
+    bool ask(); // ask who's playing when TeknoArcade starts
+    int version(); // another number when what screens show about players or games must be read again
+
+    bool choose(const std::string& id); // false: their file can't be read, nothing changed
+    std::string add(const std::string& name);
+    long long playTime(const Player& player); // in seconds
+    unsigned int color(const Player& player);
+} // namespace Players
+
+#endif // ES_APP_PLAYERS_H

@@ -18,6 +18,7 @@
 #include "resources/Font.h"
 #include "utils/FileSystemUtil.h"
 #include "utils/StringUtil.h"
+#include "guis/GuiHome.h"
 #include "views/GamelistView.h"
 #include "views/ViewController.h"
 
@@ -260,6 +261,7 @@ void Screensaver::goToGame()
         if (launchFolder != nullptr)
             mCurrentGame = launchFolder;
 
+        GuiHome::close(); // TeknoArcade: Home may cover the list
         // Go to the game in the gamelist view, but don't launch it.
         ViewController::getInstance()->goToGamelist(mCurrentGame->getSystem());
         GamelistView* view {

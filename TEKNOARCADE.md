@@ -49,3 +49,19 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
 - System logos (resources/graphics/teknoarcade/systems, from linear-es-de, MIT) are on the tabs, in the
   details and on tiles without a cover. A system without a logo keeps its name.
 - ES-DE's upper case labels are shown Every Word Capitalized: caseLabel() in LocalizationUtil.cpp.
+
+## Home and players (GuiHome, Players; theme teknoarcade-es-de)
+
+- Home is the first tab and where the menu starts: the last game played, the games before it, Surprise Me and
+  Two-Player Pick. It is a page over the game lists (GamePages::openTab goes from one to the other); a game
+  started from it comes back to it (GuiHome::gameStarts / gameEnded). Back on a game list goes Home.
+- Surprise Me: the longer since a game was played, the likelier it is. Chips: any game, favorites, never
+  played, two players, a system.
+- Two-Player Pick: each player picks a game on the same controls, the wheel chooses one.
+- Players (Players.cpp): each has their own favorites, play time and last played games, in the app data folder's
+  players/<id>.json; the gamelist.xml files hold the current player's. Without players nothing is different, the
+  first player takes over what the menu has, and removing the last one leaves it their data. The guest starts
+  empty and nothing of theirs is kept. Names, pictures and switches are TeknoArcade's Settings > Players
+  (players.py); with Own Saves on, games are started with TEKNOARCADE_PLAYER=<id>.
+- Every page over the lists has a back arrow at the top left (GamePages::backArrow).
+- The new icons are Material Design Icons (pictogrammers.com, Apache-2.0).

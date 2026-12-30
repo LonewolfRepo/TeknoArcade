@@ -580,16 +580,11 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
         return true;
     }
 
-    // The tabs hold every system, so there is no systems screen behind this one: back is All games.
+    // The tabs hold every system, so there is no systems screen behind this one: back is Home.
     if (config->isMappedTo("b", input) && mCursorStack.empty()) {
-        for (SystemData* system : SystemData::sSystemVector) {
-            if (system->getName() == "all" && system != mRoot->getSystem()) {
-                leave();
-                NavigationSounds::getInstance().playThemeNavigationSound(BACKSOUND);
-                ViewController::getInstance()->goToGamelist(system);
-                break;
-            }
-        }
+        leave();
+        NavigationSounds::getInstance().playThemeNavigationSound(BACKSOUND);
+        GamePages::openTab(nullptr);
         return true;
     }
     if (config->isMappedTo("x", input)) {

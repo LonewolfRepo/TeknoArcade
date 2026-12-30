@@ -18,6 +18,7 @@
 #include "FileData.h"
 #include "Log.h"
 #include "PlatformId.h"
+#include "Players.h"
 #include "Settings.h"
 #include "SystemData.h"
 #include "Window.h"
@@ -317,9 +318,9 @@ GuiTeknoArcade::GuiTeknoArcade(const std::string& page)
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
     const float s {mScale};
     mCrumb = std::make_shared<TextComponent>("", Font::get(17 * s, FONT_REG), DIM);
-    mCrumb->setPosition(56 * s, 34 * s);
+    mCrumb->setPosition(96 * s, 34 * s);
     mTitle = std::make_shared<TextComponent>("", Font::get(46 * s, FONT_BLACK), 0xFFFFFFFF);
-    mTitle->setPosition(56 * s, 52 * s);
+    mTitle->setPosition(96 * s, 52 * s);
     mLogo = std::make_shared<ImageComponent>();
     mLogo->setLinearInterpolation(true);
     mLogo->setImage(":/graphics/teknoarcade/logo.png");
@@ -344,6 +345,8 @@ GuiTeknoArcade::~GuiTeknoArcade()
     if (mThread.joinable())
         mThread.join();
     endCapture();
+    if (Utils::String::startsWith(mPage, "players"))
+        Players::reload();
 }
 
 void GuiTeknoArcade::load(const rapidjson::Value& reply)
@@ -1051,6 +1054,7 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
     mCrumb->render(trans);
     mTitle->render(trans);
     mLogo->render(trans);
+    GamePages::backArrow(trans);
 
     // the list
     const float x0 {40 * s}, w {640 * s}, rowH {56 * s};

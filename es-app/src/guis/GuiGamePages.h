@@ -16,6 +16,7 @@
 #include "components/ImageComponent.h"
 #include "components/TextComponent.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -33,9 +34,29 @@ namespace GamePages
     unsigned int tileColor(const std::string& name); // for a game without a cover
 
     std::vector<SystemData*> tabs();
+    // nullptr is Home, the first tab
     SystemData* nextTab(SystemData* from, int dir);
+    void openTab(SystemData* system); // from any tab, closing Home (GuiHome.cpp)
     void renderTabs(const glm::mat4& trans, SystemData* current, bool focused);
 
+    // What the pages are drawn with; sizes and places in pixels
+    std::shared_ptr<ImageComponent> brandLogo(float s, float width);
+    void background(const glm::mat4& trans, const glm::vec2& size);
+    void backArrow(const glm::mat4& trans);
+    void header(const glm::mat4& trans, const std::string& crumb, const std::string& name);
+    std::shared_ptr<ImageComponent> coverImage(FileData* game, float w, float h, float radius);
+    void ring(const glm::mat4& trans, float x, float y, float w, float h, float s);
+    void tile(const glm::mat4& trans, FileData* game, float x, float y, float w, float h, float s);
+    void icon(const glm::mat4& trans, const std::string& name, float x, float y, float size,
+              unsigned int color);
+    // align: 0 starts at x, 0.5 is centered on it, 1 ends there; its width
+    float text(const glm::mat4& trans, const std::string& value, float size, const std::string& font,
+               unsigned int color, float x, float y, float align = 0.0f);
+    void renderChips(const glm::mat4& trans, const std::vector<std::string>& chips, int chosen,
+                     bool focused, float left, float right, float y,
+                     const std::function<void(int)>& choose);
+
+    std::vector<FileData*> allGames(); // of every system by name, copies of one game as one
     // Copies of a game (other regions, revisions) in its own system, itself included.
     std::vector<FileData*> versions(FileData* game);
     // A system's games as they are listed, with those in folders among them.
@@ -107,7 +128,7 @@ private:
     Zone mZone;
     int mKey, mChip, mGame, mFirst;
     std::vector<std::shared_ptr<TextComponent>> mKeyTexts;
-    std::vector<std::pair<std::string, std::shared_ptr<TextComponent>>> mChips; // system name
+    std::vector<std::string> mChips, mChipTexts; // system names, and as shown
     std::vector<FileData*> mAll, mFound;
     std::vector<Tile> mTiles;
     std::shared_ptr<TextComponent> mTitle, mTyped, mCount;
