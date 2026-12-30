@@ -50,6 +50,16 @@ public:
     // What a page says, for a screen of its own (GuiHowToPlay); false when TeknoArcade didn't answer.
     static bool ask(const std::string& page, rapidjson::Document& reply);
     static bool act(const std::string& page, const std::string& id, rapidjson::Document& reply); // press a row of it
+    // The same without waiting: done turns true once the reply is in. json is what a request says after its
+    // page: "", `"do":"install"` or `"set":{...}`.
+    struct Asked {
+        std::atomic<bool> done {false};
+        bool ok {false};
+        rapidjson::Document reply;
+        std::string message() const; // what it says to the user, or that it didn't answer
+    };
+    static std::shared_ptr<Asked> askLater(const std::string& page, const std::string& json = "");
+    static std::string quote(const std::string& text); // as JSON
     ~GuiTeknoArcade();
 
     bool input(InputConfig* config, Input input) override;

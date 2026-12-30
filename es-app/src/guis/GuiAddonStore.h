@@ -3,8 +3,8 @@
 //  TeknoArcade
 //  GuiAddonStore.h
 //
-//  The Addon Store: what the stores the player added offer, as tiles by kind.
-//  TeknoArcade reads the stores and installs (page addons/store of its settings-api).
+//  The patches and themes of the installed addons, or of one, as tiles by kind.
+//  TeknoArcade reads the addons' lists and installs (page addons/store of its settings-api).
 //
 
 #ifndef ES_APP_GUIS_GUI_ADDON_STORE_H
@@ -24,7 +24,8 @@
 class GuiAddonStore : public GuiComponent
 {
 public:
-    explicit GuiAddonStore(bool themes);
+    // every installed addon's, from the themes on, or only those of one addon: its key and name
+    explicit GuiAddonStore(bool themes, const std::string& source = "", const std::string& name = "");
     ~GuiAddonStore();
 
     bool input(InputConfig* config, Input input) override;
@@ -45,9 +46,11 @@ private:
     void install();
     void openPage(const std::string& page);
     const Item* chosen() const;
+    int buttons() const { return mSource.empty() ? 2 : 1; } // Your Addons is already under this one
     void renderTile(const glm::mat4& trans, const Item& item, float x, float y, float w, float h);
 
     float mScale;
+    std::string mSource, mName;
     Zone mZone;
     int mChip, mCursor, mButton;
     std::vector<std::string> mChips; // the last is the search, while there is one

@@ -38,6 +38,8 @@ set(ES_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHome.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddonStore.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddons.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPatches.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPicturePicker.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Players.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.h
@@ -86,6 +88,8 @@ set(ES_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHome.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddonStore.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddons.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPatches.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPicturePicker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Players.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.cpp

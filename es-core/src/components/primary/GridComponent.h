@@ -774,8 +774,7 @@ template <typename T> void GridComponent<T>::render(const glm::mat4& parentTrans
         if (mSelectorImage == nullptr && !mHasSelectorColor)
             return;
 
-        const glm::vec2 position {
-            calculateOffsetPos(itemPos, origin, scale, mSelectorRelativeScale)};
+        glm::vec2 position {calculateOffsetPos(itemPos, origin, scale, mSelectorRelativeScale)};
 
         if (mSelectorImage != nullptr) {
             mSelectorImage->setOrigin(0.0f, 0.0f);
@@ -786,8 +785,17 @@ template <typename T> void GridComponent<T>::render(const glm::mat4& parentTrans
         }
         else if (mHasSelectorColor) {
             // If a selector color is set but no selector image, then render a rectangle.
-            const float sizeX {mItemSize.x * scale * mSelectorRelativeScale};
-            const float sizeY {mItemSize.y * scale * mSelectorRelativeScale};
+            float sizeX {mItemSize.x * scale * mSelectorRelativeScale};
+            float sizeY {mItemSize.y * scale * mSelectorRelativeScale};
+            if (mEntries.at(*it).data.tileColor != 0) {
+                // TeknoArcade: an even border around the cover, which is shown whole in any shape
+                const auto& data = mEntries.at(*it).data;
+                const float border {mItemSize.x * (mSelectorRelativeScale - mImageRelativeScale)};
+                const glm::vec2 inner {data.imagePath.empty() ? getTileSize() : data.item->getSize()};
+                sizeX = inner.x * scale + border;
+                sizeY = inner.y * scale + border;
+                position = {itemPos.x - sizeX / 2.0f, itemPos.y - sizeY / 2.0f};
+            }
             const glm::mat4 drawTrans {
                 glm::translate(trans, glm::round(glm::vec3 {position.x, position.y, 0.0f}))};
             mRenderer->setMatrix(drawTrans);
@@ -1000,8 +1008,10 @@ template <typename T> void GridComponent<T>::render(const glm::mat4& parentTrans
                 data.badge->render(tileTrans);
             }
             if (data.heart != nullptr) {
-                const glm::vec2 corner {tileSize - data.heart->getSize() - pad * 0.6f};
-                data.heart->setPosition(corner.x, corner.y);
+                const glm::vec2 shown {data.imagePath.empty() ? tileSize : data.item->getSize()};
+                const glm::vec2 corner {(tileSize + shown) / 2.0f - data.heart->getSize() - pad * 0.6f};
+                // on a tile it is at the top, away from the name
+                data.heart->setPosition(corner.x, data.imagePath.empty() ? pad * 0.6f : corner.y);
                 data.heart->render(tileTrans);
             }
         }

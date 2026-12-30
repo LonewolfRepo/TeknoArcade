@@ -3,7 +3,7 @@
 //  TeknoArcade
 //  GuiGamePages.h
 //
-//  TeknoArcade's game screens (with its own theme, teknoarcade-es-de): the system tabs above the
+//  TeknoArcade's game screens (with its own theme, teknoarcade-es-de): the library's systems above the
 //  game grid, copies of one game as one tile, a game's Details page and Search.
 //
 
@@ -17,6 +17,7 @@
 #include "SystemData.h"
 #include "components/ImageComponent.h"
 #include "components/TextComponent.h"
+#include "guis/GuiTeknoArcade.h"
 
 #include <rapidjson/document.h>
 
@@ -33,20 +34,33 @@ namespace GamePages
     std::string systemLabel(SystemData* system); // "NES", "PC Arcade"
     // The system's logo at most this large, nullptr for the few systems without one.
     std::shared_ptr<ImageComponent> systemLogo(SystemData* system, const glm::vec2& size);
-    // The system's logo (or its name), developer and players on one line, around or from x.
-    void renderFacts(const glm::mat4& trans, FileData* game, float x, float middle, bool centered);
+    // The system's logo (or its name), who made it, players and rating on one line, around x.
+    void renderFacts(const glm::mat4& trans, FileData* game, float x, float middle, float width);
+    std::string lastPlayed(FileData* game); // "Played 3 days ago" (GuiHome.cpp)
+    std::string rating(FileData* game); // "4.6", or "" without one
+    // a rounded card with a title's details, at the right of the lists
+    void card(const glm::mat4& trans, float x, float y, float w, float h);
     unsigned int tileColor(const std::string& name); // for a game without a cover
 
     std::vector<SystemData*> tabs();
     // nullptr is Home, the first tab
     SystemData* nextTab(SystemData* from, int dir);
     void openTab(SystemData* system); // from any tab, closing Home (GuiHome.cpp)
-    void renderTabs(const glm::mat4& trans, SystemData* current, bool focused);
+    // the library's systems as chips, or the favorites' title
+    void renderSystems(const glm::mat4& trans, SystemData* current, bool focused);
+
+    // The bar at the top of Home, Favorites, Library and Addons (GuiHome.cpp)
+    enum Nav { NAV_HOME, NAV_FAVORITES, NAV_LIBRARY, NAV_ADDONS, NAV_SEARCH, NAV_PLAYER };
+    int moveNav(int item, int dx); // the one beside it, round at the ends
+    void openNav(int item); // from any of those pages, which is closed first
+    // focused: the highlighted item, -1 for none
+    void renderNav(const glm::mat4& trans, int current, int focused, const std::function<void(int)>& hover);
+    void renderClockAndPlayer(const glm::mat4& trans, bool on, const std::function<void()>& hover);
 
     // What the pages are drawn with; sizes and places in pixels
     std::shared_ptr<ImageComponent> brandLogo(float s, float width);
     void background(const glm::mat4& trans, const glm::vec2& size);
-    void backArrow(const glm::mat4& trans);
+    void backArrow(const glm::mat4& trans, float x = 40.0f, float y = 36.0f); // in 1280x720 units
     void applyTheme(const std::string& player); // the player's colors and picture, or everyone's (players/themes.json)
     void button(const glm::mat4& trans, const std::string& iconName, const std::string& label, float x,
                 float y, float w, float h, bool chosen, const std::function<void()>& click,
@@ -57,6 +71,13 @@ namespace GamePages
     void sound(NavigationSoundsID id);
     void header(const glm::mat4& trans, const std::string& crumb, const std::string& name);
     std::shared_ptr<ImageComponent> coverImage(FileData* game, float w, float h, float radius);
+    // text on several lines, in at most this height; how high it is
+    float block(const glm::mat4& trans, const std::string& value, float size, unsigned int color, float x,
+                float y, float w, float maxHeight);
+    void toggle(const glm::mat4& trans, bool on, float right, float middle); // a switch
+    // a pill with an icon and a word; from and to are its colors, the ring is for the highlighted one
+    void pill(const glm::mat4& trans, const std::string& iconName, const std::string& label, float x, float y,
+              float w, float h, unsigned int from, unsigned int to, bool chosen, unsigned int ink = 0xFFFFFFFF);
     void ring(const glm::mat4& trans, float x, float y, float w, float h, float s);
     void tile(const glm::mat4& trans, FileData* game, float x, float y, float w, float h, float s);
     void avatar(const glm::mat4& trans, const Players::Player& player, float x, float y, float size,
@@ -89,15 +110,18 @@ public:
     explicit GuiGameDetails(FileData* game);
 
     bool input(InputConfig* config, Input input) override;
+    void update(int deltaTime) override;
     void render(const glm::mat4& parentTrans) override;
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    enum class Action { PLAY, HOWTO, SETTINGS, ADDONS, CONTROLS, FAVORITE, VERSION };
-    struct Row {
+    enum class Action { PLAY, FAVORITE, SETTINGS, CONTROLS, HOWTO, PATCHES, VERSION };
+    struct Button {
         Action action;
-        std::shared_ptr<TextComponent> label, value;
+        std::string icon, label;
     };
+    void renderCover(const glm::mat4& trans);
+    void renderButtons(const glm::mat4& trans);
     void setVersion(int dir);
     void refresh();
     void accept();
@@ -105,12 +129,16 @@ private:
     float mScale;
     std::vector<FileData*> mVersions;
     size_t mVersion;
-    std::vector<Row> mRows;
+    std::vector<Button> mButtons; // in a row, Version alone below them
     int mCursor;
     std::shared_ptr<GuiComponent> mTitle; // its logo, or its name
     std::shared_ptr<TextComponent> mCoverName;
-    std::vector<std::shared_ptr<TextComponent>> mStats;
-    std::shared_ptr<ImageComponent> mBackdrop, mCover, mLogo;
+    std::shared_ptr<ImageComponent> mBackdrop, mCover, mSystem;
+    std::vector<std::string> mTags;
+    bool mFull; // the cover is as high as the screen
+    // how many of its patches are on, asked for once the page stands still
+    std::shared_ptr<GuiTeknoArcade::Asked> mAsked;
+    int mAskIn, mPatchesOn;
 };
 
 // A game's buttons on the panel, before it starts (until the player switches that off for the game)

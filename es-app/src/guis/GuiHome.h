@@ -38,6 +38,7 @@ class GuiHome : public GuiComponent
 {
 public:
     static void open(); // nothing when it is already
+    static GuiComponent* page() { return sHome; } // nullptr when it is closed
     static bool close(); // it and what lies over it; false when it wasn't open
     static void gameStarts();
     static void gameEnded();
@@ -51,7 +52,7 @@ public:
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    enum class Zone { TABS, PLAYER, HERO, ROW };
+    enum class Zone { TABS, HERO, ROW };
     void load(); // again whenever players or games changed
     void move(int dx, int dy);
     void chooseInRow(int game);
@@ -59,8 +60,6 @@ private:
     void openHomeTab();
     int buttons() const { return mHero ? 4 : 1; }
     void renderHero(const glm::mat4& trans);
-    void renderNav(const glm::mat4& trans);
-    void renderPlayer(const glm::mat4& trans);
     void renderRow(const glm::mat4& trans);
     FileData* chosen() const;
 
@@ -70,11 +69,11 @@ private:
     float mScale;
     int mVersion;
     Zone mZone;
-    int mTab {0}, mButton, mGame; // the tab, the hero's button and the row's game highlighted
+    int mTab {0}, mButton, mGame; // the bar's item (GamePages::Nav), the hero's button and the row's game highlighted
     FileData* mHero; // nullptr without any games
     bool mPlayed; // the hero is the last one played, not just one to try
     std::string mName, mFacts;
-    std::shared_ptr<ImageComponent> mPicture, mLogo;
+    std::shared_ptr<ImageComponent> mPicture;
     std::vector<FileData*> mRow;
     std::map<int, GameCover> mCovers; // of the row's games seen so far
     int mFirst; // the row's first game in view

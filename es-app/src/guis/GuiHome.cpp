@@ -17,6 +17,7 @@
 #include "SystemData.h"
 #include "Window.h"
 #include "components/TextComponent.h"
+#include "guis/GuiAddons.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiMsgBox.h"
 #include "guis/GuiPicturePicker.h"
@@ -43,8 +44,6 @@ namespace
     const int ROW_GAMES {50}, ROW_SHOWN {7};
     const float ART_X {420.0f}, ART_H {500.0f}; // the last game's picture: its left edge and height
     const unsigned int BASE {0x0D0C12FF};       // what it fades into
-    const int TABS {5};
-    enum Tab { HOME, FAVORITES, LIBRARY, STORE, SEARCH };
 
     std::mt19937& dice()
     {
@@ -57,42 +56,6 @@ namespace
     std::string field(FileData* game, const std::string& key)
     {
         return game->getSourceFileData()->metadata.get(key);
-    }
-
-    // whole days since it was last played, -1 for never
-    int daysAgo(FileData* game)
-    {
-        const std::string last {field(game, "lastplayed")};
-        if (last.size() < 8 || last.substr(0, 4) == "1970")
-            return -1;
-        auto day = [](time_t t) {
-            std::tm* local {std::localtime(&t)};
-            local->tm_hour = 12;
-            local->tm_min = local->tm_sec = 0;
-            local->tm_isdst = -1;
-            return std::mktime(local);
-        };
-        const double seconds {
-            std::difftime(day(Utils::Time::now()), day(Utils::Time::stringToTime(last)))};
-        return std::max(0, static_cast<int>(seconds / 86400.0 + 0.5));
-    }
-
-    std::string lastPlayed(FileData* game)
-    {
-        const int days {daysAgo(game)};
-        if (days < 0)
-            return _("Never played");
-        if (days == 0)
-            return _("Played today");
-        if (days == 1)
-            return _("Played yesterday");
-        if (days < 14)
-            return Utils::String::format(_("Played %i days ago"), days);
-        if (days < 60)
-            return Utils::String::format(_("Played %i weeks ago"), days / 7);
-        if (days < 730)
-            return Utils::String::format(_("Played %i months ago"), days / 30);
-        return Utils::String::format(_("Played %i years ago"), days / 365);
     }
 
     std::string duration(long long seconds)
@@ -127,7 +90,42 @@ namespace
         return Utils::String::replace(players, "-", " to ") +
                (mostPlayers(game) == 1 ? " player" : " players");
     }
+    // whole days since it was last played, -1 for never
+    int daysAgo(FileData* game)
+    {
+        const std::string last {field(game, "lastplayed")};
+        if (last.size() < 8 || last.substr(0, 4) == "1970")
+            return -1;
+        auto day = [](time_t t) {
+            std::tm* local {std::localtime(&t)};
+            local->tm_hour = 12;
+            local->tm_min = local->tm_sec = 0;
+            local->tm_isdst = -1;
+            return std::mktime(local);
+        };
+        const double seconds {
+            std::difftime(day(Utils::Time::now()), day(Utils::Time::stringToTime(last)))};
+        return std::max(0, static_cast<int>(seconds / 86400.0 + 0.5));
+    }
 } // namespace
+
+std::string GamePages::lastPlayed(FileData* game)
+{
+    const int days {daysAgo(game)};
+    if (days < 0)
+        return _("Never played");
+    if (days == 0)
+        return _("Played today");
+    if (days == 1)
+        return _("Played yesterday");
+    if (days < 14)
+        return Utils::String::format(_("Played %i days ago"), days);
+    if (days < 60)
+        return Utils::String::format(_("Played %i weeks ago"), days / 7);
+    if (days < 730)
+        return Utils::String::format(_("Played %i months ago"), days / 30);
+    return Utils::String::format(_("Played %i years ago"), days / 365);
+}
 
 void GamePages::avatar(const glm::mat4& trans, const Players::Player& player, float x, float y, float size,
             bool chosen)
@@ -176,6 +174,122 @@ void GameCover::render(const glm::mat4& trans, float x, float y, float width) co
     tile(own, game, 0.0f, 0.0f, COVER * s, COVER * 4 / 3 * s, s);
     mName->render(own);
     mSystem->render(own);
+}
+
+// ---- The bar at the top of Home, Library, Favorites and Addons -----------------------------
+
+int GamePages::moveNav(int item, int dx) { return (item + dx + NAV_PLAYER + 1) % (NAV_PLAYER + 1); }
+
+void GamePages::openNav(int item)
+{
+    Window* window {Window::getInstance()};
+    sound(SELECTSOUND);
+    if (item == NAV_PLAYER) {
+        window->pushGui(new GuiWhosPlaying());
+        return;
+    }
+    // the pages over Home or the lists go first (Addons can be opened from a game's Patches)
+    while (window->peekGui() != ViewController::getInstance() && window->peekGui() != GuiHome::page())
+        delete window->peekGui(); // each takes itself off the window
+    if (item == NAV_HOME)
+        openTab(nullptr);
+    else if (item == NAV_ADDONS || item == NAV_SEARCH) {
+        ViewController::getInstance()->stopScrolling();
+        ViewController::getInstance()->pauseViewVideos();
+        window->pushGui(item == NAV_SEARCH ? static_cast<GuiComponent*>(new GuiGameSearch()) : new GuiAddons());
+    }
+    else {
+        SystemData* to {nullptr};
+        for (SystemData* system : tabs())
+            if (to == nullptr && (system->getName() == "favorites") == (item == NAV_FAVORITES))
+                to = system; // the library's first one is All Games
+        if (to != nullptr) {
+            GamelistView::sFocus = GamelistView::Focus::GAMES;
+            openTab(to); // closes Home
+        }
+        else if (item == NAV_FAVORITES)
+            window->pushGui(new GuiMsgBox(
+                _("No favorites yet. Open a game's Details and choose Favorite."), _("OK")));
+        else
+            GuiTeknoArcade::open("library");
+    }
+}
+
+void GamePages::renderClockAndPlayer(const glm::mat4& trans, bool on, const std::function<void()>& hover)
+{
+    const float s {Renderer::getScreenHeight() / 720.0f};
+    const float size {46 * s}, x {Renderer::getScreenWidth() - 36 * s - size}, y {24 * s};
+    float left {x - 24 * s};
+    if (Players::all().empty()) {
+        if (on)
+            roundRect(trans, x - 4 * s, y - 4 * s, size + 8 * s, size + 8 * s, 0xFFFFFFFF, 0xFFFFFFFF,
+                      false, size / 2 + 4 * s);
+        roundRect(trans, x, y, size, size, on ? GRAD_A : 0x2C2845FF, on ? GRAD_B : 0x2C2845FF, true,
+                  size / 2);
+        icon(trans, "person_add", x + 11 * s, y + 11 * s, 24 * s, 0xFFFFFFFF);
+        left -= text(trans, _("Add Player"), 17 * s, FONT_BOLD, 0xFFFFFFFF, left, y + 11 * s, 1.0f) + 20 * s;
+    }
+    else
+        avatar(trans, Players::current(), x, y, size, on);
+    if (Settings::getInstance()->getBool("DisplayClock"))
+        text(trans, Utils::Time::timeToString(Utils::Time::now(), "%H:%M"), 18 * s, FONT_BOLD,
+             0xFFFFFFFF, left, y + 10 * s, 1.0f);
+    Window::getInstance()->addHit(trans, x - 4 * s, y - 4 * s, size + 8 * s, size + 8 * s,
+                                  [] { openNav(NAV_PLAYER); }, hover);
+}
+
+void GamePages::renderNav(const glm::mat4& trans, int current, int focused,
+                          const std::function<void(int)>& hover)
+{
+    const float s {Renderer::getScreenHeight() / 720.0f};
+    static std::shared_ptr<ImageComponent> logo;
+    static float builtFor {0.0f};
+    if (builtFor != s) {
+        builtFor = s;
+        logo = std::make_shared<ImageComponent>();
+        logo->setLinearInterpolation(true);
+        logo->setImage(":/graphics/teknoarcade/logo.png");
+        logo->setResize(0, 34 * s);
+        logo->setPosition(48 * s, 30 * s);
+    }
+    logo->render(trans);
+    renderClockAndPlayer(trans, focused == NAV_PLAYER, [hover] { hover(NAV_PLAYER); });
+
+    const std::pair<std::string, std::string> items[NAV_PLAYER] {{"home", _("Home")},
+                                                                 {"heart", _("Favorites")},
+                                                                 {"apps", _("Library")},
+                                                                 {"extension", _("Addons")},
+                                                                 {"search", _("Search")}};
+    const auto font = Font::get(18 * s, FONT_BOLD); // as wide as the chosen one, so that nothing moves
+    float widths[NAV_PLAYER], total {12 * s};
+    for (int i {0}; i < NAV_PLAYER; ++i) {
+        widths[i] = font->sizeText(items[i].second).x + 63 * s;
+        total += widths[i];
+    }
+    const float y {22 * s}, h {50 * s};
+    float x {(Renderer::getScreenWidth() - total) / 2};
+    roundRect(trans, x - s, y - s, total + 2 * s, h + 2 * s, 0xFFFFFF30, 0xFFFFFF30, false, h / 2 + s);
+    roundRect(trans, x, y, total, h, 0x2C2845E8, 0x2C2845E8, false, h / 2);
+    x += 6 * s;
+    for (int i {0}; i < NAV_PLAYER; ++i) {
+        const bool lit {i == (focused >= 0 && focused < NAV_PLAYER ? focused : current)};
+        if (lit || i == current)
+            roundRect(trans, x, y + 6 * s, widths[i], h - 12 * s, lit ? 0xFFFFFFFF : 0xFFFFFF38,
+                      lit ? 0xFFFFFFFF : 0xFFFFFF38, false, h / 2 - 6 * s);
+        const unsigned int ink {lit ? 0x171425FF : 0xFFFFFFFF};
+        icon(trans, items[i].first, x + 18 * s, y + 15 * s, 20 * s, ink);
+        text(trans, items[i].second, 18 * s, lit ? FONT_BOLD : FONT_REG, ink, x + 45 * s,
+             y + (h - font->getHeight(1.5f)) / 2);
+        Window::getInstance()->addHit(
+            trans, x, y, widths[i], h,
+            [hover, i, current] {
+                hover(i);
+                if (i != current)
+                    openNav(i);
+            },
+            [hover, i] { hover(i); });
+        x += widths[i];
+    }
 }
 
 // ---- Home ---------------------------------------------------------------------------------
@@ -231,7 +345,7 @@ void GuiHome::gameEnded()
 GuiHome::GuiHome()
     : mScale {Renderer::getScreenHeight() / 720.0f}
     , mVersion {-1}
-    , mZone {GamelistView::sTabsFocused ? Zone::TABS : Zone::HERO}
+    , mZone {GamelistView::sFocus == GamelistView::Focus::NAV ? Zone::TABS : Zone::HERO}
     , mButton {0}
     , mGame {0}
     , mHero {nullptr}
@@ -243,11 +357,6 @@ GuiHome::GuiHome()
 {
     sHome = this;
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
-    mLogo = std::make_shared<ImageComponent>();
-    mLogo->setLinearInterpolation(true);
-    mLogo->setImage(":/graphics/teknoarcade/logo.png");
-    mLogo->setResize(0, 34 * mScale);
-    mLogo->setPosition(48 * mScale, 30 * mScale);
     load();
 }
 
@@ -318,30 +427,22 @@ void GuiHome::move(int dx, int dy)
     if (mZone == Zone::TABS) {
         if (dy > 0)
             mZone = Zone::HERO;
-        else if (mTab + dx < 0 || mTab + dx >= TABS)
-            mZone = Zone::PLAYER; // at the right end, and round from the left one
         else
-            mTab += dx;
-    }
-    else if (mZone == Zone::PLAYER) {
-        if (dy > 0)
-            mZone = Zone::HERO;
-        else if (dx != 0) {
-            mZone = Zone::TABS;
-            mTab = dx < 0 ? TABS - 1 : 0;
-        }
+            mTab = moveNav(mTab, dx);
     }
     else if (mZone == Zone::HERO) {
         if (dy < 0) {
             mZone = Zone::TABS;
-            mTab = HOME;
+            mTab = NAV_HOME;
         }
         else if (dy > 0 && !mRow.empty()) {
             mZone = Zone::ROW;
             mGrow = 0.0f;
         }
-        else if (dx > 0 && mButton == buttons() - 1)
-            mZone = Zone::PLAYER; // the only thing further right
+        else if (dx > 0 && mButton == buttons() - 1) {
+            mZone = Zone::TABS; // the only thing further right
+            mTab = NAV_PLAYER;
+        }
         else
             mButton = std::clamp(mButton + dx, 0, buttons() - 1);
     }
@@ -380,41 +481,18 @@ void GuiHome::update(int deltaTime)
 
 void GuiHome::openHomeTab()
 {
-    if (mTab == HOME) {
-        mZone = Zone::HERO;
-        updateHelpPrompts();
+    if (mTab != NAV_HOME) {
+        openNav(mTab); // closes this for the lists
         return;
     }
-    sound(SELECTSOUND);
-    if (mTab == STORE)
-        GuiTeknoArcade::open("addons/store");
-    else if (mTab == SEARCH)
-        mWindow->pushGui(new GuiGameSearch());
-    else {
-        SystemData* to {nullptr};
-        for (SystemData* system : tabs())
-            if (to == nullptr && (system->getName() == "favorites") == (mTab == FAVORITES))
-                to = system; // the library's first tab is All Games
-        if (to != nullptr) {
-            GamelistView::sTabsFocused = false;
-            openTab(to); // closes this
-        }
-        else if (mTab == FAVORITES)
-            mWindow->pushGui(new GuiMsgBox(
-                _("No favorites yet. Open a game's Details and choose Favorite."), _("OK")));
-        else
-            GuiTeknoArcade::open("library");
-    }
+    mZone = Zone::HERO;
+    updateHelpPrompts();
 }
 
 void GuiHome::accept()
 {
     if (mZone == Zone::TABS)
         openHomeTab();
-    else if (mZone == Zone::PLAYER) {
-        sound(SELECTSOUND);
-        mWindow->pushGui(new GuiWhosPlaying());
-    }
     else if (!mHero) {
         sound(SELECTSOUND);
         GuiTeknoArcade::open("library");
@@ -484,79 +562,14 @@ void GuiHome::render(const glm::mat4& parentTrans)
     const glm::mat4 trans {parentTrans * getTransform()};
     background(trans, mSize);
     renderHero(trans);
-    mLogo->render(trans);
-    renderNav(trans);
-    renderPlayer(trans);
+    renderNav(trans, NAV_HOME, mZone == Zone::TABS ? mTab : -1, [this](int item) {
+        mZone = Zone::TABS;
+        mTab = item;
+        updateHelpPrompts();
+    });
     if (!mRow.empty())
         renderRow(trans);
     mWindow->renderHelpPromptsEarly();
-}
-
-void GuiHome::renderNav(const glm::mat4& trans)
-{
-    const float s {mScale};
-    const std::pair<std::string, std::string> items[TABS] {{"home", _("Home")},
-                                                           {"heart", _("Favorites")},
-                                                           {"apps", _("Library")},
-                                                           {"extension", _("Store")},
-                                                           {"search", _("Search")}};
-    const auto font = Font::get(18 * s, FONT_BOLD); // as wide as the chosen one, so that nothing moves
-    float widths[TABS], total {12 * s};
-    for (int i {0}; i < TABS; ++i) {
-        widths[i] = font->sizeText(items[i].second).x + 63 * s;
-        total += widths[i];
-    }
-    const float y {22 * s}, h {50 * s};
-    float x {(mSize.x - total) / 2};
-    roundRect(trans, x - s, y - s, total + 2 * s, h + 2 * s, 0xFFFFFF30, 0xFFFFFF30, false, h / 2 + s);
-    roundRect(trans, x, y, total, h, 0x2C2845E8, 0x2C2845E8, false, h / 2);
-    x += 6 * s;
-    for (int i {0}; i < TABS; ++i) {
-        const bool lit {i == (mZone == Zone::TABS ? mTab : HOME)};
-        if (lit || i == HOME)
-            roundRect(trans, x, y + 6 * s, widths[i], h - 12 * s, lit ? 0xFFFFFFFF : 0xFFFFFF38,
-                      lit ? 0xFFFFFFFF : 0xFFFFFF38, false, h / 2 - 6 * s);
-        const unsigned int ink {lit ? 0x171425FF : 0xFFFFFFFF};
-        icon(trans, items[i].first, x + 18 * s, y + 15 * s, 20 * s, ink);
-        text(trans, items[i].second, 18 * s, lit ? FONT_BOLD : FONT_REG, ink, x + 45 * s,
-             y + (h - font->getHeight(1.5f)) / 2);
-        auto point = [this, i] {
-            mZone = Zone::TABS;
-            mTab = i;
-            updateHelpPrompts();
-        };
-        mWindow->addHit(
-            trans, x, y, widths[i], h,
-            [this, point] {
-                point();
-                openHomeTab();
-            },
-            point);
-        x += widths[i];
-    }
-}
-
-void GuiHome::renderPlayer(const glm::mat4& trans)
-{
-    const float s {mScale}, size {46 * s}, x {mSize.x - 36 * s - size}, y {24 * s};
-    const bool nobody {Players::all().empty()}, on {mZone == Zone::PLAYER};
-    float left {x - 24 * s};
-    if (nobody) {
-        if (on)
-            roundRect(trans, x - 4 * s, y - 4 * s, size + 8 * s, size + 8 * s, 0xFFFFFFFF, 0xFFFFFFFF,
-                      false, size / 2 + 4 * s);
-        roundRect(trans, x, y, size, size, on ? GRAD_A : 0x2C2845FF, on ? GRAD_B : 0x2C2845FF, true,
-                  size / 2);
-        icon(trans, "person_add", x + 11 * s, y + 11 * s, 24 * s, 0xFFFFFFFF);
-        left -= text(trans, _("Add Player"), 17 * s, FONT_BOLD, 0xFFFFFFFF, left, y + 11 * s, 1.0f) + 20 * s;
-    }
-    else
-        avatar(trans, Players::current(), x, y, size, on);
-    if (Settings::getInstance()->getBool("DisplayClock"))
-        text(trans, Utils::Time::timeToString(Utils::Time::now(), "%H:%M"), 18 * s, FONT_BOLD,
-             0xFFFFFFFF, left, y + 10 * s, 1.0f);
-    mWindow->addHit(trans, x - 4 * s, y - 4 * s, size + 8 * s, size + 8 * s,
-                    [] { Window::getInstance()->press("y"); });
 }
 
 void GuiHome::renderHero(const glm::mat4& trans)
@@ -662,19 +675,16 @@ std::vector<HelpPrompt> GuiHome::getHelpPrompts()
 {
     std::vector<HelpPrompt> prompts;
     if (mZone == Zone::TABS)
-        return {HelpPrompt("a", _("open")), HelpPrompt("lr", _("system")),
-                HelpPrompt("start", _("quick settings"))};
-    if (mZone == Zone::PLAYER)
-        prompts.push_back(HelpPrompt("a", _("who's playing?")));
-    else if (!mHero || (mZone == Zone::HERO && mButton > 0))
+        return {HelpPrompt("a", mTab == NAV_PLAYER ? _("who's playing?") : _("open")),
+                HelpPrompt("lr", _("system")), HelpPrompt("start", _("quick settings"))};
+    if (!mHero || (mZone == Zone::HERO && mButton > 0))
         prompts.push_back(HelpPrompt("a", _("open")));
     else
         prompts.push_back(HelpPrompt("a", _("play")));
     if (chosen())
         prompts.push_back(HelpPrompt("x", _("details")));
     prompts.push_back(HelpPrompt("search", _("search")));
-    if (mZone != Zone::PLAYER)
-        prompts.push_back(HelpPrompt("y", _("who's playing?")));
+    prompts.push_back(HelpPrompt("y", _("who's playing?")));
     prompts.push_back(HelpPrompt("start", _("quick settings")));
     return prompts;
 }

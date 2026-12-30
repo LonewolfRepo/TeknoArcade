@@ -482,8 +482,8 @@ void GamelistView::render(const glm::mat4& parentTrans)
     clipRectFunc();
     if (GamePages::active()) {
         GamePages::background(trans, mSize);
-        mRenderer->drawRect(mSize.x * 0.6875f, mSize.y * 0.085f, mSize.x * 0.3125f, mSize.y * 0.84f,
-                            0x0D0C12B8, 0x0D0C12B8);
+        const float s {mSize.y / 720.0f};
+        GamePages::card(trans, 856 * s, 92 * s, 376 * s, 560 * s);
     }
 
     const ViewController::State viewState {ViewController::getInstance()->getState()};
@@ -571,9 +571,18 @@ void GamelistView::render(const glm::mat4& parentTrans)
     }
 
     if (GamePages::active())
-        GamePages::renderTabs(trans, mRoot->getSystem(), sTabsFocused);
+        GamePages::renderSystems(trans, mRoot->getSystem(), sFocus == Focus::SYSTEMS);
+    if (GamePages::active())
+        GamePages::renderNav(trans, navTab(), sFocus == Focus::NAV ? sNavItem : -1, [this](int item) {
+            if (sFocus == Focus::NAV && sNavItem == item)
+                return;
+            sFocus = Focus::NAV;
+            sNavItem = item;
+            updateHelpPrompts();
+        });
     if (GamePages::active() && getCursor() != nullptr && getCursor()->getType() == GAME)
-        GamePages::renderFacts(trans, getCursor(), mSize.x * 0.84375f, mSize.y * 0.323f, true);
+        GamePages::renderFacts(trans, getCursor(), mSize.x * 0.815625f, mSize.y * 0.329f,
+                               mSize.x * 0.264f);
 
     mRenderer->popClipRect();
 }
@@ -588,8 +597,12 @@ std::vector<HelpPrompt> GamelistView::getHelpPrompts()
     std::vector<HelpPrompt> prompts;
 
     if (GamePages::active() && !CollectionSystemsManager::getInstance()->isEditing()) {
-        if (sTabsFocused)
-            return {HelpPrompt("left/right", _("system")), HelpPrompt("a", _("ok"))};
+        if (sFocus == Focus::NAV)
+            return {HelpPrompt("a", sNavItem == GamePages::NAV_PLAYER ? _("who's playing?") : _("open")),
+                    HelpPrompt("b", _("back"))};
+        if (sFocus == Focus::SYSTEMS)
+            return {HelpPrompt("left/right", _("system")), HelpPrompt("a", _("ok")), HelpPrompt("b", _("back"))};
+        prompts.push_back(HelpPrompt("lr", _("system")));
         if (mPrimary->size() > 0 && getCursor()->getType() == GAME) {
             prompts.push_back(HelpPrompt("a", _("play")));
             prompts.push_back(HelpPrompt("x", _("details")));

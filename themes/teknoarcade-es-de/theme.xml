@@ -1,16 +1,16 @@
-<!-- TeknoArcade's own theme. The tabs above the grid, and the background, in its theme's colors, are drawn by the menu (GuiGamePages). -->
+<!-- TeknoArcade's own theme. The bar and the systems above the grid, and the background, in its theme's colors, are drawn by the menu (GuiGamePages). -->
 <theme>
   <view name="gamelist">
     <grid name="games">
-      <pos>0.02500 0.09630</pos>
-      <size>0.66042 0.82963</size>
-      <itemSize>0.10417 0.24722</itemSize>
-      <itemSpacing>0.00573 0.00648</itemSpacing>
+      <pos>0.03188 0.20167</pos>
+      <size>0.61875 0.70778</size>
+      <itemSize>0.09406 0.23000</itemSize>
+      <itemSpacing>0.00906 0.00889</itemSpacing>
       <itemScale>1.05</itemScale>
       <scaleInwards>false</scaleInwards>
       <fractionalRows>true</fractionalRows>
       <imageType>cover</imageType>
-      <imageFit>cover</imageFit>
+      <imageFit>contain</imageFit>
       <imageRelativeScale>0.93</imageRelativeScale>
       <imageCornerRadius>0.0082</imageCornerRadius>
       <textRelativeScale>0.84</textRelativeScale>
@@ -29,18 +29,18 @@
       <zIndex>20</zIndex>
     </grid>
     <image name="logo">
-      <pos>0.84375 0.21111</pos>
-      <maxSize>0.22917 0.17593</maxSize>
+      <pos>0.81563 0.22222</pos>
+      <maxSize>0.22656 0.13333</maxSize>
       <origin>0.5 0.5</origin>
       <imageType>marquee</imageType>
       <zIndex>30</zIndex>
     </image>
     <text name="title">
-      <pos>0.71354 0.12222</pos>
-      <size>0.26042 0.17778</size>
+      <pos>0.68594 0.15000</pos>
+      <size>0.25938 0.14444</size>
       <metadata>name</metadata>
       <fontPath>./fonts/Inter-ExtraBold.otf</fontPath>
-      <fontSize>0.043</fontSize>
+      <fontSize>0.039</fontSize>
       <lineSpacing>1.15</lineSpacing>
       <color>FFFFFFFF</color>
       <horizontalAlignment>center</horizontalAlignment>
@@ -49,8 +49,8 @@
       <zIndex>31</zIndex>
     </text>
     <text name="facts">
-      <pos>0.70312 0.31111</pos>
-      <size>0.28125 0.03333</size>
+      <pos>0.68594 0.31250</pos>
+      <size>0.25938 0.03333</size>
       <metadata>sourceSystemFullname</metadata>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.0225</fontSize>
@@ -59,26 +59,26 @@
       <zIndex>31</zIndex>
     </text>
     <text name="description">
-      <pos>0.71354 0.36296</pos>
-      <size>0.26042 0.15926</size>
+      <pos>0.68594 0.36111</pos>
+      <size>0.25938 0.13056</size>
       <metadata>description</metadata>
       <container>true</container>
       <containerStartDelay>4</containerStartDelay>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
-      <fontSize>0.0215</fontSize>
-      <lineSpacing>1.5</lineSpacing>
+      <fontSize>0.0222</fontSize>
+      <lineSpacing>1.45</lineSpacing>
       <color>E8E6F2FF</color>
       <zIndex>31</zIndex>
     </text>
     <image name="noshot">
-      <pos>0.71354 0.54444</pos>
-      <size>0.26042 0.27778</size>
+      <pos>0.68594 0.51111</pos>
+      <size>0.25938 0.27639</size>
       <path>./noshot.svg</path>
       <zIndex>29</zIndex>
     </image>
     <text name="noshot-text">
-      <pos>0.72604 0.66944</pos>
-      <size>0.23542 0.02778</size>
+      <pos>0.69531 0.63472</pos>
+      <size>0.24063 0.02778</size>
       <text>No Screenshot Yet</text>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.02</fontSize>
@@ -87,38 +87,38 @@
       <horizontalAlignment>center</horizontalAlignment>
     </text>
     <image name="shot">
-      <pos>0.84375 0.68333</pos>
+      <pos>0.81563 0.64931</pos>
       <origin>0.5 0.5</origin>
-      <maxSize>0.26042 0.27778</maxSize>
+      <maxSize>0.25938 0.27639</maxSize>
       <imageType>screenshot, titlescreen</imageType>
       <cornerRadius>0.007</cornerRadius>
       <zIndex>32</zIndex>
     </image>
     <text name="label-lastplayed">
-      <pos>0.71354 0.83889</pos>
-      <size>0.08681 0.02593</size>
+      <pos>0.68594 0.80833</pos>
+      <size>0.08646 0.02639</size>
       <text>Last Played</text>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.0185</fontSize>
       <color>B9B4D0FF</color>
-      <horizontalAlignment>left</horizontalAlignment>
+      <horizontalAlignment>center</horizontalAlignment>
       <zIndex>31</zIndex>
     </text>
     <datetime name="value-lastplayed">
-      <pos>0.71354 0.86667</pos>
-      <size>0.11198 0.03519</size>
+      <pos>0.68594 0.83611</pos>
+      <size>0.08646 0.03611</size>
       <metadata>lastplayed</metadata>
       <letterCase>capitalize</letterCase>
       <fontPath>./fonts/Inter-Bold.otf</fontPath>
       <fontSize>0.0235</fontSize>
       <color>FFFFFFFF</color>
-      <horizontalAlignment>left</horizontalAlignment>
+      <horizontalAlignment>center</horizontalAlignment>
       <zIndex>31</zIndex>
       <displayRelative>true</displayRelative>
     </datetime>
     <text name="label-playcount">
-      <pos>0.80035 0.83889</pos>
-      <size>0.08681 0.02593</size>
+      <pos>0.77240 0.80833</pos>
+      <size>0.08646 0.02639</size>
       <text>Times Played</text>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.0185</fontSize>
@@ -127,8 +127,8 @@
       <zIndex>31</zIndex>
     </text>
     <text name="value-playcount">
-      <pos>0.80035 0.86667</pos>
-      <size>0.08681 0.03519</size>
+      <pos>0.77240 0.83611</pos>
+      <size>0.08646 0.03611</size>
       <metadata>playcount</metadata>
       <fontPath>./fonts/Inter-Bold.otf</fontPath>
       <fontSize>0.0235</fontSize>
@@ -137,24 +137,24 @@
       <zIndex>31</zIndex>
     </text>
     <text name="label-playtime">
-      <pos>0.88715 0.83889</pos>
-      <size>0.08681 0.02593</size>
+      <pos>0.85885 0.80833</pos>
+      <size>0.08646 0.02639</size>
       <text>Play Time</text>
       <fontPath>./fonts/Inter-Regular.otf</fontPath>
       <fontSize>0.0185</fontSize>
       <color>B9B4D0FF</color>
-      <horizontalAlignment>right</horizontalAlignment>
+      <horizontalAlignment>center</horizontalAlignment>
       <zIndex>31</zIndex>
     </text>
     <text name="value-playtime">
-      <pos>0.88715 0.86667</pos>
-      <size>0.08681 0.03519</size>
+      <pos>0.85885 0.83611</pos>
+      <size>0.08646 0.03611</size>
       <metadata>playtime</metadata>
       <letterCase>capitalize</letterCase>
       <fontPath>./fonts/Inter-Bold.otf</fontPath>
       <fontSize>0.0235</fontSize>
       <color>FFFFFFFF</color>
-      <horizontalAlignment>right</horizontalAlignment>
+      <horizontalAlignment>center</horizontalAlignment>
       <zIndex>31</zIndex>
     </text>
     <helpsystem name="help">

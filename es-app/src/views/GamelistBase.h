@@ -33,8 +33,11 @@
 class GamelistBase : public GuiComponent
 {
 public:
-    // TeknoArcade: the system tabs have the highlight (kept while moving from tab to tab).
-    static inline bool sTabsFocused {false};
+    // TeknoArcade: what has the highlight (kept while moving from system to system).
+    enum class Focus { GAMES, SYSTEMS, NAV };
+    static inline Focus sFocus {Focus::GAMES};
+    static inline int sNavItem {0}; // the bar's highlighted item (GamePages::Nav)
+    int navTab() const; // the bar's item this list belongs to
 
     FileData* getCursor() { return mPrimary->getSelected(); }
     void setCursor(FileData*);

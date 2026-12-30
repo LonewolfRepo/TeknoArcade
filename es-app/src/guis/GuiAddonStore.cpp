@@ -50,8 +50,10 @@ namespace
     }
 } // namespace
 
-GuiAddonStore::GuiAddonStore(bool themes)
+GuiAddonStore::GuiAddonStore(bool themes, const std::string& source, const std::string& name)
     : mScale {Renderer::getScreenHeight() / 720.0f}
+    , mSource {source}
+    , mName {name}
     , mZone {Zone::GRID}
     , mChip {themes ? 1 : 0}
     , mCursor {0}
@@ -87,6 +89,8 @@ void GuiAddonStore::load()
         mStores = reply.HasMember("stores") && reply["stores"].IsInt() ? reply["stores"].GetInt() : 0;
         if (reply.HasMember("items") && reply["items"].IsArray())
             for (auto& entry : reply["items"].GetArray()) {
+                if (!mSource.empty() && field(entry, "source") != mSource)
+                    continue;
                 Item item {field(entry, "key"),   field(entry, "name"),  field(entry, "tab"),
                            field(entry, "group"), field(entry, "state"), field(entry, "about"), {}};
                 if (entry.HasMember("theme") && entry["theme"].IsObject() && entry["theme"].MemberCount() > 0)
@@ -130,7 +134,7 @@ void GuiAddonStore::search()
 {
     sound(SELECTSOUND);
     mWindow->pushGui(new GuiTextEditKeyboardPopup(
-        0.0f, _("Search The Addon Store"), mSearch,
+        0.0f, _("Search Patches And Themes"), mSearch,
         [this](const std::string& typed) {
             mSearch = Utils::String::trim(typed);
             mChip = mSearch.empty() ? 0 : static_cast<int>(TABS.size());
@@ -165,7 +169,7 @@ void GuiAddonStore::accept()
 {
     sound(SELECTSOUND);
     if (mZone == Zone::BUTTONS && mButton == 1)
-        openPage("addons/store/list");
+        openPage("addons/sources");
     else if (chosen() == nullptr)
         return;
     else if (chosen()->state == "Installed")
@@ -208,7 +212,8 @@ bool GuiAddonStore::input(InputConfig* config, Input input)
             filter();
         }
         else if (dy > 0) {
-            mZone = count > 0 ? Zone::GRID : Zone::BUTTONS;
+            if (count > 0 || buttons() > 1)
+                mZone = count > 0 ? Zone::GRID : Zone::BUTTONS;
             mButton = count > 0 ? 0 : 1;
         }
     }
@@ -232,7 +237,7 @@ bool GuiAddonStore::input(InputConfig* config, Input input)
     else if (dy < 0)
         mZone = Zone::CHIPS;
     else if (dx > 0)
-        mButton = 1;
+        mButton = buttons() - 1;
     else if (dx < 0 && mButton == 1 && count > 0)
         mButton = 0;
     else if (dx < 0 && count > 0)
@@ -297,7 +302,7 @@ void GuiAddonStore::render(const glm::mat4& parentTrans)
     const glm::mat4 trans {parentTrans * getTransform()};
     background(trans, mSize);
     mLogo->render(trans);
-    header(trans, _("Settings") + "  \xE2\x80\xBA  " + _("Addons"), _("Addon Store"));
+    header(trans, mSource.empty() ? _("Settings") : _("Addons"), mSource.empty() ? _("Patches And Themes") : mName);
     renderChips(trans, mChips, mChip, mZone == Zone::CHIPS, 40 * s, mSize.x - 40 * s, 124 * s, [this](int i) {
         if (mBusy)
             return;
@@ -338,7 +343,7 @@ void GuiAddonStore::render(const glm::mat4& parentTrans)
         });
     }
     if (count == 0)
-        text(trans, mStores == 0 ? _("No Stores Yet") : _("Nothing Here Yet"), 24 * s, FONT_BOLD, SOFT,
+        text(trans, mStores == 0 ? _("No Addons Yet") : _("Nothing Here Yet"), 24 * s, FONT_BOLD, SOFT,
              365 * s, 320 * s, 0.5f);
 
     // the chosen one
@@ -357,17 +362,18 @@ void GuiAddonStore::render(const glm::mat4& parentTrans)
               18, SOFT, 228, 252);
     }
     else
-        block(mStores == 0 ? _("Add a store's address under Your Stores. Anyone can make a store and share its address.") :
-                             _("Your stores have nothing of this kind for your games."),
+        block(mStores == 0        ? _("Install an addon to see its patches and themes here.") :
+              mSource.empty() ? _("Your addons have nothing of this kind for your games.") :
+                                _("This addon has nothing of this kind for your games."),
               18, SOFT, 186, 200);
-    for (int i {item == nullptr ? 1 : 0}; i < 2; ++i)
+    for (int i {item == nullptr ? 1 : 0}; i < buttons(); ++i)
         button(
             trans,
             i == 1                         ? "" :
             mBusy                          ? "timer" :
             item->state == "Installed"     ? "settings" :
                                              "download",
-            i == 1                     ? _("Your Stores") :
+            i == 1                     ? _("Your Addons") :
             mBusy                      ? _("Downloading...") :
             item->state == "Installed" ? _("Use Or Remove") :
             item->state.empty()        ? _("Install") :
@@ -400,7 +406,7 @@ std::vector<HelpPrompt> GuiAddonStore::getHelpPrompts()
         return prompts;
     const Item* item {chosen()};
     if (mZone == Zone::BUTTONS && mButton == 1)
-        prompts.push_back(HelpPrompt("a", _("your stores")));
+        prompts.push_back(HelpPrompt("a", _("your addons")));
     else if (item != nullptr)
         prompts.push_back(HelpPrompt("a", mZone == Zone::CHIPS         ? _("choose") :
                                           item->state == "Installed" ? _("use or remove") :

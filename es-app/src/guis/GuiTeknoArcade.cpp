@@ -25,6 +25,8 @@
 #include "renderers/Renderer.h"
 #include "components/TextComponent.h"
 #include "guis/GuiAddonStore.h"
+#include "guis/GuiAddons.h"
+#include "guis/GuiPatches.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiDetectDevice.h"
 #include "guis/GuiMsgBox.h"
@@ -444,6 +446,24 @@ bool GuiTeknoArcade::ask(const std::string& page, rapidjson::Document& reply)
     return call("{\"page\":" + jsonQuote(page) + "}", reply);
 }
 
+std::string GuiTeknoArcade::quote(const std::string& text) { return jsonQuote(text); }
+
+std::string GuiTeknoArcade::Asked::message() const
+{
+    return ok ? linesOf(reply) : _("TeknoArcade did not answer. See es_log.txt for the command.");
+}
+
+std::shared_ptr<GuiTeknoArcade::Asked> GuiTeknoArcade::askLater(const std::string& page, const std::string& json)
+{
+    auto asked = std::make_shared<Asked>();
+    // on its own: the page that asked may be closed before the reply is in
+    std::thread([asked, request = "{\"page\":" + jsonQuote(page) + (json.empty() ? "" : "," + json) + "}"] {
+        asked->ok = call(request, asked->reply);
+        asked->done = true;
+    }).detach();
+    return asked;
+}
+
 bool GuiTeknoArcade::act(const std::string& page, const std::string& id, rapidjson::Document& reply)
 {
     return call("{\"page\":" + jsonQuote(page) + ",\"do\":" + jsonQuote(id) + "}", reply);
@@ -521,10 +541,21 @@ void GuiTeknoArcade::set(const std::string& page, const std::vector<Change>& cha
 void GuiTeknoArcade::open(const std::string& page, const std::string& row)
 {
     Window* window {Window::getInstance()};
-    if ((page == "addons/store" || page == "addons/store/themes") && GamePages::active()) {
-        sStale = true;
-        window->pushGui(new GuiAddonStore(page == "addons/store/themes"));
-        return;
+    if (GamePages::active()) {
+        // the pages with a screen of their own; what they change shows on the pages under them
+        GuiComponent* own {nullptr};
+        if (page == "addons/store" || page == "addons/sources")
+            own = new GuiAddons();
+        else if (page == "addons/store/themes")
+            own = new GuiAddonStore(true);
+        else if (page.rfind("romaddons/", 0) == 0 ||
+                 (page.rfind("addons/game/", 0) == 0 && page.find('/', 12) == std::string::npos))
+            own = new GuiPatches(page);
+        if (own != nullptr) {
+            sStale = true;
+            window->pushGui(own);
+            return;
+        }
     }
     if (GamePages::active())
         for (const auto& player : Players::all())

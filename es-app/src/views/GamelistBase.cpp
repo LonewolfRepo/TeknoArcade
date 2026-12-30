@@ -537,6 +537,11 @@ bool GamelistBase::noFolders() const
            !CollectionSystemsManager::getInstance()->isEditing();
 }
 
+int GamelistBase::navTab() const
+{
+    return mRoot->getSystem()->getName() == "favorites" ? GamePages::NAV_FAVORITES : GamePages::NAV_LIBRARY;
+}
+
 bool GamelistBase::pagesInput(InputConfig* config, Input input)
 {
     if (input.value == 0)
@@ -549,38 +554,64 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
     };
     const bool isGame {mPrimary->size() > 0 && getCursor()->getType() == GAME};
 
-    if (sTabsFocused && mWindow->isPointerPress()) {
-        sTabsFocused = false; // the mouse and a finger go to the tabs themselves
+    auto focus = [this](Focus to) {
+        sFocus = to;
         updateHelpPrompts();
+    };
+    const int tab {navTab()};
+    const Focus below {tab == GamePages::NAV_LIBRARY ? Focus::SYSTEMS : Focus::GAMES}; // what the bar is over
+    if (sFocus != Focus::GAMES && mWindow->isPointerPress())
+        focus(Focus::GAMES); // the mouse and a finger go to the bar and the systems themselves
+    if (sFocus == Focus::SYSTEMS && tab != GamePages::NAV_LIBRARY)
+        sFocus = Focus::GAMES; // the favorites have none
+    if (sFocus == Focus::GAMES) {
+        if (!mWindow->isPointerPress() && config->isMappedLike("up", input) && mGrid != nullptr &&
+            !mPrimary->isScrolling() && mPrimary->getCursor() < mGrid->getColumnCount()) {
+            sNavItem = tab;
+            GamePages::sound(SCROLLSOUND);
+            focus(below == Focus::GAMES ? Focus::NAV : below);
+            return true;
+        }
     }
-    if (sTabsFocused) {
-        if (config->isMappedLike("left", input)) {
-            ViewController::getInstance()->goToPrevGamelist();
-            return true;
-        }
-        if (config->isMappedLike("right", input)) {
-            ViewController::getInstance()->goToNextGamelist();
-            return true;
-        }
-        if (config->isMappedLike("up", input))
-            return true;
-        if (config->isMappedLike("down", input) || config->isMappedTo("a", input) ||
-            config->isMappedTo("b", input)) {
-            sTabsFocused = false;
+    else {
+        int dx, dy;
+        const bool moves {GamePages::direction(config, input, dx, dy)};
+        const bool ok {config->isMappedTo("a", input)};
+        if (sFocus == Focus::NAV && (dx != 0 || (ok && sNavItem != tab))) {
+            if (ok) {
+                leave();
+                GamePages::openNav(sNavItem);
+                return true;
+            }
+            GamePages::sound(SCROLLSOUND);
+            sNavItem = GamePages::moveNav(sNavItem, dx);
             updateHelpPrompts();
             return true;
         }
-    }
-    else if (!mWindow->isPointerPress() && config->isMappedLike("up", input) && mGrid != nullptr &&
-             !mPrimary->isScrolling() &&
-             mPrimary->getCursor() < mGrid->getColumnCount()) {
-        sTabsFocused = true;
-        NavigationSounds::getInstance().playThemeNavigationSound(SCROLLSOUND);
-        updateHelpPrompts();
-        return true;
+        if (sFocus == Focus::SYSTEMS && dx != 0) {
+            // to the system beside it, not round and not on to the favorites
+            const auto systems = GamePages::tabs();
+            const auto here = std::find(systems.cbegin(), systems.cend(), mRoot->getSystem());
+            const int place {static_cast<int>(here - systems.cbegin()) + dx};
+            if (place >= 0 && place < static_cast<int>(systems.size()) &&
+                systems[place]->getName() != "favorites") {
+                leave();
+                GamePages::sound(QUICKSYSSELECTSOUND);
+                GamePages::openTab(systems[place]);
+            }
+            return true;
+        }
+        if (moves || ok || config->isMappedTo("b", input)) {
+            if (dy < 0 && sFocus == Focus::NAV)
+                return true;
+            GamePages::sound(SCROLLSOUND);
+            sNavItem = tab;
+            focus(dy < 0 ? Focus::NAV : dy > 0 && sFocus == Focus::NAV ? below : Focus::GAMES);
+            return true;
+        }
     }
 
-    // The tabs hold every system, so there is no systems screen behind this one: back is Home.
+    // The library holds every system, so there is no systems screen behind this one: back is Home.
     if (config->isMappedTo("b", input) && mCursorStack.empty()) {
         leave();
         NavigationSounds::getInstance().playThemeNavigationSound(BACKSOUND);
@@ -1002,7 +1033,7 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                     SystemData* system {(*it)->getSourceFileData()->getSystem()};
                     auto& mark = marks[system]; // one for all of a system's tiles
                     if (mark == nullptr)
-                        mark = GamePages::systemLogo(system, {80 * s, 24 * s});
+                        mark = GamePages::systemLogo(system, {72 * s, 22 * s});
                     if (mark == nullptr)
                         mark = std::make_shared<TextComponent>(GamePages::systemLabel(system),
                                                                Font::get(11 * s, FONT_REG),
@@ -1018,8 +1049,8 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                     if ((*it)->getFavorite()) {
                         auto heart = std::make_shared<ImageComponent>();
                         heart->setLinearInterpolation(true);
-                        heart->setImage(":/graphics/teknoarcade/heart.svg");
-                        heart->setResize(29 * s, 29 * s);
+                        heart->setImage(":/graphics/teknoarcade/heart_badge.svg");
+                        heart->setResize(28 * s, 28 * s);
                         data.heart = heart;
                     }
                     if (copies[*it] > 1) {

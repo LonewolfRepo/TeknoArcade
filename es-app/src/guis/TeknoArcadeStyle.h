@@ -45,6 +45,17 @@ namespace TeknoArcadeStyle
         }
         return text;
     }
+    // the same for a sentence or a name: it gives up its end
+    inline std::string cutText(const std::shared_ptr<Font>& font, const std::string& full, float width)
+    {
+        std::string text {full};
+        for (size_t keep {full.size()}; keep > 0 && font->sizeText(text).x > width;) {
+            while (--keep > 0 && (full[keep] & 0xC0) == 0x80)
+                ; // whole letters only
+            text = full.substr(0, full.find_last_not_of(" ", keep ? keep - 1 : 0) + 1) + "\xE2\x80\xA6";
+        }
+        return text;
+    }
 } // namespace TeknoArcadeStyle
 
 #endif // ES_APP_GUIS_TEKNOARCADE_STYLE_H
