@@ -26,7 +26,7 @@
 #include "components/TextComponent.h"
 #include "guis/GuiAddonStore.h"
 #include "guis/GuiGamePages.h"
-#include "guis/GuiMenu.h"
+#include "guis/GuiDetectDevice.h"
 #include "guis/GuiMsgBox.h"
 #include "guis/GuiPicturePicker.h"
 #include "guis/GuiScraperMulti.h"
@@ -284,6 +284,145 @@ namespace
         return panel;
     }
 
+    // The menu's own settings, kept in its es_settings.xml and not by TeknoArcade: rows whose id
+    // is "menu:" and the setting's name, added to TeknoArcade's pages.
+    const std::string OWN_ROW {"menu:"};
+
+    bool isOwnRow(const std::string& id) { return Utils::String::startsWith(id, OWN_ROW); }
+
+    std::string ownRows(const std::string& page)
+    {
+        rapidjson::StringBuffer buffer;
+        rapidjson::Writer<rapidjson::StringBuffer> json {buffer};
+        auto settings = Settings::getInstance();
+        auto start = [&](const std::string& id, const char* type, const std::string& label,
+                         const std::string& help, const char* icon) {
+            json.StartObject();
+            for (auto& [key, text] : std::vector<std::pair<const char*, std::string>> {
+                     {"id", id}, {"type", type}, {"label", label}, {"help", help}, {"icon", icon}}) {
+                json.Key(key);
+                json.String(text.c_str());
+            }
+        };
+        auto toggle = [&](const char* name, const std::string& label, const std::string& help,
+                          const char* icon) {
+            start(OWN_ROW + name, "switch", label, help, icon);
+            json.Key("value");
+            json.Bool(settings->getBool(name));
+            json.EndObject();
+        };
+        auto choice = [&](const char* name, const std::string& label, const std::string& help,
+                          const char* icon, const std::string& value,
+                          std::vector<std::pair<std::string, std::string>> choices) {
+            if (std::none_of(choices.cbegin(), choices.cend(),
+                             [&](auto& c) { return c.first == value; }))
+                choices.push_back({value, value}); // typed into the settings file: shown, not lost
+            start(OWN_ROW + name, "choice", label, help, icon);
+            json.Key("value");
+            json.String(value.c_str());
+            json.Key("choices");
+            json.StartArray();
+            for (auto& [id, shown] : choices) {
+                json.StartArray();
+                json.String(id.c_str());
+                json.String(shown.c_str());
+                json.EndArray();
+            }
+            json.EndArray();
+            json.EndObject();
+        };
+        auto text = [&](const char* name, const std::string& label, const std::string& help) {
+            start(OWN_ROW + name, "text", label, help, "tune");
+            json.Key("value");
+            json.String(settings->getString(name).c_str());
+            json.EndObject();
+        };
+        auto header = [&](const char* id, const std::string& label) {
+            start(id, "header", label, "", "");
+            json.EndObject();
+        };
+        json.StartArray();
+        if (page == "menu") {
+            toggle("DisplayClock", _("Show Clock"), _("The time, at the top of Home"), "timer");
+            header("h-screensaver", _("Screensaver"));
+            choice("ScreensaverTimer", _("Start After"),
+                   _("Rests the screen when nobody touches the controls"), "timer",
+                   std::to_string(settings->getInt("ScreensaverTimer")),
+                   {{"0", _("Never")},
+                    {"60000", _("1 Minute")},
+                    {"300000", _("5 Minutes")},
+                    {"600000", _("10 Minutes")},
+                    {"1800000", _("30 Minutes")}});
+            choice("ScreensaverType", _("Show"),
+                   _("What the screen shows meanwhile. Pictures and videos come from your games."),
+                   "photo_library", settings->getString("ScreensaverType"),
+                   {{"dim", _("A Dimmed Menu")},
+                    {"black", _("A Black Screen")},
+                    {"slideshow", _("Game Pictures")},
+                    {"video", _("Game Videos")}});
+        }
+        else if (page == "display") {
+            header("h-screen", _("Screen"));
+            const int monitors {SDL_GetNumVideoDisplays()};
+            if (monitors > 1) {
+                std::vector<std::pair<std::string, std::string>> choices;
+                for (int i {0}; i < monitors; ++i) {
+                    const char* name {SDL_GetDisplayName(i)};
+                    choices.push_back({std::to_string(i + 1), std::to_string(i + 1) + (name ? ": " + std::string {name} : "")});
+                }
+                choice("DisplayIndex", _("Monitor"),
+                       _("The screen TeknoArcade opens on, from its next start"), "tv",
+                       std::to_string(settings->getInt("DisplayIndex")), choices);
+            }
+            choice("ScreenRotate", _("Turn The Menu"),
+                   _("For a monitor mounted on its side or upside down, from the next start"),
+                   "sync_alt", std::to_string(settings->getInt("ScreenRotate")),
+                   {{"0", _("Not Turned")}, {"90", "90°"}, {"180", "180°"}, {"270", "270°"}});
+        }
+        else if (page == "sound") {
+            header("h-menu", _("The Menu"));
+            toggle("NavigationSounds", _("Menu Sounds"), _("Clicks when you move and choose"),
+                   "volume_up");
+            std::vector<std::pair<std::string, std::string>> steps;
+            for (int v {10}; v <= 100; v += 10)
+                steps.push_back({std::to_string(v), std::to_string(v) + "%"});
+            choice("SoundVolumeNavigation", _("Menu Volume"), _("How loud the menu's clicks are"),
+                   "volume_up", std::to_string(settings->getInt("SoundVolumeNavigation")), steps);
+        }
+        else if (page == "controls") {
+            header("h-menu", _("The Menu"));
+            start("menu-buttons", "action", _("Menu Buttons"),
+                  _("Which buttons move around, choose and go back in TeknoArcade itself. Games "
+                    "keep their own."),
+                  "sports_esports");
+            json.EndObject();
+        }
+        else if (page == "library/logos") {
+            header("h-account", _("Your ScreenScraper Account"));
+            toggle("ScraperUseAccountScreenScraper", _("Use My Account"),
+                   _("A free account at screenscraper.fr makes these downloads faster"), "people");
+            text("ScraperUsernameScreenScraper", _("Name"), _("Your ScreenScraper user name"));
+            text("ScraperPasswordScreenScraper", _("Password"),
+                 _("Kept on this PC, in the menu's settings file"));
+        }
+        json.EndArray();
+        return buffer.GetString();
+    }
+
+    void saveOwnRow(const std::string& id, const std::string& value)
+    {
+        const std::string name {id.substr(OWN_ROW.size())};
+        auto settings = Settings::getInstance();
+        if (name == "DisplayClock" || name == "NavigationSounds" ||
+            name == "ScraperUseAccountScreenScraper")
+            settings->setBool(name, value == "true");
+        else if (name == "ScreensaverType" || Utils::String::startsWith(name, "Scraper"))
+            settings->setString(name, value);
+        else
+            settings->setInt(name, std::atoi(value.c_str()));
+        settings->saveFile();
+    }
+
     struct PanelButton {
         const char* id;
         float x, y;
@@ -323,7 +462,8 @@ void GuiTeknoArcade::open(const std::string& page)
     rapidjson::Document reply;
     if (!ask(page, reply)) {
         Window::getInstance()->pushGui(
-            new GuiMsgBox(_("TEKNOARCADE DID NOT ANSWER. SEE ES_LOG.TXT FOR THE COMMAND.")));
+            new GuiMsgBox(_("TeknoArcade did not answer. See es_log.txt for the command."), _("OK"),
+                          nullptr, _("QUIT"), [] { Utils::Platform::quitES(); }));
         return;
     }
     auto gui = new GuiTeknoArcade(page);
@@ -455,12 +595,13 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
     if (reply.HasMember("rows") && reply["rows"].IsArray())
         for (auto& r : reply["rows"].GetArray())
             add(r);
-    if (mPage.empty() && GamePages::active()) {
-        // Start opens this page there, so the menu it had before and Quit are its last rows.
+    rapidjson::Document own;
+    own.Parse(ownRows(mPage).c_str());
+    for (auto& r : own.GetArray())
+        add(r);
+    if (mPage.empty()) {
         rapidjson::Document last;
-        last.Parse(R"([{"id": "es-de-menu", "type": "action", "label": "Menu Options",
-            "help": "The menu's look, sounds and game lists", "icon": "tune"},
-            {"id": "quit", "type": "action", "label": "Quit TeknoArcade",
+        last.Parse(R"([{"id": "quit", "type": "action", "label": "Quit TeknoArcade",
             "help": "Close the menu and go back to the desktop", "icon": "power",
             "confirm": "Quit TeknoArcade?"}])");
         for (auto& r : last.GetArray())
@@ -476,7 +617,8 @@ void GuiTeknoArcade::showValue(Row& row)
     if (row.type == "choice" && !row.choices.empty())
         text = "<  " + row.choices[row.choice].second + "  >";
     else if (row.type != "switch" && row.type != "choice" && row.type != "header")
-        text = row.value; // the short state; help goes beside
+        text = row.id == "menu:ScraperPasswordScreenScraper" && !row.value.empty() ? "••••••" :
+                                                                                     row.value;
     const bool isCursor {!mRows.empty() && &row == &mRows[mCursor]};
     if (isCursor && mMode == Mode::CAPTURE)
         text = row.type == "calibrate" ?
@@ -599,6 +741,8 @@ void GuiTeknoArcade::sendChanges()
 {
     std::string set;
     for (auto& row : mRows) {
+        if (isOwnRow(row.id))
+            continue; // saved as it changes
         std::string now;
         if (row.type == "switch")
             now = row.on ? "true" : "false";
@@ -671,6 +815,8 @@ void GuiTeknoArcade::accept()
                 for (auto& r : mRows)
                     if (r.id == id) {
                         r.value = value;
+                        if (isOwnRow(id))
+                            saveOwnRow(id, value);
                         showValue(r);
                     }
             },
@@ -700,6 +846,9 @@ void GuiTeknoArcade::change(int dir)
         row.choice = (row.choice + row.choices.size() + dir) % row.choices.size();
     else
         return;
+    if (isOwnRow(row.id))
+        saveOwnRow(row.id, row.type == "switch" ? (row.on ? "true" : "false") :
+                                                  row.choices[row.choice].first);
     showValue(row);
 }
 
@@ -707,8 +856,8 @@ void GuiTeknoArcade::doAction(const std::string& id,
                               const std::string& valueJson,
                               const std::string& busy)
 {
-    if (id == "es-de-menu") {
-        mWindow->pushGui(new GuiMenu);
+    if (id == "menu-buttons") {
+        mWindow->pushGui(new GuiDetectDevice(false, false, nullptr));
         return;
     }
     if (id == "quit") {

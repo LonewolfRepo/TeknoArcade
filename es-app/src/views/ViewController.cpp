@@ -12,7 +12,6 @@
 
 #include "views/ViewController.h"
 
-#include "ApplicationUpdater.h"
 #include "AudioManager.h"
 #include "CollectionSystemsManager.h"
 #include "FileFilterIndex.h"
@@ -29,14 +28,9 @@
 #include "animations/Animation.h"
 #include "animations/LambdaAnimation.h"
 #include "animations/MoveCameraAnimation.h"
-#include "guis/GuiApplicationUpdater.h"
-#include "guis/GuiGameImporter.h"
-#include "guis/GuiMenu.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiHome.h"
 #include "guis/GuiTeknoArcade.h"
-#include "guis/GuiTextEditKeyboardPopup.h"
-#include "guis/GuiTextEditPopup.h"
 #include "utils/LocalizationUtil.h"
 #include "views/GamelistView.h"
 #include "views/SystemView.h"
@@ -247,148 +241,12 @@ void ViewController::invalidSystemsFileDialog()
 
 void ViewController::noGamesDialog()
 {
-#if defined(__ANDROID__) || defined(__IOS__)
-    mNoGamesErrorMessage = _("NO GAME FILES WERE FOUND. EITHER IMPORT SOME GAMES OR "
-                             "PLACE THEM MANUALLY IN THE CONFIGURED ROM DIRECTORY. "
-                             "OPTIONALLY YOU CAN GENERATE THE ROM DIRECTORY STRUCTURE "
-                             "WHICH WILL CREATE A TEXT FILE FOR EACH SYSTEM PROVIDING "
-                             "SOME INFORMATION SUCH AS THE SUPPORTED FILE EXTENSIONS. "
-                             "THIS IS THE CONFIGURED ROM DIRECTORY:\n");
-#else
-    mNoGamesErrorMessage = _("NO GAME FILES WERE FOUND. EITHER IMPORT SOME GAMES OR "
-                             "PLACE THEM MANUALLY IN THE CURRENTLY CONFIGURED ROM "
-                             "DIRECTORY. YOU CAN ALSO CHANGE THE ROM PATH AND "
-                             "OPTIONALLY GENERATE THE ROM DIRECTORY STRUCTURE "
-                             "WHICH WILL CREATE A TEXT FILE FOR EACH SYSTEM PROVIDING "
-                             "SOME INFORMATION SUCH AS THE SUPPORTED FILE EXTENSIONS. "
-                             "THIS IS THE CONFIGURED ROM DIRECTORY:\n");
-#endif
-
-#if defined(_WIN64)
-    mRomDirectory = Utils::String::replace(FileData::getROMDirectory(), "/", "\\");
-#else
-    mRomDirectory = FileData::getROMDirectory();
-#endif
-
-    auto gameImporterUpdateFunc = [&]() {
-        delete mNoGamesMessageBox;
-        ViewController::getInstance()->rescanROMDirectory();
-    };
-
-#if defined(__ANDROID__) || defined(__IOS__)
     mNoGamesMessageBox = new GuiMsgBox(
-        mNoGamesErrorMessage + mRomDirectory, _("IMPORT"),
-        [this, gameImporterUpdateFunc] {
-            mWindow->pushGui(new GuiGameImporter(_("GAME IMPORTER"), gameImporterUpdateFunc));
-        },
-#else
-    mNoGamesMessageBox = new GuiMsgBox(
-        mNoGamesErrorMessage + mRomDirectory, _("IMPORT"),
-        [this, gameImporterUpdateFunc] {
-            mWindow->pushGui(new GuiGameImporter(_("GAME IMPORTER"), gameImporterUpdateFunc));
-        },
-        _("CHANGE"),
+        _("No games yet. Add a folder with your games in Settings, then look again."),
+        _("SETTINGS"), [] { GuiTeknoArcade::open("library"); }, _("LOOK AGAIN"),
         [this] {
-            std::string currentROMDirectory;
-#if defined(_WIN64)
-            currentROMDirectory = Utils::String::replace(FileData::getROMDirectory(), "/", "\\");
-#else
-            currentROMDirectory = FileData::getROMDirectory();
-#endif
-            if (Settings::getInstance()->getBool("VirtualKeyboard")) {
-                mWindow->pushGui(new GuiTextEditKeyboardPopup(
-                    0.0f, _("ENTER ROM DIRECTORY PATH"), currentROMDirectory,
-                    [this, currentROMDirectory](const std::string& newROMDirectory) {
-                        if (currentROMDirectory != newROMDirectory) {
-                            Settings::getInstance()->setString(
-                                "ROMDirectory", Utils::String::trim(newROMDirectory));
-                            Settings::getInstance()->saveFile();
-#if defined(_WIN64)
-                            mRomDirectory =
-                                Utils::String::replace(FileData::getROMDirectory(), "/", "\\");
-#else
-                            mRomDirectory = FileData::getROMDirectory();
-#endif
-                            mNoGamesMessageBox->changeText(mNoGamesErrorMessage + mRomDirectory);
-                            mWindow->pushGui(new GuiMsgBox(
-                                _("ROM DIRECTORY SETTING SAVED, RESTART "
-                                  "THE APPLICATION TO RESCAN THE SYSTEMS"),
-                                _("OK"), nullptr, "", nullptr, "", nullptr, "", nullptr, nullptr,
-                                true, true,
-                                (mRenderer->getIsVerticalOrientation() ?
-                                     0.66f :
-                                     0.42f * (1.778f / mRenderer->getScreenAspectRatio()))));
-                        }
-                    },
-                    false, _("SAVE"), _("SAVE CHANGES?"), _("Currently configured path:"),
-                    currentROMDirectory, _("LOAD CURRENTLY CONFIGURED PATH"),
-                    _("CLEAR (LEAVE BLANK TO RESET TO DEFAULT PATH)")));
-            }
-            else {
-                mWindow->pushGui(new GuiTextEditPopup(
-                    _("ENTER ROM DIRECTORY PATH"), currentROMDirectory,
-                    [this](const std::string& newROMDirectory) {
-                        Settings::getInstance()->setString("ROMDirectory",
-                                                           Utils::String::trim(newROMDirectory));
-                        Settings::getInstance()->saveFile();
-#if defined(_WIN64)
-                        mRomDirectory =
-                            Utils::String::replace(FileData::getROMDirectory(), "/", "\\");
-#else
-                        mRomDirectory = FileData::getROMDirectory();
-#endif
-                        mNoGamesMessageBox->changeText(mNoGamesErrorMessage + mRomDirectory);
-                        mWindow->pushGui(new GuiMsgBox(
-                            _("ROM DIRECTORY SETTING SAVED, RESTART "
-                              "THE APPLICATION TO RESCAN THE SYSTEMS"),
-                            _("OK"), nullptr, "", nullptr, "", nullptr, "", nullptr, nullptr, true,
-                            true,
-                            (mRenderer->getIsVerticalOrientation() ?
-                                 0.66f :
-                                 0.42f * (1.778f / mRenderer->getScreenAspectRatio()))));
-                    },
-                    false, _("SAVE"), _("SAVE CHANGES?"), _("Currently configured path:"),
-                    currentROMDirectory, _("LOAD CURRENTLY CONFIGURED PATH"),
-                    _("CLEAR (LEAVE BLANK TO RESET TO DEFAULT PATH)")));
-            }
-        },
-#endif // __ANDROID__
-        _("CREATE"),
-        [this] {
-            mWindow->pushGui(new GuiMsgBox(
-                _("THIS WILL CREATE DIRECTORIES FOR ALL THE "
-                  "GAME SYSTEMS DEFINED IN es_systems.xml\n\n"
-                  "THIS MAY CREATE A LOT OF FOLDERS SO IT'S "
-                  "ADVISED TO REMOVE THE ONES YOU DON'T NEED"),
-                _("PROCEED"),
-                [this] {
-                    if (!SystemData::createSystemDirectories()) {
-                        mWindow->pushGui(new GuiMsgBox(
-                            _("THE SYSTEM DIRECTORIES WERE SUCCESSFULLY "
-                              "GENERATED, EXIT THE APPLICATION AND PLACE "
-                              "YOUR GAMES IN THE NEW FOLDERS"),
-                            _("OK"), nullptr, "", nullptr, "", nullptr, "", nullptr, nullptr, true,
-                            true,
-                            (mRenderer->getIsVerticalOrientation() ?
-                                 0.74f :
-                                 0.46f * (1.778f / mRenderer->getScreenAspectRatio()))));
-                    }
-                    else {
-                        mWindow->pushGui(new GuiMsgBox(
-                            _("ERROR CREATING THE SYSTEM DIRECTORIES, "
-                              "PERMISSION PROBLEMS OR DISK FULL?\n\n"
-                              "SEE THE LOG FILE FOR MORE DETAILS"),
-                            _("OK"), nullptr, "", nullptr, "", nullptr, "", nullptr, nullptr, true,
-                            true,
-                            (mRenderer->getIsVerticalOrientation() ?
-                                 0.75f :
-                                 0.47f * (1.778f / mRenderer->getScreenAspectRatio()))));
-                    }
-                },
-                _("CANCEL"), nullptr, "", nullptr, "", nullptr, nullptr, false, true,
-                (mRenderer->getIsVerticalOrientation() ?
-                     0.78f :
-                     0.50f * (1.778f / mRenderer->getScreenAspectRatio()))));
+            delete mNoGamesMessageBox;
+            ViewController::getInstance()->rescanROMDirectory();
         },
         _("QUIT"),
         [] {
@@ -396,17 +254,10 @@ void ViewController::noGamesDialog()
             quit.type = SDL_QUIT;
             SDL_PushEvent(&quit);
         },
-#if defined(__ANDROID__) || defined(__IOS__)
         "", nullptr, nullptr, true, false,
         (mRenderer->getIsVerticalOrientation() ?
              0.90f :
-             0.58f * (1.778f / mRenderer->getScreenAspectRatio())));
-#else
-        nullptr, true, false,
-        (mRenderer->getIsVerticalOrientation() ?
-             0.90f :
              0.62f * (1.778f / mRenderer->getScreenAspectRatio())));
-#endif
 
     mWindow->pushGui(mNoGamesMessageBox);
 }
@@ -414,89 +265,13 @@ void ViewController::noGamesDialog()
 void ViewController::invalidAlternativeEmulatorDialog()
 {
     cancelViewTransitions();
-    mWindow->pushGui(new GuiMsgBox(_("AT LEAST ONE OF YOUR SYSTEMS HAS AN "
-                                     "INVALID ALTERNATIVE EMULATOR CONFIGURED "
-                                     "WITH NO MATCHING ENTRY IN THE SYSTEMS "
-                                     "CONFIGURATION FILE, PLEASE REVIEW YOUR "
-                                     "SETUP USING THE 'ALTERNATIVE EMULATORS' "
-                                     "INTERFACE IN THE 'OTHER SETTINGS' MENU"),
+    mWindow->pushGui(new GuiMsgBox(_("One of your systems names an emulator that TeknoArcade doesn't "
+                                     "know. See es_log.txt for which."),
                                    _("OK"), nullptr, "", nullptr, "", nullptr, "", nullptr, nullptr,
                                    true, true,
                                    (mRenderer->getIsVerticalOrientation() ?
                                         0.70f :
                                         0.45f * (1.778f / mRenderer->getScreenAspectRatio()))));
-}
-
-void ViewController::updateAvailableDialog()
-{
-    cancelViewTransitions();
-
-    std::string results {ApplicationUpdater::getInstance().getResultsString()};
-    ApplicationUpdater::Package package {ApplicationUpdater::getInstance().getPackageInfo()};
-
-    if (package.name != "") {
-        LOG(LogDebug) << "ViewController::updateAvailableDialog(): Package filename \""
-                      << package.filename << "\"";
-        LOG(LogDebug) << "ViewController::updateAvailableDialog(): Package url \"" << package.url
-                      << "\"";
-        LOG(LogDebug) << "ViewController::updateAvailableDialog(): Package md5 \"" << package.md5
-                      << "\"";
-
-        mWindow->pushGui(new GuiMsgBox(
-            results, _("UPDATE"),
-            [this, package] {
-                mWindow->pushGui(new GuiApplicationUpdater());
-
-                if (package.name != "LinuxAppImage" && package.name != "LinuxSteamDeckAppImage") {
-                    std::string upgradeMessage;
-                    if (package.name == "WindowsPortable") {
-                        upgradeMessage =
-                            _("THE APPLICATION UPDATER WILL DOWNLOAD THE LATEST PORTABLE WINDOWS "
-                              "RELEASE FOR YOU, BUT YOU WILL NEED TO MANUALLY PERFORM THE UPGRADE. "
-                              "SEE THE README.TXT FILE INSIDE THE DOWNLOADED ZIP FILE FOR "
-                              "INSTRUCTIONS ON HOW THIS IS ACCOMPLISHED. AS IS ALSO DESCRIBED IN "
-                              "THAT DOCUMENT, NEVER UNPACK A NEW RELEASE ON TOP OF AN OLD "
-                              "INSTALLATION AS THAT MAY BREAK THE APPLICATION.");
-                    }
-                    else if (package.name == "WindowsInstaller") {
-                        upgradeMessage =
-                            _("THE APPLICATION UPDATER WILL DOWNLOAD THE LATEST WINDOWS INSTALLER "
-                              "RELEASE FOR YOU, BUT YOU WILL NEED TO MANUALLY RUN IT TO PERFORM "
-                              "THE UPGRADE. WHEN DOING THIS, MAKE SURE THAT YOU ANSWER YES TO THE "
-                              "QUESTION OF WHETHER TO UNINSTALL THE OLD VERSION, OR YOU MAY "
-                              "END UP WITH A BROKEN SETUP.");
-                    }
-                    else if (package.name == "macOSApple" || package.name == "macOSIntel") {
-                        upgradeMessage =
-                            _("THE APPLICATION UPDATER WILL DOWNLOAD THE LATEST RELEASE FOR "
-                              "YOU, BUT YOU WILL NEED TO MANUALLY INSTALL THE DMG FILE TO PERFORM "
-                              "THE UPGRADE.");
-                    }
-                    mWindow->pushGui(new GuiMsgBox(
-                        upgradeMessage.c_str(), _("OK"), [] {}, "", nullptr, "", nullptr, "",
-                        nullptr, nullptr, true, true,
-                        (mRenderer->getIsVerticalOrientation() ?
-                             0.85f :
-                             0.535f * (1.778f / mRenderer->getScreenAspectRatio()))));
-                }
-            },
-            _("CANCEL"),
-            [] {
-                HttpReq::cleanupCurlMulti();
-                return;
-            },
-            "", nullptr, "", nullptr, nullptr, true, true,
-            (mRenderer->getIsVerticalOrientation() ?
-                 0.70f :
-                 0.45f * (1.778f / mRenderer->getScreenAspectRatio()))));
-    }
-    else {
-        mWindow->pushGui(new GuiMsgBox(results, _("OK"), nullptr, "", nullptr, "", nullptr, "",
-                                       nullptr, nullptr, true, true,
-                                       (mRenderer->getIsVerticalOrientation() ?
-                                            0.70f :
-                                            0.45f * (1.778f / mRenderer->getScreenAspectRatio()))));
-    }
 }
 
 void ViewController::goToStart(bool playTransition)
@@ -1329,39 +1104,10 @@ bool ViewController::input(InputConfig* config, Input input)
           !Settings::getInstance()->getBool("EnableMenuKidMode")) &&
         config->isMappedTo("start", input) && input.value != 0 && mCurrentView != nullptr) {
 
-        if (GamePages::active() && !CollectionSystemsManager::getInstance()->isEditing() &&
-            !Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
-            mCurrentView->stopListScrolling();
-            mCurrentView->pauseViewVideos();
-            cancelViewTransitions();
-            GuiTeknoArcade::open("");
-            return true;
-        }
-
-        setHelpComponentsVisibility(false);
-
-        // If we don't stop the scrolling here, it will continue to
-        // run after closing the menu.
-        if (mSystemListView->isScrolling())
-            mSystemListView->stopScrolling();
-        // Finish the animation too, so that it doesn't continue
-        // to play when we've closed the menu.
-        if (mSystemListView->isSystemAnimationPlaying(0))
-            mSystemListView->finishSystemAnimation(0);
-        // Stop the gamelist scrolling as well as it would otherwise continue to run after
-        // closing the menu.
         mCurrentView->stopListScrolling();
-        // Pause all videos as they would otherwise continue to play beneath the menu.
         mCurrentView->pauseViewVideos();
-        mCurrentView->stopGamelistFadeAnimations();
-
-        mWindow->setAllowTextScrolling(false);
-        mWindow->setAllowFileAnimation(false);
-
-        // Finally, if the camera is currently moving, reset its position.
         cancelViewTransitions();
-
-        mWindow->pushGui(new GuiMenu);
+        GuiTeknoArcade::open("");
         return true;
     }
 

@@ -18,7 +18,6 @@
 #include "Window.h"
 #include "components/TextComponent.h"
 #include "guis/GuiGamePages.h"
-#include "guis/GuiMenu.h"
 #include "guis/GuiMsgBox.h"
 #include "guis/GuiPicturePicker.h"
 #include "guis/GuiTeknoArcade.h"
@@ -444,10 +443,7 @@ bool GuiHome::input(InputConfig* config, Input input)
         mWindow->pushGui(new GuiGameSearch());
     }
     else if (config->isMappedTo("start", input)) {
-        if (Settings::getInstance()->getString("TeknoArcadeCommand").empty())
-            mWindow->pushGui(new GuiMenu);
-        else
-            GuiTeknoArcade::open("");
+        GuiTeknoArcade::open("");
     }
     return true;
 }

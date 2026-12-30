@@ -39,7 +39,6 @@ public:
     void invalidSystemsFileDialog();
     void noGamesDialog();
     void invalidAlternativeEmulatorDialog();
-    void updateAvailableDialog();
 
     // Try to completely populate the GamelistView map.
     // Caches things so there's no pauses during transitions.
@@ -177,8 +176,6 @@ private:
     void launch(FileData* game);
 
     Renderer* mRenderer;
-    std::string mNoGamesErrorMessage;
-    std::string mRomDirectory;
     GuiMsgBox* mNoGamesMessageBox;
 
     void playViewTransition(ViewTransition transitionType, bool instant = false);

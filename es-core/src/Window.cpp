@@ -844,7 +844,8 @@ void Window::render()
     if (mTimeSinceLastInput >= screensaverTimer && screensaverTimer != 0) {
         // If the media viewer or PDF viewer is running, or if a menu is open, then reset the
         // screensaver timer so that the screensaver won't start.
-        if (mRenderMediaViewer || mRenderPDFViewer || mGuiStack.front() != mGuiStack.back())
+        if (mRenderMediaViewer || mRenderPDFViewer ||
+            (mGuiStack.front() != mGuiStack.back() && !mGuiStack.back()->allowsScreensaver()))
             mTimeSinceLastInput = 0;
         // If a game has been launched, reset the screensaver timer as we don't want to start
         // the screensaver in the background when running a game.

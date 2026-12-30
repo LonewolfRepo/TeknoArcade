@@ -47,6 +47,7 @@ public:
     bool input(InputConfig* config, Input input) override;
     void render(const glm::mat4& parentTrans) override;
     void update(int deltaTime) override;
+    bool allowsScreensaver() override { return true; }
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:

@@ -37,7 +37,6 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/CMake/Utils
 # Define the options.
 option(GL "Set to ON if targeting Desktop OpenGL" ON)
 option(GLES "Set to ON if targeting OpenGL ES" OFF)
-option(APPLICATION_UPDATER "Set to OFF to build without the application updater" ON)
 option(COMPILE_LOCALIZATIONS "Set to OFF to skip compilation of localization message catalogs" ON)
 option(APPIMAGE_BUILD "Set to ON when building as an AppImage" OFF)
 option(AUR_BUILD "Set to ON when building for the AUR" OFF)
@@ -225,7 +224,7 @@ if(EMSCRIPTEN)
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -s INITIAL_MEMORY=33554432 -s ALLOW_MEMORY_GROWTH=1 -s WASM=1 -s ASSERTIONS=1 -s EXIT_RUNTIME=1 -s USE_SDL=2 \
                                 -pthread -s PTHREAD_POOL_SIZE=4 -s DEMANGLE_SUPPORT=1 -s USE_WEBGL2=1 -s FULL_ES3=1 -s ERROR_ON_UNDEFINED_SYMBOLS=1 -s ASYNCIFY \
                                 --preload-file ${PROJECT_SOURCE_DIR}/resources@/home/web_user/ES-DE/resources/ \
-                                --preload-file ${PROJECT_SOURCE_DIR}/themes/slate-es-de@/home/web_user/ES-DE/themes/slate-es-de/ \
+                                --preload-file ${PROJECT_SOURCE_DIR}/themes/teknoarcade-es-de@/home/web_user/ES-DE/themes/teknoarcade-es-de/ \
                                 --preload-file ${PROJECT_SOURCE_DIR}/ROMs@/home/web_user/ROMs/")
 endif()
 
@@ -354,16 +353,6 @@ if(DEINIT_ON_LAUNCH)
     else()
         message(FATAL_ERROR "-- Deinitialization on game launch can only be used on Linux and FreeBSD")
     endif()
-endif()
-
-if(AUR_BUILD OR FLATPAK_BUILD OR RETRODECK OR HAIKU OR IOS OR CMAKE_SYSTEM_NAME MATCHES FreeBSD)
-    set(APPLICATION_UPDATER OFF)
-endif()
-
-if(APPLICATION_UPDATER)
-    add_compile_definitions(APPLICATION_UPDATER)
-else()
-    message("-- Building without application updater")
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES Linux AND CMAKE_SYSTEM_PROCESSOR MATCHES aarch64 AND NOT ANDROID)

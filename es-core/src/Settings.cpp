@@ -161,7 +161,7 @@ void Settings::setDefaults()
     mBoolMap["ScraperRegionFallback"] = {true, true};
 
     // UI settings.
-    mStringMap["Theme"] = {"linear-es-de", "linear-es-de"};
+    mStringMap["Theme"] = {"teknoarcade-es-de", "teknoarcade-es-de"};
     mStringMap["ThemeVariant"] = {"", ""};
     mStringMap["ThemeColorScheme"] = {"", ""};
     mStringMap["ThemeFontSize"] = {"", ""};
@@ -283,10 +283,7 @@ void Settings::setDefaults()
     mStringMap["KeyboardQuitShortcut"] = {"AltF4", "AltF4"};
 #endif
     mStringMap["SaveGamelistsMode"] = {"always", "always"};
-    mStringMap["ApplicationUpdaterFrequency"] = {"always", "always"};
-    mStringMap["ApplicationUpdaterDownloadDirectory"] = {"", ""};
 #if !defined(__ANDROID__)
-    mBoolMap["ApplicationUpdaterPrereleases"] = {false, false};
 #endif
 #if defined(_WIN64)
     mBoolMap["HideTaskbar"] = {false, false};
@@ -396,7 +393,6 @@ void Settings::setDefaults()
     //
 
     mIntMap["ApplicationRelease"] = {0, 0};
-    mStringMap["ApplicationUpdaterLastCheck"] = {"", ""};
     mStringMap["DetectedLocale"] = {"", ""};
     mBoolMap["PortableMode"] = {false, false};
     mBoolMap["DebugFlag"] = {false, false};
@@ -496,6 +492,8 @@ void Settings::loadFile()
         setFloat(node.attribute("name").as_string(), node.attribute("value").as_float());
     for (pugi::xml_node node {doc.child("string")}; node; node = node.next_sibling("string"))
         setString(node.attribute("name").as_string(), node.attribute("value").as_string());
+
+    setString("Theme", "teknoarcade-es-de"); // the only one: a settings file from ES-DE may name another
 }
 
 // Macro to create the get and set functions for the various data types.

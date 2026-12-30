@@ -12,10 +12,10 @@
 //  starts listening to SDL events.
 //
 
-#include "ApplicationUpdater.h"
 #include "ApplicationVersion.h"
 #include "AudioManager.h"
 #include "CollectionSystemsManager.h"
+#include "HttpReq.h"
 #include "InputManager.h"
 #include "Log.h"
 #include "MameNames.h"
@@ -73,9 +73,6 @@ namespace
     bool blockInput {false};
 #endif
 
-#if defined(APPLICATION_UPDATER)
-    bool noUpdateCheck {false};
-#endif
     bool forceInputConfig {false};
     bool createSystemDirectories {false};
     bool settingsNeedSaving {false};
@@ -354,11 +351,6 @@ bool parseArguments(const std::vector<std::string>& arguments)
         else if (arguments[i] == "--no-splash") {
             Settings::getInstance()->setBool("SplashScreen", false);
         }
-#if defined(APPLICATION_UPDATER)
-        else if (arguments[i] == "--no-update-check") {
-            noUpdateCheck = true;
-        }
-#endif
         else if (arguments[i] == "--gamelist-only") {
             Settings::getInstance()->setBool("ParseGamelistOnly", true);
             settingsNeedSaving = true;
@@ -417,9 +409,6 @@ bool parseArguments(const std::vector<std::string>& arguments)
 "  --anti-aliasing [0, 2 or 4]           Set MSAA anti-aliasing to disabled, 2x or 4x\n"
 #endif
 "  --no-splash                           Don't show the splash screen during startup\n"
-#if defined(APPLICATION_UPDATER)
-"  --no-update-check                     Don't check for application updates during startup\n"
-#endif
 "  --gamelist-only                       Skip automatic game search, only read from gamelist.xml\n"
 "  --ignore-gamelist                     Ignore the gamelist.xml files\n"
 "  --show-hidden-files                   Show hidden files and folders\n"
@@ -1110,10 +1099,6 @@ int main(int argc, char* argv[])
     }
 #endif
 
-#if defined(APPLICATION_UPDATER)
-    if (!noUpdateCheck)
-        ApplicationUpdater::getInstance().checkForUpdates();
-#endif
 
     window->pushGui(ViewController::getInstance());
 
@@ -1224,12 +1209,6 @@ int main(int argc, char* argv[])
 
         lastTime = SDL_GetTicks();
 
-#if defined(APPLICATION_UPDATER)
-        if (ApplicationUpdater::getInstance().getResults())
-            ViewController::getInstance()->updateAvailableDialog();
-        else
-            HttpReq::cleanupCurlMulti();
-#endif
 
 #if defined(_WIN64)
         if (Settings::getInstance()->getBool("PortableMode")) {

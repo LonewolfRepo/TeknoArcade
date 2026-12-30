@@ -86,6 +86,8 @@ public:
     virtual bool input(InputConfig* config, Input input);
     // TeknoArcade: false while a key or button is being captured, when a click must not press one.
     virtual bool takesPointer() { return true; }
+    // false: the screensaver waits while this screen is open
+    virtual bool allowsScreensaver() { return false; }
 
     // Called when time passes.
     // Default implementation calls updateSelf(deltaTime) and updateChildren(deltaTime).

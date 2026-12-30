@@ -10,7 +10,6 @@
 project(es-de)
 
 set(ES_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/ApplicationUpdater.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/CollectionSystemsManager.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FileData.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FileFilterIndex.h
@@ -27,23 +26,13 @@ set(ES_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/VolumeControl.h
 
     # GUIs
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAlternativeEmulators.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiApplicationUpdater.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiCollectionSystemsOptions.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGameImporter.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistFilter.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistOptions.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiLaunchScreen.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMediaViewerOptions.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMenu.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMetaDataEd.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiOfflineGenerator.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiOrphanedDataCleanup.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperMenu.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperMulti.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSearch.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSingle.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettings.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHome.h
@@ -52,8 +41,6 @@ set(ES_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Players.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/TeknoArcadeStyle.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSystemStatusOptions.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiThemeDownloader.h
 
     # Scrapers
     ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/GamesDBJSONScraper.h
@@ -69,7 +56,6 @@ set(ES_HEADERS
 )
 
 set(ES_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/ApplicationUpdater.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/CollectionSystemsManager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FileData.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FileFilterIndex.cpp
@@ -87,23 +73,13 @@ set(ES_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/VolumeControl.cpp
 
     # GUIs
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAlternativeEmulators.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiApplicationUpdater.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiCollectionSystemsOptions.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGameImporter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistFilter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistOptions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiLaunchScreen.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMenu.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMediaViewerOptions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMetaDataEd.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiOfflineGenerator.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiOrphanedDataCleanup.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperMenu.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperMulti.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSearch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSingle.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHome.cpp
@@ -111,8 +87,6 @@ set(ES_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPicturePicker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Players.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSystemStatusOptions.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiThemeDownloader.cpp
 
     # Scrapers
     ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/GamesDBJSONScraper.cpp
@@ -220,9 +194,6 @@ if(WIN32)
 
     install(FILES ../LICENSE DESTINATION .)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/licenses DESTINATION .)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/linear-es-de DESTINATION themes)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/modern-es-de DESTINATION themes)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/slate-es-de DESTINATION themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/teknoarcade-es-de DESTINATION themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/resources DESTINATION .)
 elseif(APPLE AND NOT IOS)
@@ -288,9 +259,6 @@ elseif(APPLE AND NOT IOS)
 
     install(FILES ${CMAKE_SOURCE_DIR}/LICENSE DESTINATION ../Resources)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/resources DESTINATION ../Resources)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/linear-es-de DESTINATION ../Resources/themes)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/modern-es-de DESTINATION ../Resources/themes)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/slate-es-de DESTINATION ../Resources/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/teknoarcade-es-de DESTINATION ../Resources/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/licenses DESTINATION ../Resources)
 elseif(HAIKU)
@@ -302,12 +270,6 @@ elseif(HAIKU)
         DESTINATION data/es-de)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/licenses
         DESTINATION data/es-de)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/linear-es-de
-        DESTINATION data/es-de/themes)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/modern-es-de
-        DESTINATION data/es-de/themes)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/slate-es-de
-        DESTINATION data/es-de/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/teknoarcade-es-de
         DESTINATION data/es-de/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/resources
@@ -334,12 +296,6 @@ elseif(NOT ANDROID AND NOT IOS)
         DESTINATION ${CMAKE_INSTALL_PREFIX}/share/metainfo)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/licenses
         DESTINATION ${CMAKE_INSTALL_PREFIX}/share/es-de)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/linear-es-de
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/share/es-de/themes)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/modern-es-de
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/share/es-de/themes)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/slate-es-de
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/share/es-de/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/themes/teknoarcade-es-de
         DESTINATION ${CMAKE_INSTALL_PREFIX}/share/es-de/themes)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/resources

@@ -24,7 +24,6 @@
 class FileData;
 class FileFilterIndex;
 class ThemeData;
-class GuiGameImporter;
 class SystemData;
 
 struct SystemEnvironmentData {
@@ -100,7 +99,6 @@ private:
 
     std::map<std::string, struct ImportRule> mSystems;
 
-    friend GuiGameImporter;
     friend SystemData;
 };
 
