@@ -116,12 +116,13 @@ version doesn't know are skipped. Share only what you are allowed to share: no g
 
 ### Games and related lists
 
-A list can also tell about games, for Discover and for the More page of a game. These are facts and pictures only:
+A list can also tell about games, for Discover and for the More page of a game:
 
 ```json
 {"kind": "game", "id": "nes.robo-yard", "name": "Robo Yard", "system": "nes", "year": 2025, "players": "1-2",
  "rating": 4.6, "genres": ["Puzzle"], "maker": "You", "description": "...", "cover": "robo.png",
- "screenshots": ["1.png"], "trailers": [{"name": "Trailer", "url": "https://...", "picture": "t.png"}]},
+ "screenshots": ["1.png"], "trailers": [{"name": "Trailer", "url": "https://...", "picture": "t.png"}],
+ "downloads": [{"name": "Version 1.2", "url": "robo.nes", "size": 40976, "sha256": "..."}]},
 {"kind": "list", "name": "Newest", "games": ["nes.robo-yard"]},
 {"kind": "related", "name": "More Like This", "for": ["nes.robo-yard"], "games": ["nes.other-game"]},
 {"kind": "order", "name": "Play Order", "games": ["nes.robo-yard", "nes.robo-yard-2"]}
@@ -132,6 +133,14 @@ on `https://` (relative to the list if you like). A game's `id` is its system an
 by name. `related` shows on the More page of the games in `for`, `order` on that of every game in it, numbered. The games
 named there must be in this list or in another installed one. Trailers open in the browser. The address of a list isn't told
 which game someone looks at, but the pictures' addresses are asked for when they are shown.
+
+Discover shows each `list` as a row of covers, with View All behind it.
+
+`downloads` puts Get This Game on the page of a game the user doesn't have. It is for games you made, or may give away. Each
+one is a single file on `https://` with an ending its system plays (a disc game as `.chd`) and its SHA-256: a file that isn't the
+one listed is thrown away. `name` tells versions apart, `size` is in bytes; both can be left out. The file goes in the system's
+folder, named after the game (for arcade systems it keeps its own name, which MAME needs), and the menu shows Play. PC games
+can't be offered this way, because their files would start programs on the user's computer.
 
 ### Authors
 

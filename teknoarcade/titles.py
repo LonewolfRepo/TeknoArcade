@@ -4,21 +4,25 @@ An addon's list (addon_store.py) can hold, next to patches and themes:
 
     {"kind": "game", "id": "nes.robo-yard", "name": "Robo Yard", "system": "nes", "year": 2025, "players": "1-2",
      "rating": 4.6, "genres": ["Puzzle"], "maker": "...", "description": "...", "cover": "robo.png",
-     "screenshots": ["1.png"], "trailers": [{"name": "Trailer", "url": "https://...", "picture": "t.png"}]}
+     "screenshots": ["1.png"], "trailers": [{"name": "Trailer", "url": "https://...", "picture": "t.png"}],
+     "downloads": [{"name": "Version 1.2", "url": "robo.nes", "size": 40976, "sha256": "..."}]}
     {"kind": "list", "name": "Newest", "games": ["nes.robo-yard", ...]}           on Discover
     {"kind": "related", "name": "More Like This", "for": ["nes.robo-yard"], "games": [...]}   on those games' More page
     {"kind": "order", "name": "Play Order", "games": [...]}      on the More page of each game in it
 
-Only facts and pictures: these games can't be downloaded. A game's id is its system and its name without spaces and
-signs. Lists are read whole, so an addon isn't told which game the user looks at; only its pictures are asked for
+A download is put in the ROM folder when the user asks for it and it is the file the list says; TeknoArcade itself lists
+none. A game's id is its system and its name without spaces and signs. Lists are read whole, so an addon isn't told which game the user looks at; only its pictures are asked for
 when they are shown. igdb.py gives the same from IGDB."""
 from __future__ import annotations
 
 import hashlib
 import re
+import shutil
 import tempfile
+import time
 import unicodedata
 import urllib.parse
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -26,6 +30,8 @@ from . import addon_store, igdb
 from .launcher import LaunchError, data_home, load_data
 
 MAX_PICTURE, KEPT = 10 << 20, 3000
+MAX_GAME, ROW = 64 << 30, 60
+NO_GET = ("pc", "windows-arcade")  # these start programs of Windows itself, so an addon can't bring them
 
 
 def plain(name: str) -> str:
@@ -107,41 +113,68 @@ def lists() -> list[tuple[str, str, str, list[dict], str, str]]:
     for url in addon_store.urls():
         games, whose, by = _games(url), addon_store.shop_name(url), str((addon_store.cached(url) or {}).get("author") or "")
         named = [(str(e.get("name") or "Games")[:40], _picked(e.get("games"), games), str(e.get("author") or by)) for e in _entries(url, "list")]
-        for i, (name, got, who) in enumerate([*named, *([("All Games", [(i, t) for i, (t, _) in games.items()], by)] if games else [])]):
+        if not any(who == by and len(dict(got)) == len(games) for _, got, who in named):
+            named.append(("All Games", [(i, t) for i, (t, _) in games.items()], by))
+        for i, (name, got, who) in enumerate(named):
             if got:
                 out.append((f"{addon_store.source_key(url)}-{i}", name, whose, [t for _, t in got], who, url))
     return out
 
 
-def discover(rest: str) -> dict:
-    """Discover's games: rest is <list>/<system>, both may be empty."""
-    which, _, system = rest.partition("/")
+def _lists() -> list[tuple]:
     found = [l[:4] for l in lists()]  # key, name, whose, its games (None: IGDB's)
-    if igdb.on():
-        found += [(k, name, "IGDB", None) for k, (name, _) in igdb.LISTS.items()]
+    return found + ([(k, name, "IGDB", None) for k, (name, _) in igdb.LISTS.items()] if igdb.on() else [])
+
+
+def _mine() -> list[str]:
+    from .library import settings
+    return _my_systems(Path(settings()["roms"]))
+
+
+def _of(games: list[dict] | None, which: str, system: str, mine: list[str]) -> tuple[list, str, list[dict], str]:
+    """One list for a system ("" is any): the systems to choose from, the one shown, its games, a note."""
+    from .settings_api import _short_name
+    known, note = load_data("systems.yaml"), ""
+    if games is None:
+        sids = sorted((s for s in igdb.PLATFORMS if s in known), key=lambda s: (s not in mine, _short_name(s).lower()))
+        any_ = [["", "My Systems"]] if mine else []
+        system = system if system in sids else "" if mine else sids[0]
+        try:
+            games = igdb.games(which, [system] if system else mine)
+        except LaunchError as e:
+            games, note = [], str(e)
+    else:
+        sids = sorted({t["system"] for t in games}, key=lambda s: _short_name(s).lower())
+        any_ = [["", "Any"]]
+        system = system if system in sids else ""
+        games = [t for t in games if system in ("", t["system"])]
+    return any_ + [[s, _short_name(s)] for s in sids], system, games, note
+
+
+def discover(rest: str) -> dict:
+    """One game list, whole: rest is <list>/<system>, both may be empty."""
+    which, _, system = rest.partition("/")
+    found = _lists()
     out = {"lists": [l[:3] for l in found], "list": "", "systems": [], "system": "", "games": [], "arcade": arcade(), "note": ""}
     if not found:
         return out
-    known = load_data("systems.yaml")
     chosen = next((l for l in found if l[0] == which), found[0])
-    from .library import settings
-    from .settings_api import _short_name
-    if chosen[3] is None:
-        mine = _my_systems(Path(settings()["roms"]))
-        sids = sorted((s for s in igdb.PLATFORMS if s in known), key=lambda s: (s not in mine, _short_name(s).lower()))
-        out["systems"] = [["", "My Systems"]] if mine else []
-        system = system if system in sids else "" if mine else sids[0]
-        try:
-            games = igdb.games(chosen[0], [system] if system else mine)
-        except LaunchError as e:
-            games, out["note"] = [], str(e)
-    else:
-        sids = sorted({t["system"] for t in chosen[3]}, key=lambda s: _short_name(s).lower())
-        out["systems"] = [["", "Any"]]
-        system = system if system in sids else ""
-        games = [t for t in chosen[3] if system in ("", t["system"])]
-    out["systems"] += [[s, _short_name(s)] for s in sids]
-    return {**out, "list": chosen[0], "system": system, "games": games[:500]}
+    systems, system, games, note = _of(chosen[3], chosen[0], system, _mine())
+    return {**out, "list": chosen[0], "systems": systems, "system": system, "games": games[:500], "note": note}
+
+
+def rows(system: str) -> dict:
+    """Discover's games: the start of every list, an addon's together."""
+    mine, out, choices, notes = _mine(), [], {}, []
+    for which, name, whose, held in _lists():
+        systems, shown, games, note = _of(held, which, system, mine)
+        choices.update((s, n) for s, n in systems if s)
+        if note and note not in notes:
+            notes.append(note)
+        if games and (not system or shown == system):
+            out.append({"key": which, "name": name, "from": whose, "count": min(len(games), 500), "games": games[:ROW]})
+    return {"rows": out, "systems": [["", "Any"], *([s, n] for s, n in sorted(choices.items(), key=lambda c: (c[0] not in mine, c[1].lower())))],
+            "system": system if system in choices else "", "arcade": arcade(), "note": " ".join(notes)}
 
 
 def arcade() -> list[str]:
@@ -185,8 +218,136 @@ def more(rest: str) -> dict:
                 notes.append("IGDB doesn't know this game by this name.")
         except LaunchError as e:
             notes.append(str(e))
-    return {"title": about, "rows": rows, "shots": shots, "trailers": trailers, "arcade": arcade(), "note": " ".join(notes),
+    return {"title": about, "rows": rows, "shots": shots, "trailers": trailers, "arcade": arcade(),
+            "downloads": [{k: d[k] for k in ("key", "name", "from", "size")} for d in downloads(system, name)], "note": " ".join(notes),
             "sources": len(sources) + igdb.on()}
+
+
+def _size(size) -> str:
+    size = size if isinstance(size, int) and size > 0 else 0
+    return "" if not size else f"{size / (1 << 30):.1f} GB" if size >= 1 << 30 else f"{size / (1 << 20):.1f} MB" if size >= 1 << 20 else \
+        f"{max(1, round(size / 1024))} KB"
+
+
+def _endings(system: str) -> set[str]:
+    return {e.lower() for e in load_data("systems.yaml").get(system, {}).get("extensions") or []}
+
+
+def downloads(system: str, name: str) -> list[dict]:
+    """Where the installed addons say this game can be downloaded.
+    shortcut: a game is one file (a disc as .chd, not .cue and .bin); take a list of files if addons need it."""
+    out, me = [], f"{system}.{key(name)}"
+    for url in addon_store.urls() if system not in NO_GET else []:
+        listed = _games(url).get(me, ({}, {}))[1].get("downloads")
+        for d in (listed if isinstance(listed, list) else [])[:20]:
+            try:
+                at = urllib.parse.urljoin(url, d["url"])
+                file = re.split(r"[/\\]", urllib.parse.unquote(urllib.parse.urlsplit(at).path))[-1]
+                sha = str(d["sha256"]).lower()
+            except (KeyError, TypeError, ValueError, AttributeError):
+                continue
+            if at.startswith("https://") and re.fullmatch(r"[0-9a-f]{64}", sha) and Path(file).suffix.lower() in _endings(system):
+                out.append({"key": hashlib.sha1(f"{at} {sha}".encode()).hexdigest()[:16], "name": str(d.get("name") or "")[:60],
+                            "from": addon_store.shop_name(url), "size": _size(d.get("size")), "url": at, "sha256": sha, "file": file})
+    return out
+
+
+def _file_name(text: str) -> str:
+    """text without what a file name can't have on Windows"""
+    return re.sub(r"\s+", " ", re.sub(r'[<>"/\\|?*\x00-\x1f]', " ", str(text).replace(":", " -"))).strip(" .")
+
+
+def _folder(system: str) -> Path:
+    from .library import settings
+    if system not in load_data("systems.yaml"):
+        raise KeyError(system)
+    folder = Path(settings()["roms"]) / system
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _here(system: str, name: str) -> Path | None:
+    """The user's copy of this game."""
+    from .library import mame_titles
+    files = [f for f in _folder(system).rglob("*") if f.suffix.lower() in _endings(system) and not f.name.startswith(".")]
+    names = mame_titles([f.stem for f in files]) if files and system in arcade() else {}
+    return next((f for f in files if key(names.get(f.stem, f.stem)) == key(name)), None)
+
+
+def look(system: str, name: str) -> dict:
+    """Whether the user has put this game in its folder: by its name, else the file that came last, in the last hour."""
+    if found := _here(system, name):
+        _tell(system, name, found)
+    else:
+        files = [(f.stat().st_ctime, f) for f in _folder(system).rglob("*") if f.suffix.lower() in _endings(system)]
+        when, found = max(files, default=(0, None))
+        if time.time() - when > 3600:
+            return {"message": [f"No new game in the {system} folder yet."]}
+    return {"message": ["It is in your library."], "got": found.as_posix()}
+
+
+def get(system: str, name: str, which: str) -> dict:
+    """Download one of downloads(), check it and put it in the system's folder."""
+    if have := _here(system, name):
+        return {"message": ["You already have it."], "got": have.as_posix()}
+    d = next((d for d in downloads(system, name) if d["key"] == which), None)
+    if d is None:
+        raise LaunchError("Your addons don't have this download any more.")
+    folder = _folder(system)
+    # MAME and FBNeo know a game by its file's name; elsewhere the name is how the menu finds the game again
+    file = _file_name(d["file"]) if system in arcade() else \
+        _file_name(plain(name) + (f" ({d['name']})" if d["name"] else "")) + Path(d["file"]).suffix.lower()
+    to = folder / file
+    if to.exists():
+        raise LaunchError(f"There is another file called {file} in the {system} folder.")
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=folder, prefix=".get-", suffix=".part", delete=False) as f:  # same drive: a rename at the end
+            tmp = Path(f.name)
+            if addon_store._fetch(d["url"], f, MAX_GAME) != d["sha256"]:
+                raise LaunchError("The download isn't the file the addon lists, so it wasn't kept.")
+        tmp.rename(to)
+    finally:
+        if tmp:
+            tmp.unlink(missing_ok=True)
+    _tell(system, name, to)
+    return {"message": [f"{plain(name)} is in your library."], "got": to.as_posix()}
+
+
+def _tell(system: str, name: str, file: Path) -> None:
+    """What Discover said about the game, for the menu's list of the user's own games; what is there stays."""
+    from . import esde, launcher
+    try:
+        exe = launcher.find_exe("es-de", load_data("emulators.yaml")["es-de"], launcher.host_os())
+    except LaunchError:
+        exe = None
+    data = esde.default_path(exe).parent.parent
+    t = more(f"{system}/{name}")["title"] or title(system, name)
+    path = data / "gamelists" / system / "gamelist.xml"
+    try:
+        root = ET.parse(path).getroot() if path.exists() else ET.Element("gameList")
+    except ET.ParseError:
+        return  # the menu will say so; the game is in its folder all the same
+    rel = "./" + file.relative_to(_folder(system)).as_posix()
+    game = next((g for g in root.iter("game") if g.findtext("path") == rel), None)
+    if game is None:
+        game = ET.SubElement(root, "game")
+        ET.SubElement(game, "path").text = rel
+    for tag, text in (("name", plain(t["name"])), ("desc", t["about"]), ("rating", str(round(float(t["rating"]) / 5, 2)) if t["rating"] else ""),
+                      ("releasedate", f"{t['year']}0101T000000" if t["year"] else ""), ("developer", t["maker"]),
+                      ("genre", ", ".join(t["genres"])), ("players", "".join(re.findall(r"^[\d-]+", t["players"])))):
+        if text and not game.findtext(tag):
+            (game.find(tag) if game.find(tag) is not None else ET.SubElement(game, tag)).text = text
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ET.indent(root)
+    path.write_text('<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
+    covers = data / "downloaded_media" / system / "covers"
+    if t["cover"] and not any((covers / f"{file.stem}{e}").exists() for e in (".png", ".jpg", ".webp")):
+        fetch([t["cover"]["url"]])
+        kept = Path(t["cover"]["file"])
+        if kept.exists():
+            covers.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(kept, covers / (file.stem + kept.suffix.replace("jpeg", "jpg")))
 
 
 def fetch(urls) -> None:

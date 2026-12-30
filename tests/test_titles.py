@@ -1,4 +1,5 @@
 """Discover and the More page: what addons and IGDB tell about games."""
+import hashlib
 import json
 import urllib.error
 
@@ -10,6 +11,7 @@ from teknoarcade import addon_store, igdb, launcher, settings_api, titles
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path))
+    monkeypatch.setattr(igdb, "SERVER", "")  # no test asks the real one
     return tmp_path
 
 
@@ -43,6 +45,36 @@ def test_an_addon_gives_games_and_related_lists(home):
     m = ask("addons/more/nes/One (USA)")["more"]
     assert [(r["name"], [g["name"] for g in r["games"]], r.get("here")) for r in m["rows"]] == [
         ("Alike", ["Three"], None), ("Order", ["Two", "One"], 1)]
+
+
+def test_a_game_is_got_from_an_addon_and_checked(home, monkeypatch):
+    url, data = "https://a.test/list.json", b"a game"
+    sha = hashlib.sha256(data).hexdigest()
+    monkeypatch.setattr(launcher, "find_exe", lambda *a: home / "menu" / "es-de")
+    (home / "menu" / "ES-DE").mkdir(parents=True)
+    monkeypatch.setattr(addon_store, "_fetch", lambda url, out, limit: (out.write(data), sha)[1])
+    cache = addon_store._cache(url)
+    cache.parent.mkdir(parents=True)
+    down = [{"name": "Version: 2", "url": "robo.nes", "size": 6, "sha256": sha}, {"name": "Broken", "url": "b.nes", "sha256": "0" * 64},
+            {"url": "robo.exe", "sha256": sha}, {"url": "http://a.test/robo.nes", "sha256": sha}, {"url": "robo.nes"}, "x"]
+    cache.write_text(json.dumps({"format": 1, "name": "Shelf", "entries": [
+        {"kind": "game", "name": "Robo Yard", "system": "nes", "year": 2025, "players": "1-2", "rating": 4.5, "description": "Push.", "downloads": down},
+        {"kind": "game", "name": "Robo Yard", "system": "pc", "downloads": [{"url": "a.pcgame", "sha256": sha}]}]}))
+    roms = home / "roms"
+    settings_api._save({"addons": {"stores": [url]}, "library": {"roms": str(roms)}})
+    offers = ask("addons/more/nes/Robo Yard")["more"]["downloads"]
+    assert [(d["name"], d["from"], d["size"]) for d in offers] == [("Version: 2", "Shelf", "1 KB"), ("Broken", "Shelf", "")]
+    assert ask("addons/more/pc/Robo Yard")["more"]["downloads"] == []
+    bad = ask("addons/more/nes/Robo Yard", do="get", value=offers[1]["key"])
+    assert "got" not in bad and list((roms / "nes").iterdir()) == []  # not the file the list says
+    got = ask("addons/more/nes/Robo Yard", do="get", value=offers[0]["key"])["got"]
+    assert got == (roms / "nes" / "Robo Yard (Version - 2).nes").as_posix()
+    info = (home / "menu" / "ES-DE" / "gamelists" / "nes" / "gamelist.xml").read_text()
+    assert all(t in info for t in ("<name>Robo Yard</name>", "<desc>Push.</desc>", "<rating>0.9</rating>", "20250101T000000", "<players>1-2</players>"))
+    assert ask("addons/more/nes/Robo Yard", do="look")["got"] == got
+    lists = ask("addons/rows/")["lists"]
+    assert [(r["name"], r["from"], r["count"]) for r in lists["rows"]] == [("All Games", "Shelf", 2)]
+    assert ask("addons/rows/snes")["lists"]["rows"] == []
 
 
 def test_igdb_needs_a_key_and_is_asked_once(home, monkeypatch):
