@@ -3,6 +3,10 @@
 A Cloudflare Worker (free plan) that holds the IGDB key, so the app doesn't have to. It only answers the questions
 `teknoarcade/igdb.py` asks: change both together. Answers are kept for a week (lists) or a month (games).
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/LonewolfRepo/TeknoArcade/tree/main/igdb-server)
+
+The button asks for the key and makes the storage. Or from a computer:
+
     cd igdb-server
     npx wrangler login
     npx wrangler deploy                          # makes the CACHE storage, prints the address
