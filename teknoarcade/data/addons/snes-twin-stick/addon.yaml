@@ -1,0 +1,7 @@
+name: SNES Twin Stick
+author: TeknoArcade
+version: "1.0"
+category: Controls
+description: "For games that shoot with Y, X, B and A: player 1's stick moves and player 2's stick shoots that way. One player."
+system: snes
+aim: {left: b1, up: b2, down: b4, right: b5}

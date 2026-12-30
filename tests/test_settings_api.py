@@ -47,11 +47,11 @@ def test_a_folder_is_added_with_its_system(tmp_path, monkeypatch):
     assert library.settings()["systems"] == {str(games.resolve()): "snes"}
 
 
-def test_six_groups_display_sound_guns_and_wheel(tmp_path, monkeypatch):
+def test_groups_display_sound_guns_and_wheel(tmp_path, monkeypatch):
     monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path))
     from teknoarcade import display, wheels
     assert [r["label"] for r in settings_api.handle({"page": ""})["rows"]] == \
-        ["Games", "Controllers", "Display", "Sound", "Emulators", "System"]
+        ["Games", "Controllers", "Players", "Display", "Sound", "Emulators", "System"]
     for pid in ["library", "library/logos", "library/folders", "controls/panel", "controls/wheel", "controls/shifter", "controls/guns",
                 "display", "sound", "emulators", "system"]:
         assert settings_api.handle({"page": pid})["rows"], pid

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import yaml
 
-from . import controls, display, feedback, wheels
+from . import controls, display, feedback, players, wheels
 
 class LaunchError(Exception):
     pass
@@ -260,8 +260,9 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
     if emu_id == "retroarch":
-        if addon["patches"]:  # a changed game can't damage the original's saves
-            settings.update({k: str(data_home() / d / "addons" / addon["saves"])
+        own = players.saves(data_home())
+        if own or addon["patches"]:  # a changed game can't damage the original's saves
+            settings.update({k: str(Path(own or data_home(), d, *(("addons", addon["saves"]) if addon["patches"] else ())))
                              for k, d in (("savefile_directory", "saves"), ("savestate_directory", "states"))})
         # RetroArch ignores a save folder that doesn't exist and saves elsewhere
         launch.dirs += [settings[k] for k in ("savefile_directory", "savestate_directory") if settings.get(k)]

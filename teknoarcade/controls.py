@@ -83,6 +83,10 @@ def resolve(emu_id: str, profile: dict, settings: dict) -> dict | None:
             own = layer.get("keyboard") or {}
             keyboard = {p: keys if own.get(p) else {order.get(b, b): k for b, k in keys.items()} for p, keys in keyboard.items()}
             pads = {g: {**pad, "map": {order.get(b, b): r for b, r in (pad.get("map") or {}).items()}} for g, pad in pads.items()}
+            aim = (profile.get("addon") or {}).get("aim") or {}  # player 2's stick presses player 1's buttons
+            stick = {d: keyboard["p2"][d] for d in aim if keyboard["p2"].get(d)}
+            keyboard["p1"] = {**keyboard["p1"], **{aim[d]: key for d, key in stick.items()}}
+            keyboard["p2"] = {**keyboard["p2"], **dict.fromkeys(stick, "")}
         for p, keys in (layer.get("keyboard") or {}).items():
             keyboard.setdefault(p, {}).update(keys)
         pads.update(layer.get("pads") or {})
@@ -189,7 +193,10 @@ def mame_ctrlr(controls: dict) -> str:
             seq = [_mame_key(key)] if key else []
             if panel in _MAME_PAD:
                 seq.append(f"JOYCODE_{n}_{_MAME_PAD[panel]}")
-            ports.append(f'      <port type="{port}"><newseq type="standard">{" OR ".join(seq) or "NONE"}</newseq></port>')
+            types = [port]
+            if panel in ("up", "down", "left", "right") and n in "12":  # two-stick games: player 2's stick aims
+                types.append(f"P1_JOYSTICK{'LEFT' if n == '1' else 'RIGHT'}_{panel.upper()}")
+            ports += [f'      <port type="{t}"><newseq type="standard">{" OR ".join(seq) or "NONE"}</newseq></port>' for t in types]
     ui = dict(_MAME_UI) if controls["pads"] else {}
     p1 = controls["keyboard"].get("p1") or {}
     if p1.get("coin") and p1.get("start"):  # Coin + Start leaves the game on the keyboard too
