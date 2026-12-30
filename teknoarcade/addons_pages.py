@@ -17,7 +17,7 @@ from .addons import Addon, PARTS
 from .launcher import LaunchError
 
 _ICONS = {"patch": "tune", "files": "photo_library", "cheat": "bolt", "buttons": "sports_esports", "aim": "sports_esports", "frame": "tv",
-          "dips": "settings", "settings": "settings", "memory": "bolt"}
+          "dips": "settings", "settings": "settings", "memory": "bolt", "guide": "help"}
 
 
 def _games() -> list[tuple[str, Path, dict]]:
