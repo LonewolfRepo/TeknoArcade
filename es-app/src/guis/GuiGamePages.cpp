@@ -924,12 +924,12 @@ void GamePages::renderPageCover(const glm::mat4& trans, const std::shared_ptr<Im
         const float w {cover->getSize().x}, h {cover->getSize().y};
         if (w >= size.y * 0.9f) { // a wide one
             const float share {420 * s / std::max(w, h)};
-            const glm::mat4 small {glm::scale(
+            const glm::mat4 little {glm::scale(
                 glm::translate(trans, glm::round(glm::vec3 {1010 * s - w * share / 2, 300 * s - h * share / 2, 0.0f})),
                 glm::vec3 {share, share, 1.0f})};
             cover->setPosition(0.0f, 0.0f);
             cover->setCornerRadius(16 * s);
-            cover->render(small);
+            cover->render(little);
         }
         else {
             // its left edge fades into the picture behind it: slices of it, each less see-through
@@ -1087,13 +1087,13 @@ void GuiGameDetails::render(const glm::mat4& parentTrans)
                                                    about,
                             17.5f * s, TEXT, 56 * s, 270 * s, 610 * s, 108 * s)};
     x = 56 * s;
-    const auto small = Font::get(15 * s, FONT_REG);
+    const auto little = Font::get(15 * s, FONT_REG);
     for (const std::string& tag : mTags) {
-        const float w {small->sizeText(tag).x + 26 * s}, y {286 * s + high};
+        const float w {little->sizeText(tag).x + 26 * s}, y {286 * s + high};
         if (x + w > 700 * s)
             break;
         roundRect(trans, x, y, w, 30 * s, 0xFFFFFF24, 0xFFFFFF24, false, 15 * s);
-        text(trans, tag, 15 * s, FONT_REG, TEXT, x + 13 * s, y + (30 * s - small->getHeight(1.5f)) / 2);
+        text(trans, tag, 15 * s, FONT_REG, TEXT, x + 13 * s, y + (30 * s - little->getHeight(1.5f)) / 2);
         x += w + 8 * s;
     }
     renderButtons(trans);

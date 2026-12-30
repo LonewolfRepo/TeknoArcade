@@ -614,11 +614,11 @@ void GuiDiscover::renderItem(const glm::mat4& trans, const Item& item, float x, 
 {
     const float s {Renderer::getScreenHeight() / 720.0f};
     if (names) {
-        const auto small = Font::get(14 * s, FONT_REG), bold = Font::get(16 * s, FONT_BOLD);
+        const auto little = Font::get(14 * s, FONT_REG), bold = Font::get(16 * s, FONT_BOLD);
         const std::string state {item.state.empty() ? _("Get") : item.state == "Installed" ? _("Installed") : _("Update")};
         renderItem(trans, item, x, y, w, h, picture, false);
         text(trans, cutText(bold, item.name, w - 24 * s), 16 * s, FONT_BOLD, 0xFFFFFFFF, x + 12 * s, y + picture + 4 * s);
-        text(trans, cutText(small, item.theme.empty() ? item.group : item.shop, w - small->sizeText(state).x - 36 * s), 14 * s,
+        text(trans, cutText(little, item.theme.empty() ? item.group : item.shop, w - little->sizeText(state).x - 36 * s), 14 * s,
              FONT_REG, DIM, x + 12 * s, y + picture + 28 * s);
         text(trans, state, 14 * s, FONT_BOLD, item.state.empty() ? 0xFFFFFFFF : item.state == "Installed" ? 0x7FE0A0FF : 0xFFC05CFF,
              x + w - 12 * s, y + picture + 28 * s, 1.0f);
@@ -800,13 +800,13 @@ void GuiDiscover::renderRows(const glm::mat4& trans)
              top + (32 * s - Font::get(15 * s, FONT_REG)->getHeight(1.5f)) / 2);
 
         const std::string all {_("View All")};
-        const auto small = Font::get(15 * s, FONT_BOLD);
-        const float aw {small->sizeText(all).x + 48 * s}, ax {mSize.x - LEFT * s - aw};
+        const auto little = Font::get(15 * s, FONT_BOLD);
+        const float aw {little->sizeText(all).x + 48 * s}, ax {mSize.x - LEFT * s - aw};
         const bool onAll {here && line.at == games};
         if (onAll)
             roundRect(trans, ax - 3 * s, top - 3 * s, aw + 6 * s, 38 * s, 0xFFFFFFFF, 0xFFFFFFFF, false, 19 * s);
         roundRect(trans, ax, top, aw, 32 * s, onAll ? GRAD_A : 0x322E46FF, onAll ? GRAD_B : 0x322E46FF, true, 16 * s);
-        text(trans, all, 15 * s, FONT_BOLD, 0xFFFFFFFF, ax + 17 * s, top + (32 * s - small->getHeight(1.5f)) / 2);
+        text(trans, all, 15 * s, FONT_BOLD, 0xFFFFFFFF, ax + 17 * s, top + (32 * s - little->getHeight(1.5f)) / 2);
         icon(trans, "chevron_right", ax + aw - 29 * s, top + 7 * s, 18 * s, 0xFFFFFFFF);
         auto go = [this, r](int at) {
             mZone = Zone::GRID;
