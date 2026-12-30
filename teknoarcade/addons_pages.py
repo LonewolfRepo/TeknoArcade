@@ -227,7 +227,7 @@ def page(rest: str) -> dict:
                             "in its folder are lost." if state else "Downloads and checks it. It stays off until you switch it on.",
                             busy="Downloading the addon...", icon="download"))
         if state and e.addon.data.get("theme"):
-            rows.insert(1, row("display/theme", "page", "Use It", "In Settings, Display, Menu Theme"))
+            rows.insert(1, row("display/theme", "page", "Use It", "In Settings, Menu & Theme"))
         elif state:
             game = next((g for g in _games() if e.addon.games and addons.matches(e.addon, g[2])), None)
             rows.insert(1, row(f"addons/game/{game[1].stem}", "page", "Switch It On Or Off", f"On {game[0]}'s Addons page") if game else
@@ -333,7 +333,7 @@ def do(rest: str, rid: str) -> dict:
         entry = addon_store.find(rest.rpartition("/")[2]) or _missing(rest)
         if rid == "install":
             got = addon_store.install(entry)
-            return {"message": [f"{got.name} is installed. " + ("Choose it in Settings, Display, Menu Theme." if got.data.get("theme")
+            return {"message": [f"{got.name} is installed. " + ("Choose it in Settings, Menu & Theme." if got.data.get("theme")
                                                                  else "Switch it on to use it.")]}
         if rid == "uninstall" and addon_store.state(entry):
             shutil.rmtree(addons.folder() / entry.addon.id)

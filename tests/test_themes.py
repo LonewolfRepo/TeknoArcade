@@ -32,7 +32,7 @@ def test_choosing(home, tmp_path):
     data = json.loads((tmp_path / "players" / "themes.json").read_text())
     assert data["p1"] == {"id": "sky", "name": "sky", **DARK, "picture": (a.folder / "p.png").resolve().as_posix()} and data[""]["id"] == "forest"
     assert next(r["value"] for r in ask(tmp_path, page="players/p1")["rows"] if r["label"] == "Theme") == "sky"
-    assert next(r["value"] for r in ask(tmp_path, page="display")["rows"] if r["label"] == "Menu Theme") == "Forest"
+    assert next(r["value"] for r in ask(tmp_path, page="menu")["rows"] if r["label"] == "Theme") == "Forest"
     ask(tmp_path, page="display/theme", do="use:")
     ask(tmp_path, page="players/p1", do="remove")
     assert json.loads((tmp_path / "players" / "themes.json").read_text()) == {}

@@ -83,8 +83,8 @@ def page(menu: Path, player: str) -> dict:
     from .addons_pages import _about
     from .settings_api import row
     now = (_chosen(menu).get(player) or {}).get("id")
-    first = ("The Menu's", "The theme in Settings, Display, Menu Theme") if player else ("TeknoArcade", "The colors the menu comes with")
-    return {"title": "Theme" if player else "Menu Theme", "rows": [
+    first = ("The Menu's", "The theme in Settings, Menu & Theme") if player else ("TeknoArcade", "The colors the menu comes with")
+    return {"title": "Theme", "rows": [
         row("use:", "action", *first, icon="palette", value="" if now else "Now"),
         *[row(f"use:{a.id}", "action", a.name, _about(a), icon="palette", value="Now" if a.id == now else "", theme=a.data["theme"]) for a in find()],
         row("h-more", "header", "Add More"),
