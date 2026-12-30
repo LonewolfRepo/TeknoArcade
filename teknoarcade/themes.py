@@ -88,7 +88,7 @@ def page(menu: Path, player: str) -> dict:
         row("use:", "action", *first, icon="palette", value="" if now else "Now"),
         *[row(f"use:{a.id}", "action", a.name, _about(a), icon="palette", value="Now" if a.id == now else "", theme=a.data["theme"]) for a in find()],
         row("h-more", "header", "Add More"),
-        row("addons/store", "page", "Addon Store", "Themes other people made, from the stores you added")]}
+        row("addons/store/themes", "page", "Addon Store", "Themes other people made, from the stores you added")]}
 
 
 def do(menu: Path, player: str, rid: str) -> dict:

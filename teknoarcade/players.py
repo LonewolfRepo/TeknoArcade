@@ -11,8 +11,6 @@ import os
 import re
 from pathlib import Path
 
-from . import themes
-
 PICTURES = ["alien", "robot", "ninja", "cat", "dog", "ghost", "rocket", "crown", "penguin", "owl", "turtle", "wizard"]
 MAX_NAME = 16
 
@@ -45,6 +43,7 @@ def _find(data: dict, pid: str) -> dict:
 
 
 def page(menu: Path, rest: str) -> dict:
+    from . import themes  # here: launcher imports this file, and themes needs launcher
     from .settings_api import row
     data = load(menu)
     pid, _, sub = rest.partition("/")
@@ -91,6 +90,7 @@ def apply(menu: Path, rest: str, changes: dict) -> None:
 
 
 def do(menu: Path, rest: str, rid: str) -> dict:
+    from . import themes
     data = load(menu)
     pid = rest.partition("/")[0]
     p = _find(data, pid)

@@ -107,6 +107,8 @@ def _offer_rows(offers) -> list[dict]:
 
 def page(rest: str) -> dict:
     row = settings_api.row
+    if rest == "store/themes":  # the menu's own store screen starts at its themes
+        rest = "store"
     settings = launcher.user_settings()
     if rest == "":
         found = addons.find()
@@ -203,6 +205,7 @@ def page(rest: str) -> dict:
             *([row("h-urls", "header", "Stores")] if urls else []),
             *[row(f"addons/store/from/{i}", "page", addon_store.shop_name(u), u, icon="lan",
                   value=f"{len(addon_store.entries(u))} Addons" if addon_store.cached(u) else "Not Read Yet") for i, u in enumerate(urls)],
+            *([row("refresh", "action", "Check For New Addons", "Read every store's list again", busy="Reading the stores...")] if urls else []),
             row("h-add", "header", "Add More"),
             row("url", "text", "Store Address", "Type or paste the address of a store's list: https://.../store.json\n"
                 "Nobody from TeknoArcade checks what is in it, so add only stores you trust.", icon="label",

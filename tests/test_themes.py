@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 
 import pytest
 
@@ -47,4 +49,9 @@ def test_in_the_store(home, monkeypatch):
     settings_api._save({"addons": {"stores": [url]}, "library": {"roms": str(home / "roms")}})
     items = settings_api.handle({"page": "addons/store"})["items"]
     assert [(i["name"], i["tab"], i["theme"]) for i in items] == [("Swap", "Controls", {}), ("Sky", "Themes", DARK)]
+    assert settings_api.handle({"page": "addons/store/themes"})["items"] == items
     assert [i["name"] for i in settings_api.handle({"page": "addons/store/game/nes-castlevania-usa"})["items"]] == ["Swap"]
+
+
+def test_the_program_starts():  # in a process of its own: the tests' import order hides a circle
+    assert subprocess.run([sys.executable, "-c", "import teknoarcade.launcher"], capture_output=True, text=True).stderr == ""
