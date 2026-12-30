@@ -6,6 +6,7 @@ Request: {"page": id}, plus "set": {row id: value} (the page's changes, when it 
 "do": row id with "value" (an action, a pressed key, a finished controller setup).
 Reply for a page: {"title": ..., "rows": [{"id", "type", "label", "help", ...}]}.
 Reply for "do": {"message": [lines]} (shown in a box); "back": a page id prefix closes those pages.
+A row's "card" is drawn beside it: {"title", "lines": [[icon, text, about it, true for the good one]]}.
 Row types: page (opens its id), switch (value true/false), choice (value, choices [[value, label]]),
 text, number, action (optional confirm, busy text), key (one key), wizard (steps [[id, prompt]]: press
 each in turn, keys or pads), info (shown only), run (an outside window: windowsarcadeloader's tool, the
@@ -211,10 +212,15 @@ def page(pid: str) -> dict:
             row("refresh", "action", "Refresh Games And Art", "Find new games and download box art, screenshots and title screens",
                 busy="Finding games and art... This can take a few minutes the first time."),
             row("library/logos", "page", "Logos And Descriptions", "Download each game's logo and description from ScreenScraper"),
+            row("library/checkup", "page", "Library Check-Up", "Copies of the same game, damaged or missing files, and games "
+                "without a cover. It only looks: nothing is deleted from your disk.", icon="fact_check"),
             row("h-each", "header", "Each Game"),
             row("games", "page", "Game Settings", "One game's own options, test menu, and its own controls. "
                 "Anything set there is just for that game."),
             row("addons", "page", "Addons", "Changes people make for games: patches, cheats, frames, button layouts")]}
+    if pid.startswith("library/checkup"):
+        from . import checkup
+        return checkup.page(MENU, rest.partition("/")[2])
     if pid == "library/logos":
         time = "It runs while this screen is open; a big library takes hours, and stopping keeps what is done."
         return {"title": "Logos And Descriptions", "rows": [
@@ -634,6 +640,9 @@ def do(pid: str, rid: str, value=None) -> dict:
         settings.pop("emulator_controls", None)
         _save(settings)
         return {"message": ["Controls are back to the standard arcade keys."]}
+    if pid.startswith("library/checkup"):
+        from . import checkup
+        return checkup.do(MENU, rest.partition("/")[2], rid)
     if rid.startswith("remove:"):
         from . import library
         n = library.remove_folder(rid[7:])
@@ -801,6 +810,8 @@ def crumb(pid: str) -> str:
         path = ["Settings", "Games"] + (["Addons"] if rest else []) + (["Addon Store"] if rest.startswith("store/") else [])
     elif head == "players" and rest.endswith("/picture"):
         path = ["Settings", "Players", players._find(players.load(MENU), rest.partition("/")[0])["name"]]
+    elif pid.startswith("library/checkup/"):
+        path = ["Settings", "Games", "Library Check-Up"] + (["Same Game Twice"] if rest.count("/") == 2 else [])
     elif pid in ("lan", "troubleshooting", "update"):
         path = ["Settings", "System"]
     else:
