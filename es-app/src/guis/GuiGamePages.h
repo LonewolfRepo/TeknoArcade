@@ -12,6 +12,7 @@
 
 #include "FileData.h"
 #include "GuiComponent.h"
+#include "Sound.h"
 #include "SystemData.h"
 #include "components/ImageComponent.h"
 #include "components/TextComponent.h"
@@ -45,6 +46,14 @@ namespace GamePages
     std::shared_ptr<ImageComponent> brandLogo(float s, float width);
     void background(const glm::mat4& trans, const glm::vec2& size);
     void backArrow(const glm::mat4& trans);
+    void applyTheme(const std::string& player); // the player's colors and picture, or everyone's (players/themes.json)
+    void button(const glm::mat4& trans, const std::string& iconName, const std::string& label, float x,
+                float y, float w, float h, bool chosen, const std::function<void()>& click,
+                const std::function<void()>& hover);
+    // which way this button moves; false when it doesn't
+    bool direction(InputConfig* config, Input input, int& dx, int& dy);
+    bool isSearch(InputConfig* config, Input input);
+    void sound(NavigationSoundsID id);
     void header(const glm::mat4& trans, const std::string& crumb, const std::string& name);
     std::shared_ptr<ImageComponent> coverImage(FileData* game, float w, float h, float radius);
     void ring(const glm::mat4& trans, float x, float y, float w, float h, float s);

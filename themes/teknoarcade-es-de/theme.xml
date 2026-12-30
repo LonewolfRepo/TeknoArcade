@@ -1,12 +1,6 @@
-<!-- TeknoArcade's own theme. The tabs above the grid are drawn by the menu (GuiGamePages). -->
+<!-- TeknoArcade's own theme. The tabs above the grid, and the background, in its theme's colors, are drawn by the menu (GuiGamePages). -->
 <theme>
   <view name="gamelist">
-    <image name="background">
-      <pos>0 0</pos>
-      <size>1 1</size>
-      <path>./background.svg</path>
-      <zIndex>0</zIndex>
-    </image>
     <grid name="games">
       <pos>0.02500 0.09630</pos>
       <size>0.66042 0.82963</size>

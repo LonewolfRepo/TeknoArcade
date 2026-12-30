@@ -61,6 +61,11 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
   switched off are listed in `how-to-play-off.txt`, and a game nobody wrote the buttons of starts at once.
 - Library Check-Up is a Settings page (TeknoArcade's checkup.py); the copies it leaves out of the lists are in
   `hidden-copies.txt` (GamePages::group skips them), never deleted.
+- Addon Store (GuiAddonStore): TeknoArcade's page addons/store as tiles by kind, with a preview of each menu theme;
+  its other pages (one addon, Your Stores) stay Settings pages. Another ES-DE theme shows it as a Settings page too.
+- Menu themes (addons, TeknoArcade's themes.py): players/themes.json has the colors and picture of everyone's and
+  each player's. GamePages::applyTheme turns the pages' own colors into them for all of Renderer::drawRect
+  (Renderer::sColors); a new dark color on a page goes in its list. GamePages::background draws the picture.
 - Two-Player Pick: each player picks a game on the same controls, the wheel chooses one.
 - Players (Players.cpp): each has their own favorites, play time and last played games, in the app data folder's
   players/<id>.json; the gamelist.xml files hold the current player's. Without players nothing is different, the

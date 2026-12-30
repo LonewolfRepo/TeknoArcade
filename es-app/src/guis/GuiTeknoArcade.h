@@ -33,6 +33,7 @@ public:
     static void open(const std::string& page);
     // What a page says, for a screen of its own (GuiHowToPlay); false when TeknoArcade didn't answer.
     static bool ask(const std::string& page, rapidjson::Document& reply);
+    static bool act(const std::string& page, const std::string& id, rapidjson::Document& reply); // press a row of it
     ~GuiTeknoArcade();
 
     bool input(InputConfig* config, Input input) override;

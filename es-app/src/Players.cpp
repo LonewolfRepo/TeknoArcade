@@ -14,6 +14,7 @@
 #include "Log.h"
 #include "Settings.h"
 #include "SystemData.h"
+#include "guis/GuiGamePages.h"
 #include "utils/FileSystemUtil.h"
 #include "utils/StringUtil.h"
 #include "views/ViewController.h"
@@ -216,6 +217,7 @@ namespace
     {
         const Players::Player& player {Players::current()};
         SDL_setenv("TEKNOARCADE_PLAYER", player.ownSaves ? player.id.c_str() : "", 1);
+        GamePages::applyTheme(sCurrent);
         ++sVersion;
     }
 } // namespace

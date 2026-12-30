@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <fstream>
 #include <set>
+#include <sstream>
 
 using namespace TeknoArcadeStyle;
 using namespace GamePages;
@@ -91,6 +92,73 @@ namespace GamePages
         return logo;
     }
 
+    // ---- The theme ----
+
+    namespace
+    {
+        std::string sPicture; // behind the pages, "" for none
+        std::shared_ptr<ImageComponent> sPictureImage;
+    } // namespace
+
+    void applyTheme(const std::string& player)
+    {
+        rapidjson::Document doc;
+        {
+            const std::string path {Utils::FileSystem::getAppDataDirectory() + "/players/themes.json"};
+#if defined(_WIN64)
+            std::ifstream file {Utils::String::stringToWideString(path), std::ios::binary};
+#else
+            std::ifstream file {path, std::ios::binary};
+#endif
+            std::stringstream text;
+            text << file.rdbuf();
+            doc.Parse(text.str().c_str());
+        }
+        std::unordered_map<unsigned int, unsigned int> colors;
+        std::string picture;
+        const rapidjson::Value* theme {nullptr};
+        if (!doc.HasParseError() && doc.IsObject())
+            for (const std::string& id : {player, std::string {}})
+                if (theme == nullptr && doc.HasMember(id.c_str()) && doc[id.c_str()].IsObject())
+                    theme = &doc[id.c_str()];
+        auto color = [theme](const char* key, unsigned int& value) {
+            if (!theme->HasMember(key) || !(*theme)[key].IsString())
+                return false;
+            const std::string text {(*theme)[key].GetString()};
+            if (text.size() != 7 || text.find_first_not_of("0123456789abcdefABCDEF", 1) != std::string::npos)
+                return false;
+            value = static_cast<unsigned int>(std::stoul(text.substr(1), nullptr, 16));
+            return true;
+        };
+        unsigned int dark, light, from, to;
+        if (theme != nullptr && color("background", dark) && color("surface", light) &&
+            color("accent", from) && color("accent_end", to)) {
+            // the pages' dark colors, from the darkest to the lightest, each as far between the theme's two
+            auto shade = [](unsigned int c) { return (c >> 16) * 0.3f + (c >> 8 & 0xFF) * 0.59f + (c & 0xFF) * 0.11f; };
+            const float low {shade(0x0D0C12)}, high {shade(0x3A3560)};
+            for (unsigned int c : {0x0D0C12, 0x12111A, 0x0E0D14, 0x171425, 0x17151F, 0x1C1A26, 0x1C1930,
+                                   0x1C1830, 0x1D1930, 0x221E38, 0x252139, 0x26223A, 0x2B2740, 0x2C2845,
+                                   0x2D2846, 0x2E2458, 0x2F2B42, 0x3A3750, 0x3A3553, 0x3A3560, 0x4A4560, 0x4A4568}) {
+                const float t {std::clamp((shade(c) - low) / (high - low), 0.0f, 1.0f)};
+                unsigned int mixed {0};
+                for (int shift : {16, 8, 0}) {
+                    const float a {static_cast<float>(dark >> shift & 0xFF)}, b {static_cast<float>(light >> shift & 0xFF)};
+                    mixed |= static_cast<unsigned int>(a + (b - a) * t + 0.5f) << shift;
+                }
+                colors[c] = mixed;
+            }
+            colors[GRAD_A >> 8] = from;
+            for (unsigned int c : {GRAD_B >> 8, 0x8E6BE8u, 0x6D5BB8u, 0x5B2FB0u})
+                colors[c] = to;
+            if (theme->HasMember("picture") && (*theme)["picture"].IsString())
+                picture = (*theme)["picture"].GetString();
+        }
+        Renderer::sColors = colors;
+        if (picture != sPicture)
+            sPictureImage = nullptr;
+        sPicture = picture;
+    }
+
     void background(const glm::mat4& trans, const glm::vec2& size)
     {
         // nothing under this page can be clicked
@@ -98,6 +166,18 @@ namespace GamePages
         Renderer::getInstance()->setMatrix(trans);
         Renderer::getInstance()->drawRect(0, 0, size.x, size.y, 0x1C1A26FF, 0x0D0C12FF);
         Renderer::getInstance()->drawRect(0, 0, size.x, size.y * 0.55f, 0x2E2458A0, 0x2E245800);
+        if (sPicture.empty())
+            return;
+        if (!sPictureImage) {
+            sPictureImage = std::make_shared<ImageComponent>();
+            sPictureImage->setLinearInterpolation(true);
+            sPictureImage->setCroppedSize(size);
+            sPictureImage->setImage(sPicture);
+        }
+        sPictureImage->render(trans);
+        // darkened, so that the text on it can be read whatever it shows
+        Renderer::getInstance()->setMatrix(trans);
+        Renderer::getInstance()->drawRect(0, 0, size.x, size.y, 0x0D0C12C0, 0x0D0C12D8);
     }
 
     std::shared_ptr<ImageComponent> coverImage(FileData* game, float w, float h, float radius)
@@ -158,6 +238,45 @@ namespace GamePages
         backArrow(trans);
         text(trans, crumb, 17 * s, FONT_REG, DIM, 96 * s, 30 * s);
         text(trans, name, 40 * s, FONT_BLACK, 0xFFFFFFFF, 96 * s, 50 * s);
+    }
+
+    void button(const glm::mat4& trans, const std::string& iconName, const std::string& label, float x,
+                float y, float w, float h, bool chosen, const std::function<void()>& click,
+                const std::function<void()>& hover)
+    {
+        const float s {Renderer::getScreenHeight() / 720.0f};
+        if (chosen)
+            roundRect(trans, x - 4 * s, y - 4 * s, w + 8 * s, h + 8 * s, 0xFFFFFFFF, 0xFFFFFFFF,
+                      false, 16 * s);
+        roundRect(trans, x, y, w, h, chosen ? GRAD_A : 0x2C2845FF, chosen ? GRAD_B : 0x2C2845FF, true,
+                  12 * s);
+        const auto font = Font::get(20 * s, FONT_BOLD);
+        const float mark {iconName.empty() ? 0.0f : 34 * s};
+        const float left {x + (w - font->sizeText(label).x - mark) / 2};
+        if (!iconName.empty())
+            icon(trans, iconName, left, y + (h - 25 * s) / 2, 25 * s, 0xFFFFFFFF);
+        text(trans, label, 20 * s, FONT_BOLD, 0xFFFFFFFF, left + mark,
+             y + (h - font->getHeight(1.5f)) / 2);
+        Window::getInstance()->addHit(trans, x, y, w, h, click, hover);
+    }
+
+    // which way this button moves; false when it doesn't
+    bool direction(InputConfig* config, Input input, int& dx, int& dy)
+    {
+        dx = config->isMappedLike("left", input) ? -1 : config->isMappedLike("right", input) ? 1 : 0;
+        dy = config->isMappedLike("up", input) ? -1 : config->isMappedLike("down", input) ? 1 : 0;
+        return dx != 0 || dy != 0;
+    }
+
+    bool isSearch(InputConfig* config, Input input)
+    {
+        return config->isMappedTo("rightthumbstickclick", input) ||
+               config->isMappedTo("leftthumbstickclick", input);
+    }
+
+    void sound(NavigationSoundsID id)
+    {
+        NavigationSounds::getInstance().playThemeNavigationSound(id);
     }
 
     void backArrow(const glm::mat4& trans)

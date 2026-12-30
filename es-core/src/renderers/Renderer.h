@@ -14,6 +14,7 @@
 
 #include <stack>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 struct SDL_Window;
@@ -166,6 +167,9 @@ public:
 
     void pushClipRect(const glm::ivec2& pos, const glm::ivec2& size);
     void popClipRect();
+
+    // TeknoArcade: a menu theme's color for one of the pages' own (RGB); empty without a theme
+    static inline std::unordered_map<unsigned int, unsigned int> sColors;
 
     void drawRect(const float x,
                   const float y,

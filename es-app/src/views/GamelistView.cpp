@@ -480,6 +480,11 @@ void GamelistView::render(const glm::mat4& parentTrans)
     };
 
     clipRectFunc();
+    if (GamePages::active()) {
+        GamePages::background(trans, mSize);
+        mRenderer->drawRect(mSize.x * 0.6875f, mSize.y * 0.085f, mSize.x * 0.3125f, mSize.y * 0.84f,
+                            0x0D0C12B8, 0x0D0C12B8);
+    }
 
     const ViewController::State viewState {ViewController::getInstance()->getState()};
     bool stationaryApplicable {false};

@@ -24,6 +24,7 @@
 #include "Window.h"
 #include "renderers/Renderer.h"
 #include "components/TextComponent.h"
+#include "guis/GuiAddonStore.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiMenu.h"
 #include "guis/GuiMsgBox.h"
@@ -294,8 +295,17 @@ bool GuiTeknoArcade::ask(const std::string& page, rapidjson::Document& reply)
     return call("{\"page\":" + jsonQuote(page) + "}", reply);
 }
 
+bool GuiTeknoArcade::act(const std::string& page, const std::string& id, rapidjson::Document& reply)
+{
+    return call("{\"page\":" + jsonQuote(page) + ",\"do\":" + jsonQuote(id) + "}", reply);
+}
+
 void GuiTeknoArcade::open(const std::string& page)
 {
+    if ((page == "addons/store" || page == "addons/store/themes") && GamePages::active()) {
+        Window::getInstance()->pushGui(new GuiAddonStore(page == "addons/store/themes"));
+        return;
+    }
     rapidjson::Document reply;
     if (!ask(page, reply)) {
         Window::getInstance()->pushGui(
@@ -907,6 +917,8 @@ void GuiTeknoArcade::update(int deltaTime)
             return;
         }
         reload();
+        if (Utils::String::endsWith(mPage, "/theme"))
+            Players::reload(); // its colors at once
         mMessage = message;
         showSide();
         return;
@@ -1061,11 +1073,8 @@ void GuiTeknoArcade::calibrated(const std::string& json)
 void GuiTeknoArcade::render(const glm::mat4& parentTrans)
 {
     const float s {mScale};
-    const float W {mSize.x}, H {mSize.y};
     glm::mat4 trans {parentTrans * getTransform()};
-    Renderer::getInstance()->setMatrix(trans);
-    Renderer::getInstance()->drawRect(0, 0, W, H, 0x1C1A26FF, 0x0D0C12FF);
-    Renderer::getInstance()->drawRect(0, 0, W, H * 0.55f, 0x2E2458A0, 0x2E245800);
+    GamePages::background(trans, mSize);
 
     mCrumb->render(trans);
     mTitle->render(trans);

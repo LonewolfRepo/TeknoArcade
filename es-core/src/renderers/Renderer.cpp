@@ -507,8 +507,8 @@ void Renderer::drawRect(const float x,
                         const float y,
                         const float w,
                         const float h,
-                        const unsigned int color,
-                        const unsigned int colorEnd,
+                        const unsigned int startColor,
+                        const unsigned int endColor,
                         const bool horizontalGradient,
                         const float opacity,
                         const float dimming,
@@ -516,6 +516,11 @@ void Renderer::drawRect(const float x,
                         const BlendFactor dstBlendFactor,
                         const float cornerRadius)
 {
+    auto themed = [](unsigned int value) {
+        const auto it = sColors.find(value >> 8);
+        return it == sColors.cend() ? value : it->second << 8 | (value & 0xFF);
+    };
+    const unsigned int color {themed(startColor)}, colorEnd {themed(endColor)};
     Vertex vertices[4];
 
     float wL {w};

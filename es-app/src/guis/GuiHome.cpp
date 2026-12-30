@@ -49,11 +49,6 @@ namespace
 
     int roll(int count) { return std::uniform_int_distribution<int> {0, count - 1}(dice()); }
 
-    void sound(NavigationSoundsID id)
-    {
-        NavigationSounds::getInstance().playThemeNavigationSound(id);
-    }
-
     std::string field(FileData* game, const std::string& key)
     {
         return game->getSourceFileData()->metadata.get(key);
@@ -143,40 +138,6 @@ namespace
         roundRect(trans, x, y, size, size, color, color, false, size / 2);
         icon(trans, "avatar_" + player.picture, x + size * 0.21f, y + size * 0.21f, size * 0.58f,
              0xFFFFFFFF);
-    }
-
-    void button(const glm::mat4& trans, const std::string& iconName, const std::string& label, float x,
-                float y, float w, float h, bool chosen, const std::function<void()>& click,
-                const std::function<void()>& hover)
-    {
-        const float s {Renderer::getScreenHeight() / 720.0f};
-        if (chosen)
-            roundRect(trans, x - 4 * s, y - 4 * s, w + 8 * s, h + 8 * s, 0xFFFFFFFF, 0xFFFFFFFF,
-                      false, 16 * s);
-        roundRect(trans, x, y, w, h, chosen ? GRAD_A : 0x2C2845FF, chosen ? GRAD_B : 0x2C2845FF, true,
-                  12 * s);
-        const auto font = Font::get(20 * s, FONT_BOLD);
-        const float mark {iconName.empty() ? 0.0f : 34 * s};
-        const float left {x + (w - font->sizeText(label).x - mark) / 2};
-        if (!iconName.empty())
-            icon(trans, iconName, left, y + (h - 25 * s) / 2, 25 * s, 0xFFFFFFFF);
-        text(trans, label, 20 * s, FONT_BOLD, 0xFFFFFFFF, left + mark,
-             y + (h - font->getHeight(1.5f)) / 2);
-        Window::getInstance()->addHit(trans, x, y, w, h, click, hover);
-    }
-
-    // which way this button moves; false when it doesn't
-    bool direction(InputConfig* config, Input input, int& dx, int& dy)
-    {
-        dx = config->isMappedLike("left", input) ? -1 : config->isMappedLike("right", input) ? 1 : 0;
-        dy = config->isMappedLike("up", input) ? -1 : config->isMappedLike("down", input) ? 1 : 0;
-        return dx != 0 || dy != 0;
-    }
-
-    bool isSearch(InputConfig* config, Input input)
-    {
-        return config->isMappedTo("rightthumbstickclick", input) ||
-               config->isMappedTo("leftthumbstickclick", input);
     }
 } // namespace
 
