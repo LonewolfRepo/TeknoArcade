@@ -230,6 +230,11 @@ def test_panel_to_mame_controller_file(home):
     assert '<port type="P1_BUTTON1"><newseq type="standard">KEYCODE_LCONTROL OR JOYCODE_1_BUTTON3</newseq>' in cfg
     assert '<port type="COIN2"><newseq type="standard">KEYCODE_6 OR JOYCODE_2_SELECT</newseq>' in cfg
     assert "UI_CONFIGURE" not in cfg  # pads only: a keyboard has Tab
+    assert "PEDAL" not in cfg
+    from teknoarcade import controls
+    win = controls.mame_ctrlr(controls.resolve("mame", {}, {}), windows=True)  # PlayStation and Switch pads
+    assert '<port type="P1_PEDAL"><newseq type="increment">KEYCODE_LCONTROL OR JOYCODE_1_BUTTON8</newseq>' in win
+    assert "KEYCODE_5 OR JOYCODE_1_SELECT OR JOYCODE_1_BUTTON9<" in win
     import xml.etree.ElementTree as ET
     ET.fromstring(cfg)  # well-formed
 
@@ -303,6 +308,20 @@ def test_panel_to_supermodel(home):
     assert 'InputPunch = "KEY_LEFTCTRL,JOY1_BUTTON3"' in ini
     assert 'InputKick2 = "KEY_S,JOY2_BUTTON4"' in ini
     assert 'InputStart1 = "KEY_1,JOY1_BUTTON8"' in ini and 'InputCoin2 = "KEY_6,JOY2_BUTTON7"' in ini
+
+
+def test_model3_racers_on_a_pad(home):
+    exe = install(home, "supermodel", "supermodel")
+    game = {"id": "d2", "name": "Daytona USA 2", "system": "model3", "rom": "/r/daytona2.zip"}
+    ini = lambda: next(v for k, v in launcher.prepare(game, "linux").files.items() if k.endswith("Supermodel.ini"))
+    old = ini()
+    assert 'InputAccelerator = "KEY_UP,JOY1_RZAXIS_POS"' in old and 'InputBrake = "KEY_DOWN,JOY1_ZAXIS_POS"' in old
+    assert 'InputSteering = "JOY1_XAXIS"' in old and 'InputGearShiftUp = "KEY_SPACE,JOY1_BUTTON6"' in old
+    assert "InputSystem" not in old  # a Supermodel without it wouldn't start
+    exe.write_bytes(b"..sdl\0sdlgamepad\0..")
+    assert 'InputSystem = "sdlgamepad"' in ini()
+    settings(home, {"wheels": {"G29": {"steering": {"axis": 0, "left": -32768, "center": 0, "right": 32767}}}})
+    assert "InputSystem" not in ini()  # a calibrated wheel is read by its own axes
 
 
 def test_game_settings_reach_the_loader(home, tmp_path):

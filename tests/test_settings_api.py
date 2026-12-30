@@ -108,7 +108,12 @@ def test_driving_game_keeps_its_arrow_keys():
     assert pad["r2"] == "accel" and pad["l2"] == "brake" and pad["a"] == "b4"
     assert pad["dpright"] == "b6" and pad["dpleft"] == "b8"  # shift up / down still on the pad
     nfs = controls.wal(panel, None, {"r2": "accel", "l2": "brake", "dpdown": "b4"})["input"]["gamepad"]
-    assert nfs["dpright"] == "b6" and "dpdown" not in nfs  # the game's own d-pad button stays its own
+    assert nfs["dpright"] == "b6" and nfs["dpdown"] == "b4"  # the game's own d-pad button stays its own
+    sega = controls.wal(panel, None, {"r2": "accel", "l2": "brake", "r1": "b1", "l1": "b2", "y": "b3"})["input"]["gamepad"]
+    assert sega["r1"] == "b1" and sega["l1"] == "b2" and sega["y"] == "b3"  # it shifts on the shoulder buttons
+    assert set(controls._WAL_PAD.values()) <= set(sega.values())  # and no button is lost
+    aim = controls.wal(panel, None, {"r1": "b1"})["input"]["gamepad"]
+    assert aim["r1"] == "b3"  # not a driving game: our panel
 
 
 def test_a_games_pages_open_by_its_file(tmp_path, monkeypatch):

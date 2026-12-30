@@ -146,12 +146,13 @@ def wal(controls: dict, game_keys: dict | None = None, game_pad: dict | None = N
             if analog(target):
                 tables.setdefault(p, {})[key] = target
     pad = dict(_WAL_PAD)
-    pad.update({src: t for src, t in (game_pad or {}).items() if analog(t)})  # Batman's triggers: gas and brake
-    # a panel button a pedal pushed off its trigger (shift up on b6) moves to a d-pad direction the
-    # game leaves free: a stick-steered game has no use for them
+    driving = "accel" in (game_pad or {}).values()  # its whole pad table then: shifts on the shoulder buttons...
+    pad.update({src: t for src, t in (game_pad or {}).items() if driving or analog(t)})  # Batman's triggers: gas and brake
+    # a panel button pushed off its place (shift up on b6, by a pedal on its trigger) moves to a d-pad
+    # direction the game leaves free: a stick-steered game has no use for them
     free = [d for d in ("dpright", "dpleft", "dpup", "dpdown") if d not in (game_pad or {})]
-    for button in [_WAL_PAD[src] for src in ("r2", "l2") if pad[src] != _WAL_PAD[src]]:
-        if free:
+    for button in [_WAL_PAD[src] for src in ("r2", "l2", *(_WAL_PAD if driving else ()))]:
+        if free and button not in pad.values():
             pad[free.pop(0)] = button
     return {"input": {"keyboard": tables, "gamepad": pad}}
 
@@ -180,8 +181,12 @@ def _mame_key(key: str) -> str:
     return f"KEYCODE_{_MAME_KEYS.get(key, key.upper())}"
 
 
-def mame_ctrlr(controls: dict) -> str:
-    """A MAME controller file (-ctrlr): every player's keys plus pad N by position."""
+def mame_ctrlr(controls: dict, windows: bool = False) -> str:
+    """A MAME controller file (-ctrlr): every player's keys plus pad N by position. Steering and the pedals of
+    an Xbox pad are MAME's own defaults (left stick, triggers). windows: MAME reads PlayStation and Switch
+    pads through DirectInput there, which has the triggers as buttons 7 and 8, Select and Start as 9 and 10.
+    shortcut: those pads' gas and brake are on/off, and a PlayStation pad's face buttons are one place round."""
+    dinput = {"start": "BUTTON10", "coin": "BUTTON9"} if windows else {}
     ports = []
     for p, keys in sorted(controls["keyboard"].items()):
         n = p[1:]
@@ -193,10 +198,15 @@ def mame_ctrlr(controls: dict) -> str:
             seq = [_mame_key(key)] if key else []
             if panel in _MAME_PAD:
                 seq.append(f"JOYCODE_{n}_{_MAME_PAD[panel]}")
+            if panel in dinput:
+                seq.append(f"JOYCODE_{n}_{dinput[panel]}")
             types = [port]
             if panel in ("up", "down", "left", "right") and n in "12":  # two-stick games: player 2's stick aims
                 types.append(f"P1_JOYSTICK{'LEFT' if n == '1' else 'RIGHT'}_{panel.upper()}")
             ports += [f'      <port type="{t}"><newseq type="standard">{" OR ".join(seq) or "NONE"}</newseq></port>' for t in types]
+        for pedal, panel, button in (("PEDAL", "b1", "BUTTON8"), ("PEDAL2", "b2", "BUTTON7")) if windows else ():
+            seq = ([_mame_key(keys[panel])] if keys.get(panel) else []) + [f"JOYCODE_{n}_{button}"]
+            ports.append(f'      <port type="P{n}_{pedal}"><newseq type="increment">{" OR ".join(seq)}</newseq></port>')
     ui = dict(_MAME_UI) if controls["pads"] else {}
     p1 = controls["keyboard"].get("p1") or {}
     if p1.get("coin") and p1.get("start"):  # Coin + Start leaves the game on the keyboard too
@@ -237,6 +247,27 @@ def supermodel(controls: dict) -> dict:
     return out
 
 
+def supermodel_driving(controls: dict, sdl_pads: bool) -> dict:
+    """Supermodel.ini lines for the Model 3 racers on player 1's pad: left stick steers, right trigger gas,
+    left trigger brake, RB / LB shift. sdl_pads: this Supermodel can read every pad by position (Xbox,
+    PlayStation, Switch) with the triggers apart; an older one keeps its own input system."""
+    keys = controls["keyboard"].get("p1", {})
+
+    def line(panel, pad=None):
+        key = keys.get(panel)
+        return '"%s"' % (",".join(([f"KEY_{_SM_KEYS.get(key, key.upper())}"] if key else []) + ([f"JOY1_{pad}"] if pad else [])) or "NONE")
+    return {**({"InputSystem": '"sdlgamepad"'} if sdl_pads else {}),
+            "InputSteering": '"JOY1_XAXIS"', "InputJoy1XDeadZone": "10",  # percent: a thumbstick's rest is loose
+            "InputSteeringLeft": line("left"), "InputSteeringRight": line("right"),
+            "InputAccelerator": line("up", "RZAXIS_POS"), "InputBrake": line("down", "ZAXIS_POS"),
+            "InputGearShiftUp": line("b3", _SM_PAD["b3"]), "InputGearShiftDown": line("b7", _SM_PAD["b7"]),
+            # Supermodel's defaults have the four gears on LB, RB, Back and Start too
+            **{f"InputGearShift{n}": f'"KEY_{k}"' for n, k in zip("1234", "QWER")},
+            **{f"InputVR{n}": line(b, _SM_PAD[b]) for n, b in zip("1234", ("b1", "b2", "b4", "b5"))},
+            "InputViewChange": line("b1", _SM_PAD["b1"]), "InputMusicSelect": line("b2", _SM_PAD["b2"]),
+            "InputHandBrake": line("b4", _SM_PAD["b4"]), "InputRearBrake": line("b5", _SM_PAD["b5"])}
+
+
 # Flycast (NAOMI, NAOMI 2, Atomiswave): its arcade mapping files, SDL scancodes -> its inputs.
 # NAOMI buttons 1-6 are its A B C X Y Z; Coin is D, Service and Test the second d-pad's up/down.
 _FLY_INPUTS = {"up": "btn_dpad1_up", "down": "btn_dpad1_down", "left": "btn_dpad1_left", "right": "btn_dpad1_right",
@@ -247,18 +278,44 @@ _SCANCODES = {**{chr(c): c - 93 for c in range(ord("a"), ord("z") + 1)},
               "right": 79, "left": 80, "down": 81, "up": 82, "lctrl": 224, "lshift": 225, "lalt": 226,
               "rctrl": 228, "rshift": 229, "ralt": 230, "f1": 58, "f2": 59,
               **{f"kp{d}": 88 + d for d in range(1, 10)}, "kp0": 98, "kpdot": 99, "kpenter": 88}
-# shortcut: pad codes are SDL GameController button numbers (A 0, B 1, X 2, Y 3, Back 4, Start 6,
-# LB 9, RB 10, d-pad 11-14); RT/LT (B6/B8) unmapped on pads. Check on a real pad with Flycast.
-_FLY_PAD = {"b1": 2, "b2": 3, "b3": 10, "b4": 0, "b5": 1, "start": 6, "coin": 4,  # NAOMI has no 7th button
-            "up": 11, "down": 12, "left": 13, "right": 14}
+# A pad's triggers are the racers' pedals (Crazy Taxi, 18 Wheeler).
+# shortcut: so button 6 is on no pad button (6-button fighters); give it one when somebody misses it.
+_FLY_PEDALS = {"b6": "trigger_right", "b8": "trigger_left"}
+_FLY_HAT = {"1": 0, "4": 1, "8": 2, "2": 3}  # SDL's hat bits: up, down, left, right in Flycast's order
+
+
+def _flycast_pad(raw: dict) -> dict:
+    """A pad's mapping file sections. Flycast counts a pad's own buttons and axes, which is how the pad was
+    set up ({panel: b3, h0.1, +a2}). The left stick (axes 0 and 1 on every pad) steers."""
+    digital, triggers, combo = [], [], []
+    analog = [(f"{axis}{sign}", f"axis_{way}") for axis, sign, way in
+              ((0, "-", "left"), (0, "+", "right"), (1, "-", "up"), (1, "+", "down"))]
+    for panel, src in raw.items():
+        action = f"btn_{_FLY_PEDALS[panel]}" if panel in _FLY_PEDALS else _FLY_INPUTS.get(panel)
+        if not action or not src:
+            continue
+        if src[0] == "b":
+            digital.append((src[1:], action))
+        elif src[0] == "h":
+            hat, _, bit = src[1:].partition(".")
+            digital.append((((int(hat) + 1) << 8) | _FLY_HAT[bit], action))
+        elif panel in _FLY_PEDALS:
+            triggers.append(src[2:] + ("~" if src[0] == "-" else ""))
+            analog.append((f"{src[2:]}+", f"axis_{_FLY_PEDALS[panel]}"))
+        else:  # a stick used as the lever: a combo of one, so the same axis can steer too
+            combo.append((f"{src[2:]}{src[0]}", action))
+    return {"digital": digital, "analog": analog, "combo": combo, "triggers": triggers}
 
 
 def flycast(controls: dict) -> dict[str, str]:
     """Flycast mapping files (name -> text) for arcade games: the keyboard for every player, and one file
     per pad name. A pad's binds have no port suffix: Flycast applies them to that pad's own port."""
-    def mapping(name, binds):
-        lines = [f"bind{n} = {code}:{action}" for n, (code, action) in enumerate(binds)]
-        return f"[emulator]\nmapping_name = {name}\nversion = 3\n\n[digital]\n" + "\n".join(lines) + "\n"
+    def mapping(name, digital, analog=(), combo=(), triggers=()):
+        head = f"[emulator]\nmapping_name = {name}\nversion = {4 if combo else 3}\n"
+        if triggers:
+            head += f"triggers = {','.join(triggers)}\n"
+        return head + "".join(f"\n[{section}]\n" + "".join(f"bind{n} = {code}:{action}\n" for n, (code, action) in enumerate(binds))
+                              for section, binds in (("digital", digital), ("analog", analog), ("combo", combo)) if binds)
     keys = [(_SCANCODES["f1"], "btn_dpad2_up"), (_SCANCODES["f2"], "btn_dpad2_down"),
             (_SCANCODES["esc"], "btn_escape"), (_SCANCODES["p"], "btn_pause")]
     for p, panel in sorted(controls["keyboard"].items()):
@@ -267,9 +324,11 @@ def flycast(controls: dict) -> dict[str, str]:
                  if b in _FLY_INPUTS and k in _SCANCODES]
     files = {"SDL_Keyboard_arcade.cfg": mapping("Keyboard", keys)}
     for pad in controls["pads"].values():
+        if not pad.get("map"):
+            continue  # not set up: Flycast's own layout, which steers with the stick too
         name = pad.get("name", "Arcade panel")
         safe = "".join("-" if c in '/\\:?*|"<>' else c for c in name)
-        files[f"SDL_{safe}_arcade.cfg"] = mapping(name, [(code, _FLY_INPUTS[b]) for b, code in _FLY_PAD.items()])
+        files[f"SDL_{safe}_arcade.cfg"] = mapping(name, **_flycast_pad(pad["map"]))
     return files
 
 
@@ -325,11 +384,19 @@ _SPICE_COIN = {
 }
 
 
+# Road Fighters 3D on the first XInput pad, by spice2x's own numbers (its rawinput/xinput.h): left stick,
+# triggers; Y view, RB / LB shift, Back coin.
+_XINPUT1 = ";XINPUT;0"
+_RF3D_AXES = {"Wheel": 2, "Accelerate": 1, "Brake": 0}
+_RF3D_PAD = {"View": 13, "Auto Lever Up": 9, "Auto Lever Down": 8, "Coin Mech": 5}
+
+
 def spice2x(controls: dict, existing: str | None = None, game: str | None = None) -> str:
     """Our spice2x config (its -cfgpath file, one per game): the buttons on the panel's keys, player 1
     (keyboard); only `game` (spice2x's name for it) when the profile names it. Anything else in the file
     stays, and so does a button bound to a pad or an axis in spice2x's own configurator.
-    shortcut: keyboard only; pads are bound by device path in spice2x's own configurator."""
+    shortcut: keyboard only, but for Road Fighters 3D on an XInput pad; other pads are bound by device path
+    in spice2x's own configurator."""
     import xml.etree.ElementTree as ET
     root = ET.fromstring(existing) if existing else ET.Element("games")
     keys = controls["keyboard"].get("p1", {})
@@ -355,6 +422,18 @@ def spice2x(controls: dict, existing: str | None = None, game: str | None = None
             node.set("vkey", str(_VK[key]))
             node.set("devid", "")  # the keyboard
             node.set("analogtype", "0")  # a plain key, not an axis direction
+        if name == "Road Fighters 3D" and not any(a.get("devid") for a in node_.iter("analog")):  # else already set, or the user's
+            analogs = node_.find("analogs")
+            if analogs is None:
+                analogs = ET.SubElement(node_, "analogs")
+            for aname, index in _RF3D_AXES.items():
+                node = next((a for a in analogs if a.get("name") == aname), None)
+                if node is None:
+                    node = ET.SubElement(analogs, "analog", name=aname)
+                node.set("index", str(index))
+                node.set("devid", _XINPUT1)
+            for bname, vkey in _RF3D_PAD.items():  # a second node of a name is another way to press it
+                ET.SubElement(buttons, "button", name=bname, vkey=str(vkey), devid=_XINPUT1, analogtype="0")
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
