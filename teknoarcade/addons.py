@@ -185,7 +185,7 @@ def _problem(a: Addon) -> str:
         for name in names:
             p = Path(base) / name
             if _is_program(p):
-                return f"It contains a program ({name}). TeknoArcade doesn't run programs from addons."
+                return f"It contains a program ({name}). TeknoArcade doesn't run programs from patches."
             count, total = count + 1, total + p.stat().st_size
     if count > MAX_FILES or total > MAX_SIZE:
         return "It is too big."
@@ -243,7 +243,7 @@ def _part_problem(a: Addon, root: Path) -> str:
             return f"Its {part} must be a list of names and values."
     for path, value in _flat(d.get("settings") or {}):
         if path not in SETTINGS:
-            return f"It sets {path}, which addons can't change."
+            return f"It sets {path}, which patches can't change."
         if not isinstance(value, (bool, int, float)) and not (isinstance(value, str) and _VALUE.fullmatch(value)):
             return f"Its value for {path} can't be used."
         if path.startswith("feedback.") and not isinstance(value, (bool, int)):
@@ -400,7 +400,7 @@ def blocked(a: Addon, profile: dict) -> str:
         if all(no_patch(c, profile["system"]) for c in _list(cores)):
             return "This system's RetroArch core can't use game patches."
     if a.data.get("memory") and host_os() != "windows":
-        return "Memory addons work only on Windows for now."
+        return "Memory patches work only on Windows for now."
     if not same_copy(a, profile):
         return "It was made for another version of this game."
     if a.data.get("files"):
@@ -686,7 +686,7 @@ def create(profile: dict) -> Path:
     while (dest := folder() / (base if n == 1 else f"{base}-{n}")).exists():
         n += 1
     dest.mkdir()
-    head = {"name": f"My {profile['name']} Addon", "author": "", "version": "1.0", "category": "Gameplay",
+    head = {"name": f"My {profile['name']} Patch", "author": "", "version": "1.0", "category": "Gameplay",
             "description": "What it changes", "system": profile["system"],
             "game": Path(profile["rom"]).stem if profile.get("rom") else profile["name"]}
     if crc := checksum(profile):

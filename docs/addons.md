@@ -1,13 +1,17 @@
-# Addons
+# Patches and addons
+
+In the menu, a **patch** changes a game (or the menu: a theme), and an **addon** is a list of patches and themes at a web
+address, installed on the Addons tab. The files kept their first names, and so does this page: what it calls an addon is a
+patch in the menu, and a store is an addon there.
 
 An addon is a folder (or a zip of one) that changes a game, a system's games or every game. Put it in
-TeknoArcade's `addons` folder (Settings > Addons > Open The Addons Folder), then switch it on in the menu.
+TeknoArcade's `addons` folder (Settings > Patches > Open The Patches Folder), then switch it on in the menu.
 Addons are data: one that holds a program (`.exe`, `.dll`, a script) is refused. Your original game files are never
 changed; replaced files are put back when the addon is off.
 
 ## Making one
 
-Open a game's Addons page and choose **Make An Addon For This Game**. It creates the folder with this file filled in:
+Open a game's Patches page and choose **Make A Patch For This Game**. It creates the folder with this file filled in:
 
 ```yaml
 # addon.yaml
@@ -40,7 +44,7 @@ An addon has one or more of these parts:
 
 ### Several changes in one addon
 
-Put them under `options`, and each gets its own switch on the addon's page. An option takes the same parts as an addon.
+Put them under `options`, and each gets its own switch on the Patches page. An option takes the same parts as an addon.
 Parts outside `options` are used whenever the addon is on.
 
 ```yaml
@@ -91,16 +95,21 @@ One game patch, one frame and one button layout can be on at a time.
 
 ## Making a store
 
-A store is one JSON file on any `https://` address. Add its address under Addon Store > Your Stores.
+A store is one JSON file on any `https://` address. Add its address on the Addons tab with Add By Address.
 
 ```json
-{"format": 1, "name": "Arcade Friends", "entries": [
+{"format": 1, "name": "Arcade Friends", "version": "1.0", "author": "You", "description": "Small fixes.", "entries": [
   {"kind": "addon", "id": "red-armor", "name": "Red Armor", "author": "You", "version": "1.0",
    "category": "Gameplay", "description": "A new color for the armor.", "system": "nes", "game": "Castlevania",
    "url": "red-armor.zip", "sha256": "<the zip's SHA-256>"}]}
 ```
 
 A menu theme's entry has its four colors under `theme` as well, for the preview.
+
+`version`, `author` and `description` at the top are optional and shown on the Addons tab. The Community tab lists the
+entries of kind `source` in an official list: `{"kind": "source", "url": "https://...", "name": "...", "version": "...",
+"author": "...", "description": "...", "gives": ["Patches", "Themes"]}`. The official lists are in
+[teknoarcade/data/official.yaml](../teknoarcade/data/official.yaml).
 
 `id` uses small letters, digits, `.`, `_` and `-`. `url` may be relative to the list. Its `options` are not listed there. Entries of a `kind` this
 version doesn't know are skipped. Share only what you are allowed to share: no game content.

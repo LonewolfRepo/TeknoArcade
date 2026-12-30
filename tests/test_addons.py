@@ -283,8 +283,20 @@ def test_a_store_installs_only_what_its_list_names(home, monkeypatch):
         return hashlib.sha256(web[url]).hexdigest()
     monkeypatch.setattr(addon_store, "_fetch", fetch)
     ask = lambda page, **kw: settings_api.handle({"page": page, **kw})
-    ask("addons/store/list", set={"url": "a.test/store.json"})
-    assert "Friends: 3 addons" in ask("addons/store/list", do="add")["message"][0]
+    official = "https://off.test/store.json"
+    monkeypatch.setattr(addon_store, "load_data", lambda name: [{"url": official, "name": "Ours", "gives": ["Themes"]}])
+    web[official] = json.dumps({"format": 1, "name": "Ours", "entries": [
+        {"kind": "source", "url": "https://a.test/store.json", "name": "Pals"}, {"kind": "source", "url": "http://bad.test/s.json"}]}).encode()
+    seen = lambda: [(s["tab"], s["name"], s["installed"], s["gives"]) for s in ask("addons/sources")["sources"]]
+    assert seen() == [("Official", "Ours", False, [["Themes", None]])]
+    addon_store.refresh(official)  # it lists a community addon, and one whose address isn't safe
+    assert seen()[1:] == [("Community", "Pals", False, [])]
+    key = addon_store.source_key("https://a.test/store.json")
+    assert "is installed" in ask(f"addons/source/{key}", do="install")["message"][0]
+    assert seen()[1:] == [("Community", "Friends", True, [["Patches", 3]])]
+    assert "already" in ask("addons/sources", do="add", value="a.test/store.json")["message"][0]
+    patches = ask("addons/game/nes-castlevania-usa")["patches"]
+    assert [(p["name"], p["state"]) for p in patches["items"]] == [("Red", "get"), ("Wrong", "get")]
     items = {r["label"]: r["id"] for r in ask("addons/store")["rows"] if r["id"].startswith("addons/store/item/")}
     entries = {e.addon.id: e for e in addon_store.entries(addon_store.urls()[0])}
     assert set(entries) == {"red", "wrong", "other"} and set(items) == {"Red", "Wrong"}  # no Contra here
@@ -292,10 +304,12 @@ def test_a_store_installs_only_what_its_list_names(home, monkeypatch):
     assert not (home / "addons" / "wrong").exists()
     ask(f"addons/store/item/{entries['red'].key}", do="install")
     assert addon_store.state(entries["red"]) == "Installed" and not addons.load("red").problem
+    page = ask("addons/game/nes-castlevania-usa", set={"a:red": True})["patches"]
+    assert [(p["name"], p["state"]) for p in page["items"]] == [("Red", "on"), ("Wrong", "get")] and page["items"][0]["key"]
     web.pop("https://a.test/store.json")  # offline: the last list stays
     assert "didn't answer" in ask("addons/store", do="refresh")["message"][0]
     assert addon_store.entries(addon_store.urls()[0])
-    ask("addons/store/from/0", do="remove")
+    ask(f"addons/source/{key}", do="remove")
     assert addon_store.urls() == [] and (home / "addons" / "red").exists()
     for bad in ("http://a.test/s.json", "file:///etc/passwd", "https://"):
         with pytest.raises(launcher.LaunchError):

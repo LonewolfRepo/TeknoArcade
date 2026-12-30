@@ -1,14 +1,17 @@
-"""Addon stores: lists of addons at web addresses the user adds (settings.yaml `addons: {stores: [url]}`).
+"""Addon sources: lists of patches and themes at web addresses the user adds (settings.yaml `addons: {stores: [url]}`).
 
-A store is one JSON file, on https:
+The menu calls such a list an addon (as Stremio does), and what it holds patches and themes. In the code and in the
+file format the list is a store and a patch or theme is an addon, their first names. A list is one JSON file, on https:
 
-    {"format": 1, "name": "Arcade Friends", "entries": [
+    {"format": 1, "name": "Arcade Friends", "version": "1.0", "author": "...", "description": "...", "entries": [
         {"kind": "addon", "id": "red-armor", "name": "Red Armor", "author": "...", "version": "1.0",
          "category": "Gameplay", "description": "...", "system": "nes", "game": "Castlevania",
          "game_checksum": "1a2b3c4d", "url": "red-armor.zip", "sha256": "..."}]}
 
 A menu theme is an addon too: its entry has the colors of its addon.yaml under "theme", for the preview.
-`url` may be relative to the list. Kinds this version doesn't know are skipped, so a list can hold more
+`url` may be relative to the list. An entry of kind "source" is another list: {"kind": "source", "url": "https://...",
+"name": "...", "version": "...", "author": "...", "description": "...", "gives": ["Patches", "Themes"]}. The ones in an
+official list (data/official.yaml) are the menu's Community tab. Kinds this version doesn't know are skipped, so a list can hold more
 than addons later. Lists are read when the user asks and kept in <data>/cache/addon-stores; an addon is only
 installed after its SHA-256 matches and addons.py has checked it."""
 from __future__ import annotations
@@ -19,6 +22,7 @@ import json
 import re
 import shutil
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 import zipfile
@@ -27,7 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import addons, themes
-from .launcher import LaunchError, data_home, user_settings
+from .launcher import LaunchError, data_home, load_data, user_settings
 
 FORMAT = 1
 MAX_LIST, MAX_ADDON = 5 << 20, 512 << 20
@@ -66,7 +70,7 @@ def valid(url: str) -> str:
     except ValueError:
         ok = False
     if not ok:
-        raise LaunchError("A store's address starts with https:// and ends in its list, such as store.json.")
+        raise LaunchError("An addon's address starts with https:// and ends in its list, such as store.json.")
     return url
 
 
@@ -77,7 +81,7 @@ def _fetch(url: str, out, limit: int) -> str:
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             if not r.geturl().startswith("https://"):  # sent on to an address that isn't safe
-                raise LaunchError("The store sent TeknoArcade to an address that isn't https.")
+                raise LaunchError("The addon sent TeknoArcade to an address that isn't https.")
             while block := r.read(1 << 16):
                 size += len(block)
                 if size > limit:
@@ -85,7 +89,7 @@ def _fetch(url: str, out, limit: int) -> str:
                 digest.update(block)
                 out.write(block)
     except (OSError, ValueError, http.client.HTTPException) as e:
-        raise LaunchError(f"The store didn't answer: {getattr(e, 'reason', None) or e}") from None
+        raise LaunchError(f"The addon didn't answer: {getattr(e, 'reason', None) or e}") from None
     return digest.hexdigest()
 
 
@@ -99,9 +103,9 @@ def _parse(text: str) -> dict:
     except ValueError:
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list) or not isinstance(data.get("format"), int):
-        raise LaunchError("There is no addon store at this address.")
+        raise LaunchError("There is no addon at this address.")
     if data["format"] > FORMAT:
-        raise LaunchError("This store needs a newer TeknoArcade.")
+        raise LaunchError("This addon needs a newer TeknoArcade.")
     return data
 
 
@@ -154,6 +158,53 @@ def find(key: str) -> Entry | None:
     return next((e for u in urls() for e in entries(u) if e.key == key), None)
 
 
+GIVES = ["Patches", "Themes"]
+
+
+def source_key(url: str) -> str:
+    return hashlib.sha1(url.encode()).hexdigest()[:12]
+
+
+def sources() -> list[dict]:
+    """The addons for the menu's Addons page: the official ones, the ones those list, and the installed ones."""
+    mine, out = urls(), {}
+
+    def add(url: str, tab: str, says: dict) -> None:
+        if url in out:
+            return
+        own = cached(url) or {}
+
+        def field(key: str) -> str:  # what its list says now, else what is said about it
+            return str(own.get(key) or says.get(key) or "")[:400]
+        held = entries(url) if own else []
+        themed = sum(1 for e in held if e.addon.data.get("theme"))
+        told = says.get("gives") if isinstance(says.get("gives"), list) else []
+        out[url] = {"key": source_key(url), "url": url, "tab": tab, "installed": url in mine,
+                    "name": field("name")[:60] or shop_name(url), "version": field("version")[:20],
+                    "author": field("author")[:60], "description": field("description"),
+                    "gives": [[g, n] for g, n in zip(GIVES, (len(held) - themed, themed)) if n] if own else
+                             [[g, None] for g in GIVES if g in told]}
+
+    official = load_data("official.yaml")
+    for o in official:
+        add(o["url"], "Official", o)
+    for o in official:
+        for e in (cached(o["url"]) or {}).get("entries", []):
+            if isinstance(e, dict) and e.get("kind") == "source" and isinstance(e.get("url"), str):
+                try:
+                    add(valid(e["url"]), "Community", e)
+                except LaunchError:
+                    pass
+    for url in mine:
+        add(url, "", {})
+    return list(out.values())
+
+
+def official_old() -> bool:
+    """Whether an official list was never read, or not for a day."""
+    return any(not (c := _cache(o["url"])).exists() or time.time() - c.stat().st_mtime > 86400 for o in load_data("official.yaml"))
+
+
 def _origin(aid: str) -> dict:
     try:
         return json.loads((addons.folder() / aid / FROM).read_text(encoding="utf-8"))
@@ -174,13 +225,13 @@ def install(e: Entry) -> addons.Addon:
     root = addons.folder()
     dest = root / e.addon.id
     if addons.builtin(e.addon.id) or (dest.exists() or (root / f"{e.addon.id}.zip").exists()) and _origin(e.addon.id).get("store") != e.store:
-        raise LaunchError(f"You already have another addon in the folder {e.addon.id}. Rename or delete it first.")
+        raise LaunchError(f"You already have another patch in the folder {e.addon.id}. Rename or delete it first.")
     tmp = Path(tempfile.mkdtemp(dir=root, prefix=".install-"))  # same drive, so the last step is a rename
     try:
         archive, new, old = tmp / "addon.zip", tmp / "new", tmp / "old"
         with archive.open("wb") as f:
             if _fetch(e.url, f, MAX_ADDON) != e.sha256:
-                raise LaunchError("The download isn't the file the store lists, so it wasn't installed.")
+                raise LaunchError("The download isn't the file the addon lists, so it wasn't installed.")
         try:
             addons.unpack(archive, new)
         except (zipfile.BadZipFile, zlib.error, EOFError):

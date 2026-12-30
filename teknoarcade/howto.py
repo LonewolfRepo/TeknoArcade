@@ -66,12 +66,12 @@ def page(name: str, profile: dict) -> dict:
     if panel and addon.get("aim"):
         tips.append(["Player 2's Stick", ", ".join(f"{d.capitalize()}: {names.get(b, controls.LONG[b])}" for d, b in addon["aim"].items())])
     if panel and addon.get("layout"):
-        tips.append([addon["layout"], "This button layout addon is on and shown here."])
+        tips.append([addon["layout"], "This button layout is on and shown here."])
     if not keys:
         tips.append(["The Emulator's Own Controls", "This game doesn't use TeknoArcade's button layout."])
     elif not panel:
-        tips.append(["No Button Names Yet", "Nobody wrote down what this game's buttons do. An addon can: Addons, then "
-                     "Make An Addon For This Game, and fill in its guide."])
+        tips.append(["No Button Names Yet", "Nobody wrote down what this game's buttons do. A patch can: Patches, then "
+                     "Make A Patch For This Game, and fill in its guide."])
     console = emu == "retroarch" and profile["system"] not in ("cps1", "cps2", "cps3", "neogeo")
     leave = "Coin + 1P" if keys and (keys["pads"] or emu == "mame") else "Esc"
     return {"title": "How To Play", "name": name, "rows": [], "panel": panel, "tips": tips,
