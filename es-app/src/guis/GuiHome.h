@@ -16,6 +16,7 @@
 #include "Players.h"
 #include "components/ImageComponent.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -45,12 +46,14 @@ public:
     ~GuiHome();
     bool input(InputConfig* config, Input input) override;
     void render(const glm::mat4& parentTrans) override;
+    void update(int deltaTime) override;
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    enum class Zone { TABS, HERO, TILES, ROW };
+    enum class Zone { TABS, PLAYER, HERO, TILES, ROW };
     void load(); // again whenever players or games changed
     void move(int dx, int dy);
+    void chooseInRow(int game);
     void accept();
     FileData* chosen() const;
 
@@ -65,7 +68,11 @@ private:
     bool mPlayed; // the hero is the last one played, not just one to try
     std::string mName, mFacts;
     std::shared_ptr<ImageComponent> mPicture;
-    std::vector<GameCover> mRow;
+    std::vector<FileData*> mRow;
+    std::map<int, GameCover> mCovers; // of the row's games seen so far
+    int mFirst; // the row's first game in view
+    float mScroll; // where the row is, in games, on its way to mFirst
+    int mHeld, mHeldTime; // left or right held down in the row
     std::string mRowTitle;
 };
 
@@ -85,11 +92,14 @@ private:
     };
     void load();
     void accept();
+    void openPicture(); // choose the player's picture
+    bool canEdit() const { return !mPlaces[mCursor].player.id.empty(); } // not the guest or Add Player
 
     float mScale;
     int mVersion;
     std::vector<Place> mPlaces;
     int mCursor;
+    bool mOnPicture; // on Change Picture, below the player
     std::shared_ptr<ImageComponent> mLogo;
 };
 

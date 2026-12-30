@@ -39,7 +39,7 @@ namespace
 {
     const std::string DOT {"  \xC2\xB7  "};
     const float COVER {248.0f}; // the width covers are made at, in 1280x720 units
-    const int ROW_GAMES {7};
+    const int ROW_GAMES {50}, ROW_SHOWN {7};
 
     std::mt19937& dice()
     {
@@ -235,6 +235,10 @@ GuiHome::GuiHome()
     , mGame {0}
     , mHero {nullptr}
     , mPlayed {false}
+    , mFirst {0}
+    , mScroll {0.0f}
+    , mHeld {0}
+    , mHeldTime {0}
 {
     sHome = this;
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
@@ -263,10 +267,10 @@ void GuiHome::load()
         first.erase(first.begin());
     std::vector<FileData*>& row {played.empty() ? rest : played};
     mRowTitle = played.empty() ? _("Not Played Yet") : _("Recently Played");
-    mRow.clear();
-    for (size_t i {0}; i < row.size() && i < ROW_GAMES; ++i)
-        mRow.push_back(GameCover {row[i]});
-    mGame = std::clamp(mGame, 0, std::max(0, static_cast<int>(mRow.size()) - 1));
+    mRow.assign(row.cbegin(), row.cbegin() + std::min(static_cast<int>(row.size()), ROW_GAMES));
+    mCovers.clear();
+    mGame = mFirst = 0;
+    mScroll = 0.0f;
     if (mZone == Zone::ROW && mRow.empty())
         mZone = Zone::HERO;
     mPicture = nullptr;
@@ -296,7 +300,7 @@ void GuiHome::load()
 FileData* GuiHome::chosen() const
 {
     if (mZone == Zone::ROW)
-        return mRow[mGame].game;
+        return mRow[mGame];
     return mZone == Zone::HERO ? mHero : nullptr;
 }
 
@@ -317,7 +321,7 @@ void GuiHome::move(int dx, int dy)
         if (dx < 0)
             mZone = Zone::HERO;
         else if (dy < 0 && mTile == 0)
-            mZone = Zone::TABS;
+            mZone = Zone::PLAYER; // right above it
         else if (dy > 0 && mTile == 1 && !mRow.empty())
             mZone = Zone::ROW;
         else if (dy != 0)
@@ -325,21 +329,55 @@ void GuiHome::move(int dx, int dy)
     }
     else if (mZone == Zone::ROW) {
         if (dy < 0) {
-            mZone = mGame < 4 ? Zone::HERO : Zone::TILES;
+            mZone = mGame - mFirst < 4 ? Zone::HERO : Zone::TILES;
             mTile = 1;
         }
         else if (dx != 0)
-            mGame = std::clamp(mGame + dx, 0, static_cast<int>(mRow.size()) - 1);
+            chooseInRow(mGame + dx);
+    }
+    else if (mZone == Zone::PLAYER) {
+        if (dy > 0) {
+            mZone = Zone::TILES;
+            mTile = 0;
+        }
+        else if (dx != 0)
+            mZone = Zone::TABS;
     }
     else if (dy > 0)
         mZone = Zone::HERO;
     updateHelpPrompts();
 }
 
+void GuiHome::chooseInRow(int game)
+{
+    mGame = std::clamp(game, 0, static_cast<int>(mRow.size()) - 1);
+    mFirst = std::clamp(mFirst, mGame - ROW_SHOWN + 1, mGame);
+}
+
+void GuiHome::update(int deltaTime)
+{
+    GuiComponent::update(deltaTime);
+    if (mHeld != 0 && mZone == Zone::ROW) {
+        mHeldTime += deltaTime;
+        if (mHeldTime > 400) {
+            mHeldTime -= 100;
+            if (mGame + mHeld >= 0 && mGame + mHeld < static_cast<int>(mRow.size()))
+                move(mHeld, 0);
+        }
+    }
+    mScroll += (mFirst - mScroll) * std::min(1.0f, deltaTime / 80.0f);
+    if (std::abs(mFirst - mScroll) < 0.005f)
+        mScroll = static_cast<float>(mFirst);
+}
+
 void GuiHome::accept()
 {
     if (mZone == Zone::TABS)
         mZone = Zone::HERO;
+    else if (mZone == Zone::PLAYER) {
+        sound(SELECTSOUND);
+        mWindow->pushGui(new GuiWhosPlaying());
+    }
     else if (mZone == Zone::TILES) {
         if (!mHero)
             return;
@@ -365,22 +403,32 @@ bool GuiHome::input(InputConfig* config, Input input)
 {
     if (ViewController::getInstance()->gameReturned(config, input))
         return true;
+    mHeld = 0;
     if (input.value == 0)
         return true;
     load();
     int dx, dy;
     const bool moves {direction(config, input, dx, dy)};
     const bool previous {config->isMappedLike("leftshoulder", input)};
-    if (previous || config->isMappedLike("rightshoulder", input) || (mZone == Zone::TABS && dx != 0)) {
-        SystemData* to {nextTab(nullptr, previous || dx < 0 ? -1 : 1)};
+    if (mZone == Zone::TABS && dx < 0) {
+        sound(SCROLLSOUND);
+        mZone = Zone::PLAYER; // round to the right end
+        updateHelpPrompts();
+        return true;
+    }
+    if (previous || config->isMappedLike("rightshoulder", input) || (mZone == Zone::TABS && dx > 0)) {
+        SystemData* to {nextTab(nullptr, previous ? -1 : 1)};
         GamelistView::sTabsFocused = mZone == Zone::TABS;
         sound(QUICKSYSSELECTSOUND);
         if (to)
             openTab(to); // closes this
         return true;
     }
-    if (moves)
+    if (moves) {
         move(dx, dy);
+        mHeld = mZone == Zone::ROW ? dx : 0;
+        mHeldTime = 0;
+    }
     else if (config->isMappedTo("a", input))
         accept();
     else if (config->isMappedTo("x", input)) {
@@ -424,7 +472,10 @@ void GuiHome::render(const glm::mat4& parentTrans)
         Renderer::getInstance()->setMatrix(trans);
         Renderer::getInstance()->drawRect(x - 12 * s, 0.0f, mSize.x - x + 12 * s, 61 * s, 0x0D0C12FF,
                                           0x0D0C12FF);
-        roundRect(trans, x, y, w, 40 * s, 0x2C2845FF, 0x2C2845FF, false, 20 * s);
+        const bool on {mZone == Zone::PLAYER};
+        if (on)
+            roundRect(trans, x - 4 * s, y - 4 * s, w + 8 * s, 48 * s, 0xFFFFFFFF, 0xFFFFFFFF, false, 24 * s);
+        roundRect(trans, x, y, w, 40 * s, on ? GRAD_A : 0x2C2845FF, on ? GRAD_B : 0x2C2845FF, true, 20 * s);
         if (nobody)
             icon(trans, "person_add", x + 10 * s, y + 9 * s, 22 * s, 0xFFFFFFFF);
         else
@@ -532,18 +583,21 @@ void GuiHome::render(const glm::mat4& parentTrans)
     // the row of games
     if (!mRow.empty())
         text(trans, mRowTitle, 16 * s, FONT_BOLD, DIM, 40 * s, 385 * s);
-    for (int i {0}; i < static_cast<int>(mRow.size()); ++i) {
-        const float x {(40 + i * 173.8f) * s}, y {418 * s}, w {157 * s}, h {w * 4 / 3};
+    for (int i {std::max(0, static_cast<int>(mScroll) - 1)}; i < static_cast<int>(mRow.size()); ++i) {
+        const float x {(40 + (i - mScroll) * 173.8f) * s};
+        if (x > mSize.x)
+            break;
+        const float y {418 * s}, w {157 * s}, h {w * 4 / 3};
         if (mZone == Zone::ROW && mGame == i)
             ring(trans, x, y, w, h, s);
-        mRow[i].render(trans, x, y, w);
+        mCovers.try_emplace(i, mRow[i]).first->second.render(trans, x, y, w);
         mWindow->addHit(trans, x, y, w, h, [this, i] {
             if (mZone == Zone::ROW && mGame == i) {
                 accept(); // the second tap plays it
                 return;
             }
             mZone = Zone::ROW;
-            mGame = i;
+            chooseInRow(i);
             updateHelpPrompts();
         });
     }
@@ -555,14 +609,17 @@ std::vector<HelpPrompt> GuiHome::getHelpPrompts()
     std::vector<HelpPrompt> prompts;
     if (mZone == Zone::TABS)
         return {HelpPrompt("left/right", _("system")), HelpPrompt("a", _("ok"))};
-    if (mZone == Zone::TILES || !mHero || (mZone == Zone::HERO && mButton == 1))
+    if (mZone == Zone::PLAYER)
+        prompts.push_back(HelpPrompt("a", _("who's playing?")));
+    else if (mZone == Zone::TILES || !mHero || (mZone == Zone::HERO && mButton == 1))
         prompts.push_back(HelpPrompt("a", _("open")));
     else
         prompts.push_back(HelpPrompt("a", _("play")));
     if (chosen())
         prompts.push_back(HelpPrompt("x", _("details")));
     prompts.push_back(HelpPrompt("search", _("search")));
-    prompts.push_back(HelpPrompt("y", _("who's playing?")));
+    if (mZone != Zone::PLAYER)
+        prompts.push_back(HelpPrompt("y", _("who's playing?")));
     prompts.push_back(HelpPrompt("start", _("settings")));
     return prompts;
 }
@@ -573,10 +630,16 @@ GuiWhosPlaying::GuiWhosPlaying()
     : mScale {Renderer::getScreenHeight() / 720.0f}
     , mVersion {-1}
     , mCursor {0}
+    , mOnPicture {false}
 {
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
     mLogo = brandLogo(mScale, mSize.x);
     load();
+}
+
+void GuiWhosPlaying::openPicture()
+{
+    GuiTeknoArcade::open("players/" + mPlaces[mCursor].player.id + "/picture");
 }
 
 void GuiWhosPlaying::load()
@@ -601,6 +664,7 @@ void GuiWhosPlaying::load()
     if (Players::all().size() < Players::MAX)
         mPlaces.push_back({{"", _("Add Player"), "guest"}, true, ""});
     mCursor = std::min(mCursor, static_cast<int>(mPlaces.size()) - 1);
+    mOnPicture = mOnPicture && canEdit();
     if (!first)
         updateHelpPrompts(); // what the highlighted place is may have changed
 }
@@ -609,6 +673,10 @@ void GuiWhosPlaying::accept()
 {
     const Place& place {mPlaces[mCursor]};
     sound(SELECTSOUND);
+    if (mOnPicture) {
+        openPicture();
+        return;
+    }
     if (place.add) {
         mWindow->pushGui(new GuiTextEditKeyboardPopup(
             0.0f, _("Player Name"), "",
@@ -625,6 +693,7 @@ void GuiWhosPlaying::accept()
                 load();
                 mCursor = static_cast<int>(Players::all().size()) - 1;
                 updateHelpPrompts();
+                openPicture();
             },
             false, _("ADD"), _("ADD THIS PLAYER?")));
         return;
@@ -644,8 +713,10 @@ bool GuiWhosPlaying::input(InputConfig* config, Input input)
     const int count {static_cast<int>(mPlaces.size())};
     int dx, dy;
     if (direction(config, input, dx, dy)) {
-        if (dx != 0)
+        const bool onPicture {dy != 0 ? dy > 0 && canEdit() : mOnPicture && dx == 0};
+        if (dx != 0 || onPicture != mOnPicture)
             sound(SCROLLSOUND);
+        mOnPicture = onPicture;
         mCursor = (mCursor + dx + count) % count;
         updateHelpPrompts();
     }
@@ -704,12 +775,30 @@ void GuiWhosPlaying::render(const glm::mat4& parentTrans)
             trans, middle - step / 2, y - 12 * s, step, size + 110 * s,
             [this, i] {
                 mCursor = i;
+                mOnPicture = false;
                 accept();
             },
             [this, i] {
                 mCursor = i;
+                mOnPicture = false;
                 updateHelpPrompts();
             });
+    }
+    if (canEdit()) {
+        const float w {210 * s};
+        const float middle {mSize.x / 2 + (mCursor - (count - 1) / 2.0f) * step};
+        auto point = [this] {
+            mOnPicture = true;
+            updateHelpPrompts();
+        };
+        button(
+            trans, "face", _("Change Picture"), std::clamp(middle - w / 2, 20 * s, mSize.x - w - 20 * s),
+            502 * s, w, 44 * s, mOnPicture,
+            [this, point] {
+                point();
+                accept();
+            },
+            point);
     }
     text(trans, _("Each player has their own favorites, play time and last played games."), 18 * s,
          FONT_REG, SOFT, mSize.x / 2, 566 * s, 0.5f);
@@ -718,8 +807,8 @@ void GuiWhosPlaying::render(const glm::mat4& parentTrans)
 
 std::vector<HelpPrompt> GuiWhosPlaying::getHelpPrompts()
 {
-    std::vector<HelpPrompt> prompts {HelpPrompt("a", mPlaces[mCursor].add ? _("add") : _("choose"))};
-    if (!mPlaces[mCursor].player.id.empty())
+    std::vector<HelpPrompt> prompts {HelpPrompt("a", mOnPicture ? _("change picture") : mPlaces[mCursor].add ? _("add") : _("choose"))};
+    if (canEdit())
         prompts.push_back(HelpPrompt("x", _("edit player")));
     prompts.push_back(HelpPrompt("b", _("back")));
     return prompts;

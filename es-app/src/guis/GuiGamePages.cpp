@@ -375,12 +375,12 @@ namespace GamePages
     std::vector<SystemData*> tabs()
     {
         std::vector<SystemData*> front, rest;
-        for (const std::string name : {"recent", "favorites", "all", "windows-arcade"})
+        for (const std::string name : {"favorites", "all", "windows-arcade"})
             for (SystemData* system : SystemData::sSystemVector)
                 if (system->getName() == name)
                     front.push_back(system);
         for (SystemData* system : SystemData::sSystemVector)
-            if (system->getName() != "teknoarcade" &&
+            if (system->getName() != "teknoarcade" && system->getName() != "recent" && // Home has those
                 std::find(front.cbegin(), front.cend(), system) == front.cend())
                 rest.push_back(system);
         front.insert(front.end(), rest.begin(), rest.end());

@@ -53,7 +53,7 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
 ## Home and players (GuiHome, Players; theme teknoarcade-es-de)
 
 - Home is the first tab and where the menu starts: the last game played, the games before it, Surprise Me and
-  Two-Player Pick. It is a page over the game lists (GamePages::openTab goes from one to the other); a game
+  Two-Player Pick. The games before it scroll sideways, 50 at most, so ES-DE's last played list has no tab. It is a page over the game lists (GamePages::openTab goes from one to the other); a game
   started from it comes back to it (GuiHome::gameStarts / gameEnded). Back on a game list goes Home.
 - Surprise Me: the longer since a game was played, the likelier it is. Chips: any game, favorites, never
   played, two players, a system.
