@@ -9,7 +9,8 @@ What changes a game is a patch to the user and an addon here; an addon to the us
     addons/source/<key>     one of them, to install, read again or remove
     addons/store            what the installed ones hold for the games the user has
     addons/store/game/<game>, /item/<key>
-    addons/discover/<list>/<system>   the menu's Discover page (titles.py); no rows
+    addons/rows/<system>              the menu's Discover page (titles.py), and one list of it; no rows of ours
+    addons/discover/<list>/<system>
     addons/more/<system>/<name>       a game's More page, the same
     addons/author/<name>    what one author made, and whether the user follows them; no rows either"""
 from __future__ import annotations
@@ -154,8 +155,8 @@ def page(rest: str) -> dict:
     if rest == "store/themes":  # the menu's own store screen starts at its themes
         rest = "store"
     head, _, inside = rest.partition("/")
-    if head in ("discover", "more"):
-        return {"title": head.title(), "rows": [], head: titles.discover(inside) if head == "discover" else titles.more(inside)}
+    if head in ("rows", "discover", "more"):
+        return {"title": head.title(), "rows": [], {"rows": "lists"}.get(head, head): getattr(titles, head)(inside)}
     if head == "author" and inside:
         return {"title": inside, "rows": [], "author": _author(inside)}
     settings = launcher.user_settings()
@@ -375,6 +376,17 @@ def do(rest: str, rid: str, value=None) -> dict:
         if rest == "pictures":
             titles.fetch(value)
             return {}
+        if rest.startswith("more/"):
+            system, _, name = rest[len("more/"):].partition("/")
+            if rid == "folder":
+                folder = titles._folder(system)
+                try:
+                    _open(folder)
+                except OSError:
+                    return {"message": [f"Put the game in {folder}, then choose Look For It."]}
+                return {"message": ["Put the game in the folder that opened on the desktop, then choose Look For It."]}
+            if rid in ("look", "get"):
+                return titles.look(system, name) if rid == "look" else titles.get(system, name, str(value or ""))
         if rest == "source/igdb":
             {"install": lambda: igdb.install(str(value or "")), "refresh": igdb.forget, "remove": igdb.remove}[rid]()
             return {"message": ["Removed, with your key." if rid == "remove" else "IGDB is installed. Open Discover to see its games."
