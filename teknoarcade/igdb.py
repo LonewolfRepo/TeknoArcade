@@ -20,7 +20,7 @@ from . import launcher
 from .launcher import LaunchError
 
 API, TOKEN = "https://api.igdb.com/v4/", "https://id.twitch.tv/oauth2/token"
-SERVER = ""  # the address of igdb-server/ once it runs
+SERVER = "https://igdb.teknoarcade.workers.dev"  # igdb-server/; empty: each user needs a key of their own
 PICTURE = "https://images.igdb.com/igdb/image/upload/t_{}/{}.jpg"
 ARCADE = 52
 # our systems -> IGDB's platforms; every arcade system is one there
