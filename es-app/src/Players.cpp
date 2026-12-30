@@ -37,6 +37,19 @@ namespace
         {"favorite", "false"}, {"playcount", "0"}, {"playtime", "0"}, {"lastplayed", "0"}};
     const std::vector<std::string> PICTURES {"alien", "robot",   "ninja", "cat",    "dog",   "ghost",
                                              "rocket", "crown", "penguin", "owl", "turtle", "wizard"};
+    // from free games, their artists are in licenses/PlayerPictures.md; the first ones are SuperTuxKart's
+    const std::vector<std::string> CHARACTERS {
+        "adiumy",     "amanda",        "emule",     "gavroche", "gnu",         "kiki",
+        "konqi",      "nolok",         "pidgin",    "puffy",    "pepper",      "sara",
+        "suzanne",    "tux",           "wilber",    "xue",      "assassin",    "royal warrior",
+        "arch mage",  "red mage",      "duelist",   "general",  "necromancer", "dwarf lord",
+        "elf archer", "drake",         "skeleton",  "orc",      "merman",      "troll"};
+    const int FROM_KART {16};
+
+    bool has(const std::vector<std::string>& names, const std::string& name)
+    {
+        return std::find(names.cbegin(), names.cend(), name) != names.cend();
+    }
 
     std::vector<Players::Player> sPlayers;
     std::string sCurrent; // "" is the guest
@@ -125,6 +138,8 @@ namespace
             p.AddMember("name", str(player.name), alloc);
             p.AddMember("picture", str(player.picture), alloc);
             p.AddMember("own_saves", player.ownSaves, alloc);
+            if (player.picture == Players::OWN)
+                p.AddMember("file", str(player.file), alloc);
             players.PushBack(p, alloc);
         }
         doc.AddMember("players", players, alloc);
@@ -144,11 +159,13 @@ namespace
                     id.find_first_not_of("0123456789", 1) != std::string::npos)
                     continue; // an id names a file
                 std::string picture {text(p, "picture")};
-                if (std::find(PICTURES.cbegin(), PICTURES.cend(), picture) == PICTURES.cend())
+                const std::string file {picture == Players::OWN ? text(p, "file") : ""};
+                if (!has(PICTURES, picture) && !has(CHARACTERS, picture) && file.empty())
                     picture = PICTURES.front();
                 sPlayers.push_back({id, text(p, "name"), picture,
                                     p.HasMember("own_saves") && p["own_saves"].IsBool() &&
-                                        p["own_saves"].GetBool()});
+                                        p["own_saves"].GetBool(),
+                                    file});
             }
         sCurrent = text(doc, "current");
         sAsk = !doc.HasMember("ask") || !doc["ask"].IsBool() || doc["ask"].GetBool();
@@ -341,6 +358,38 @@ namespace Players
         writePlayers();
         changed();
         return id;
+    }
+
+    void setPicture(const std::string& id, const std::string& picture, const std::string& file)
+    {
+        reload(); // a Settings page may just have changed their name
+        for (auto& player : sPlayers)
+            if (player.id == id) {
+                player.picture = picture;
+                player.file = file;
+            }
+        writePlayers();
+        changed();
+    }
+
+    const std::vector<std::string>& pictures(bool characters)
+    {
+        return characters ? CHARACTERS : PICTURES;
+    }
+
+    std::string characterImage(const std::string& picture)
+    {
+        return has(CHARACTERS, picture) ? ":/graphics/teknoarcade/avatar_" +
+                                              Utils::String::replace(picture, " ", "_") + ".png" :
+                                          "";
+    }
+
+    std::string characterGame(const std::string& picture)
+    {
+        return std::find(CHARACTERS.cbegin(), CHARACTERS.cend(), picture) - CHARACTERS.cbegin() <
+                       FROM_KART ?
+                   "SuperTuxKart" :
+                   "Battle for Wesnoth";
     }
 
     long long playTime(const Player& player)

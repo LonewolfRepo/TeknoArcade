@@ -20,6 +20,7 @@
 #include "guis/GuiGamePages.h"
 #include "guis/GuiMenu.h"
 #include "guis/GuiMsgBox.h"
+#include "guis/GuiPicturePicker.h"
 #include "guis/GuiTeknoArcade.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "guis/TeknoArcadeStyle.h"
@@ -134,10 +135,7 @@ namespace
             roundRect(trans, x - b, y - b, size + 2 * b, size + 2 * b, 0x1C1A26FF, 0x1C1A26FF, false,
                       size / 2 + b);
         }
-        const unsigned int color {Players::color(player)};
-        roundRect(trans, x, y, size, size, color, color, false, size / 2);
-        icon(trans, "avatar_" + player.picture, x + size * 0.21f, y + size * 0.21f, size * 0.58f,
-             0xFFFFFFFF);
+        playerPicture(trans, player, Players::color(player), x, y, size);
     }
 } // namespace
 
@@ -639,7 +637,7 @@ GuiWhosPlaying::GuiWhosPlaying()
 
 void GuiWhosPlaying::openPicture()
 {
-    GuiTeknoArcade::open("players/" + mPlaces[mCursor].player.id + "/picture");
+    mWindow->pushGui(new GuiPicturePicker(mPlaces[mCursor].player));
 }
 
 void GuiWhosPlaying::load()
@@ -1251,10 +1249,7 @@ void GuiTwoPlayerPick::render(const glm::mat4& parentTrans)
         roundRect(trans, x, y, w, h, line, line, false, 17 * s);
         roundRect(trans, x + edge, y + edge, w - 2 * edge, h - 2 * edge, 0x1C1930FF, 0x1C1930FF, false,
                   17 * s - edge);
-        Players::Player shown {side.player};
-        roundRect(trans, x + 24 * s, y + 20 * s, 51 * s, 51 * s, side.color, side.color, false,
-                  25.5f * s);
-        icon(trans, "avatar_" + shown.picture, x + 35 * s, y + 31 * s, 29 * s, 0xFFFFFFFF);
+        playerPicture(trans, side.player, side.color, x + 24 * s, y + 20 * s, 51 * s);
         const std::string state {won    ? _("Wins!") :
                                  turn   ? _("Choosing") :
                                  mStep == Step::DONE ? "" :

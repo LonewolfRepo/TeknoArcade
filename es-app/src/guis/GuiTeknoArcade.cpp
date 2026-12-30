@@ -28,6 +28,7 @@
 #include "guis/GuiGamePages.h"
 #include "guis/GuiMenu.h"
 #include "guis/GuiMsgBox.h"
+#include "guis/GuiPicturePicker.h"
 #include "guis/GuiScraperMulti.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "utils/FileSystemUtil.h"
@@ -263,6 +264,13 @@ namespace
 
     std::string iconPath(const std::string& icon)
     {
+        if (Utils::String::startsWith(icon, "avatar_")) { // a player's picture (GuiPicturePicker)
+            const std::string character {Players::characterImage(icon.substr(7))};
+            if (!character.empty())
+                return character;
+            if (icon.substr(7) == Players::OWN)
+                return ":/graphics/teknoarcade/face.svg";
+        }
         return ":/graphics/teknoarcade/" + (icon.empty() ? std::string {"settings"} : icon) + ".svg";
     }
 
@@ -306,6 +314,12 @@ void GuiTeknoArcade::open(const std::string& page)
         Window::getInstance()->pushGui(new GuiAddonStore(page == "addons/store/themes"));
         return;
     }
+    if (GamePages::active())
+        for (const auto& player : Players::all())
+            if (page == "players/" + player.id + "/picture") {
+                Window::getInstance()->pushGui(new GuiPicturePicker(player));
+                return;
+            }
     rapidjson::Document reply;
     if (!ask(page, reply)) {
         Window::getInstance()->pushGui(
@@ -315,6 +329,12 @@ void GuiTeknoArcade::open(const std::string& page)
     auto gui = new GuiTeknoArcade(page);
     gui->load(reply);
     Window::getInstance()->pushGui(gui);
+}
+
+void GuiTeknoArcade::refresh()
+{
+    if (auto top = dynamic_cast<GuiTeknoArcade*>(Window::getInstance()->peekGui()))
+        top->reload();
 }
 
 GuiTeknoArcade::GuiTeknoArcade(const std::string& page)
@@ -1103,7 +1123,8 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
                 [this, i] { point(i); });
         if (sel)
             roundRect(trans, x0, y, w, rowH, GRAD_A, GRAD_B, true, 12 * s);
-        row.iconImage->setColorShift(sel ? 0xFFFFFFFF : ICON);
+        row.iconImage->setColorShift(
+            sel || Utils::String::endsWith(iconPath(row.icon), ".png") ? 0xFFFFFFFF : ICON);
         row.iconImage->setPosition(x0 + 18 * s, y + 14 * s);
         row.iconImage->render(trans);
         row.labelText->setColor(sel ? 0xFFFFFFFF : TEXT);

@@ -72,5 +72,8 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
   first player takes over what the menu has, and removing the last one leaves it their data. The guest starts
   empty and nothing of theirs is kept. Names, pictures and switches are TeknoArcade's Settings > Players
   (players.py); with Own Saves on, games are started with TEKNOARCADE_PLAYER=<id>.
+- A player's picture (GuiPicturePicker, opened from Who's Playing?, after Add Player and from Settings > Players):
+  characters of free games (licenses/PlayerPictures.md), symbols, the covers of their games, and the images in
+  `My Pictures` in the app data folder. For an image, players.json has `"picture": "own"` and its path in `file`.
 - Every page over the lists has a back arrow at the top left (GamePages::backArrow).
 - The new icons are Material Design Icons (pictogrammers.com, Apache-2.0).

@@ -22,8 +22,14 @@ namespace Players
     struct Player {
         std::string id, name, picture; // id "": the guest
         bool ownSaves {false};
+        std::string file; // the image, when picture is OWN
     };
     const size_t MAX {8};
+    const std::string OWN {"own"}; // the picture is an image on this computer
+
+    const std::vector<std::string>& pictures(bool characters); // the characters, or the symbols
+    std::string characterImage(const std::string& picture); // "" when it isn't a character
+    std::string characterGame(const std::string& picture); // the free game a character is from
 
     std::string gameKey(FileData* game); // "nes/Contra (USA).nes", its name in the files kept here
 
@@ -39,6 +45,7 @@ namespace Players
 
     bool choose(const std::string& id); // false: their file can't be read, nothing changed
     std::string add(const std::string& name);
+    void setPicture(const std::string& id, const std::string& picture, const std::string& file);
     long long playTime(const Player& player); // in seconds
     unsigned int color(const Player& player);
 } // namespace Players
