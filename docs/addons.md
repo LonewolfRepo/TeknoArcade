@@ -1,7 +1,7 @@
 # Addons
 
 An addon is a folder (or a zip of one) that changes a game, a system's games or every game. Put it in
-TeknoArcade's `addons` folder (Settings > Games > Addons > Open The Addons Folder), then switch it on in the menu.
+TeknoArcade's `addons` folder (Settings > Addons > Open The Addons Folder), then switch it on in the menu.
 Addons are data: one that holds a program (`.exe`, `.dll`, a script) is refused. Your original game files are never
 changed; replaced files are put back when the addon is off.
 
@@ -70,7 +70,7 @@ theme: {background: "#0b1a2c", surface: "#1d3a5c", accent: "#0f766e", accent_end
 
 `background` is the darkest color, `surface` the lightest one of boxes and buttons, and the highlight goes from `accent` to
 `accent_end`. All must be dark enough for the menu's white text. `picture` (PNG or JPEG, optional) is shown darkened behind
-the pages. A theme changes nothing else, and is chosen in Settings > Display > Menu Theme, or for one player in
+the pages. A theme changes nothing else, and is chosen in Settings > Menu & Theme, or for one player in
 Settings > Players.
 
 ### Memory
@@ -83,7 +83,7 @@ memory:
 
 `at` counts bytes from where the exe or DLL starts in memory. All lines are written together, once each finds its `was`
 bytes, or none is. TeknoArcade looks for them for a minute from the start, and only in the game it started. A change to
-something the game does in its very first moments may come too late. Settings > System > Troubleshooting shows the last
+something the game does in its very first moments may come too late. Settings > Updates & Help > Troubleshooting shows the last
 start's log, which says whether the change was made. TeknoArcade ships no memory addons.
 
 The closest addon wins: a game's own, then its system's, then every game's. The game's own settings win over all of them.

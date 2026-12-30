@@ -115,7 +115,7 @@ def show_error(title: str, log: Path | None, reason: str = "") -> None:
         return  # no pygame: the message above is all
     scr = controls_ui.Screen()
     scr.message(title, [*lines,
-                        "", "Press any button to go back. Settings > Troubleshooting has the details."])
+                        "", "Press any button to go back. Settings > Updates & Help > Troubleshooting has the details."])
     scr.nav(timeout=60)  # never leaves the menu waiting on a screen nobody sees
     controls_ui.pygame.quit()
 
