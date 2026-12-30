@@ -20,6 +20,7 @@
 #include "guis/GuiGamePages.h"
 #include "guis/GuiMsgBox.h"
 #include "guis/GuiPicturePicker.h"
+#include "guis/GuiSettingsPages.h"
 #include "guis/GuiTeknoArcade.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "guis/TeknoArcadeStyle.h"
@@ -122,21 +123,21 @@ namespace
         return Utils::String::replace(players, "-", " to ") +
                (mostPlayers(game) == 1 ? " player" : " players");
     }
-
-    void avatar(const glm::mat4& trans, const Players::Player& player, float x, float y, float size,
-                bool chosen = false)
-    {
-        const float s {Renderer::getScreenHeight() / 720.0f};
-        if (chosen) {
-            const float a {11 * s}, b {5 * s};
-            roundRect(trans, x - a, y - a, size + 2 * a, size + 2 * a, 0xFFFFFFFF, 0xFFFFFFFF, false,
-                      size / 2 + a);
-            roundRect(trans, x - b, y - b, size + 2 * b, size + 2 * b, 0x1C1A26FF, 0x1C1A26FF, false,
-                      size / 2 + b);
-        }
-        playerPicture(trans, player, Players::color(player), x, y, size);
-    }
 } // namespace
+
+void GamePages::avatar(const glm::mat4& trans, const Players::Player& player, float x, float y, float size,
+            bool chosen)
+{
+    const float s {Renderer::getScreenHeight() / 720.0f};
+    if (chosen) {
+        const float a {11 * s}, b {5 * s};
+        roundRect(trans, x - a, y - a, size + 2 * a, size + 2 * a, 0xFFFFFFFF, 0xFFFFFFFF, false,
+                  size / 2 + a);
+        roundRect(trans, x - b, y - b, size + 2 * b, size + 2 * b, 0x1C1A26FF, 0x1C1A26FF, false,
+                  size / 2 + b);
+    }
+    playerPicture(trans, player, Players::color(player), x, y, size);
+}
 
 // ---- a cover ------------------------------------------------------------------------------
 
@@ -443,7 +444,7 @@ bool GuiHome::input(InputConfig* config, Input input)
         mWindow->pushGui(new GuiGameSearch());
     }
     else if (config->isMappedTo("start", input)) {
-        GuiTeknoArcade::open("");
+        mWindow->pushGui(new GuiQuickSettings());
     }
     return true;
 }
@@ -614,7 +615,7 @@ std::vector<HelpPrompt> GuiHome::getHelpPrompts()
     prompts.push_back(HelpPrompt("search", _("search")));
     if (mZone != Zone::PLAYER)
         prompts.push_back(HelpPrompt("y", _("who's playing?")));
-    prompts.push_back(HelpPrompt("start", _("settings")));
+    prompts.push_back(HelpPrompt("start", _("quick settings")));
     return prompts;
 }
 

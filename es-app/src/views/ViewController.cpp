@@ -30,6 +30,7 @@
 #include "animations/MoveCameraAnimation.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiHome.h"
+#include "guis/GuiSettingsPages.h"
 #include "guis/GuiTeknoArcade.h"
 #include "utils/LocalizationUtil.h"
 #include "views/GamelistView.h"
@@ -1107,7 +1108,7 @@ bool ViewController::input(InputConfig* config, Input input)
         mCurrentView->stopListScrolling();
         mCurrentView->pauseViewVideos();
         cancelViewTransitions();
-        GuiTeknoArcade::open("");
+        mWindow->pushGui(new GuiQuickSettings());
         return true;
     }
 
@@ -1531,6 +1532,6 @@ std::vector<HelpPrompt> ViewController::getHelpPrompts()
     prompts = mCurrentView->getHelpPrompts();
     if (!(UIModeController::getInstance()->isUIModeKid() &&
           !Settings::getInstance()->getBool("EnableMenuKidMode")))
-        prompts.push_back(HelpPrompt("start", GamePages::active() ? _("settings") : _("menu")));
+        prompts.push_back(HelpPrompt("start", _("quick settings")));
     return prompts;
 }

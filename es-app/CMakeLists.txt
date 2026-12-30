@@ -34,6 +34,7 @@ set(ES_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSearch.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSingle.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettings.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettingsPages.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHome.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddonStore.h
@@ -81,6 +82,7 @@ set(ES_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSearch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScraperSingle.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettings.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSettingsPages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamePages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHome.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddonStore.cpp

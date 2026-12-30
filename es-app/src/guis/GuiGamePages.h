@@ -12,6 +12,7 @@
 
 #include "FileData.h"
 #include "GuiComponent.h"
+#include "Players.h"
 #include "Sound.h"
 #include "SystemData.h"
 #include "components/ImageComponent.h"
@@ -58,6 +59,8 @@ namespace GamePages
     std::shared_ptr<ImageComponent> coverImage(FileData* game, float w, float h, float radius);
     void ring(const glm::mat4& trans, float x, float y, float w, float h, float s);
     void tile(const glm::mat4& trans, FileData* game, float x, float y, float w, float h, float s);
+    void avatar(const glm::mat4& trans, const Players::Player& player, float x, float y, float size,
+                bool chosen = false); // GuiHome.cpp
     void icon(const glm::mat4& trans, const std::string& name, float x, float y, float size,
               unsigned int color);
     // align: 0 starts at x, 0.5 is centered on it, 1 ends there; its width

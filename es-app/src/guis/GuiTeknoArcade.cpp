@@ -30,6 +30,7 @@
 #include "guis/GuiMsgBox.h"
 #include "guis/GuiPicturePicker.h"
 #include "guis/GuiScraperMulti.h"
+#include "guis/GuiSettingsPages.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "utils/FileSystemUtil.h"
 #include "utils/PlatformUtil.h"
@@ -53,6 +54,7 @@ extern char** environ;
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <sstream>
 #include <thread>
 
@@ -219,6 +221,8 @@ namespace
     // One request to TeknoArcade's settings-api; false (and a logged error) when it fails.
     bool call(const std::string& request, rapidjson::Document& reply)
     {
+        static std::mutex one; // they share their files
+        std::lock_guard<std::mutex> lock {one};
         const std::string dir {Utils::FileSystem::getAppDataDirectory()};
         const std::string in {dir + "/teknoarcade-request.json"};
         const std::string out {dir + "/teknoarcade-reply.json"};
@@ -260,8 +264,6 @@ namespace
         return text;
     }
 
-    const int VISIBLE {9};
-
     std::string iconPath(const std::string& icon)
     {
         if (Utils::String::startsWith(icon, "avatar_")) { // a player's picture (GuiPicturePicker)
@@ -287,127 +289,6 @@ namespace
     // The menu's own settings, kept in its es_settings.xml and not by TeknoArcade: rows whose id
     // is "menu:" and the setting's name, added to TeknoArcade's pages.
     const std::string OWN_ROW {"menu:"};
-
-    bool isOwnRow(const std::string& id) { return Utils::String::startsWith(id, OWN_ROW); }
-
-    std::string ownRows(const std::string& page)
-    {
-        rapidjson::StringBuffer buffer;
-        rapidjson::Writer<rapidjson::StringBuffer> json {buffer};
-        auto settings = Settings::getInstance();
-        auto start = [&](const std::string& id, const char* type, const std::string& label,
-                         const std::string& help, const char* icon) {
-            json.StartObject();
-            for (auto& [key, text] : std::vector<std::pair<const char*, std::string>> {
-                     {"id", id}, {"type", type}, {"label", label}, {"help", help}, {"icon", icon}}) {
-                json.Key(key);
-                json.String(text.c_str());
-            }
-        };
-        auto toggle = [&](const char* name, const std::string& label, const std::string& help,
-                          const char* icon) {
-            start(OWN_ROW + name, "switch", label, help, icon);
-            json.Key("value");
-            json.Bool(settings->getBool(name));
-            json.EndObject();
-        };
-        auto choice = [&](const char* name, const std::string& label, const std::string& help,
-                          const char* icon, const std::string& value,
-                          std::vector<std::pair<std::string, std::string>> choices) {
-            if (std::none_of(choices.cbegin(), choices.cend(),
-                             [&](auto& c) { return c.first == value; }))
-                choices.push_back({value, value}); // typed into the settings file: shown, not lost
-            start(OWN_ROW + name, "choice", label, help, icon);
-            json.Key("value");
-            json.String(value.c_str());
-            json.Key("choices");
-            json.StartArray();
-            for (auto& [id, shown] : choices) {
-                json.StartArray();
-                json.String(id.c_str());
-                json.String(shown.c_str());
-                json.EndArray();
-            }
-            json.EndArray();
-            json.EndObject();
-        };
-        auto text = [&](const char* name, const std::string& label, const std::string& help) {
-            start(OWN_ROW + name, "text", label, help, "tune");
-            json.Key("value");
-            json.String(settings->getString(name).c_str());
-            json.EndObject();
-        };
-        auto header = [&](const char* id, const std::string& label) {
-            start(id, "header", label, "", "");
-            json.EndObject();
-        };
-        json.StartArray();
-        if (page == "menu") {
-            toggle("DisplayClock", _("Show Clock"), _("The time, at the top of Home"), "timer");
-            header("h-screensaver", _("Screensaver"));
-            choice("ScreensaverTimer", _("Start After"),
-                   _("Rests the screen when nobody touches the controls"), "timer",
-                   std::to_string(settings->getInt("ScreensaverTimer")),
-                   {{"0", _("Never")},
-                    {"60000", _("1 Minute")},
-                    {"300000", _("5 Minutes")},
-                    {"600000", _("10 Minutes")},
-                    {"1800000", _("30 Minutes")}});
-            choice("ScreensaverType", _("Show"),
-                   _("What the screen shows meanwhile. Pictures and videos come from your games."),
-                   "photo_library", settings->getString("ScreensaverType"),
-                   {{"dim", _("A Dimmed Menu")},
-                    {"black", _("A Black Screen")},
-                    {"slideshow", _("Game Pictures")},
-                    {"video", _("Game Videos")}});
-        }
-        else if (page == "display") {
-            header("h-screen", _("Screen"));
-            const int monitors {SDL_GetNumVideoDisplays()};
-            if (monitors > 1) {
-                std::vector<std::pair<std::string, std::string>> choices;
-                for (int i {0}; i < monitors; ++i) {
-                    const char* name {SDL_GetDisplayName(i)};
-                    choices.push_back({std::to_string(i + 1), std::to_string(i + 1) + (name ? ": " + std::string {name} : "")});
-                }
-                choice("DisplayIndex", _("Monitor"),
-                       _("The screen TeknoArcade opens on, from its next start"), "tv",
-                       std::to_string(settings->getInt("DisplayIndex")), choices);
-            }
-            choice("ScreenRotate", _("Turn The Menu"),
-                   _("For a monitor mounted on its side or upside down, from the next start"),
-                   "sync_alt", std::to_string(settings->getInt("ScreenRotate")),
-                   {{"0", _("Not Turned")}, {"90", "90°"}, {"180", "180°"}, {"270", "270°"}});
-        }
-        else if (page == "sound") {
-            header("h-menu", _("The Menu"));
-            toggle("NavigationSounds", _("Menu Sounds"), _("Clicks when you move and choose"),
-                   "volume_up");
-            std::vector<std::pair<std::string, std::string>> steps;
-            for (int v {10}; v <= 100; v += 10)
-                steps.push_back({std::to_string(v), std::to_string(v) + "%"});
-            choice("SoundVolumeNavigation", _("Menu Volume"), _("How loud the menu's clicks are"),
-                   "volume_up", std::to_string(settings->getInt("SoundVolumeNavigation")), steps);
-        }
-        else if (page == "controls") {
-            header("h-menu", _("The Menu"));
-            start("menu-buttons", "action", _("Menu Buttons"),
-                  _("Which buttons move around, choose and go back in TeknoArcade itself. Games "
-                    "keep their own."),
-                  "sports_esports");
-            json.EndObject();
-        }
-        else if (page == "library/logos") {
-            header("h-account", _("Your ScreenScraper Account"));
-            toggle("ScraperUseAccountScreenScraper", _("Use My Account"),
-                   _("A free account at screenscraper.fr makes these downloads faster"), "people");
-            text("ScraperUsernameScreenScraper", _("Name"), _("Your ScreenScraper user name"));
-            text("ScraperPasswordScreenScraper", _("Password"),
-                 _("Kept on this PC, in the menu's settings file"));
-        }
-        json.EndArray();
-        return buffer.GetString();
-    }
 
     void saveOwnRow(const std::string& id, const std::string& value)
     {
@@ -437,6 +318,127 @@ namespace
 
 } // namespace
 
+bool GuiTeknoArcade::own(const std::string& id) { return Utils::String::startsWith(id, OWN_ROW); }
+
+std::string GuiTeknoArcade::ownRows(const std::string& page)
+{
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> json {buffer};
+    auto settings = Settings::getInstance();
+    auto start = [&](const std::string& id, const char* type, const std::string& label,
+                     const std::string& help, const char* icon) {
+        json.StartObject();
+        for (auto& [key, text] : std::vector<std::pair<const char*, std::string>> {
+                 {"id", id}, {"type", type}, {"label", label}, {"help", help}, {"icon", icon}}) {
+            json.Key(key);
+            json.String(text.c_str());
+        }
+    };
+    auto toggle = [&](const char* name, const std::string& label, const std::string& help,
+                      const char* icon) {
+        start(OWN_ROW + name, "switch", label, help, icon);
+        json.Key("value");
+        json.Bool(settings->getBool(name));
+        json.EndObject();
+    };
+    auto choice = [&](const char* name, const std::string& label, const std::string& help,
+                      const char* icon, const std::string& value,
+                      std::vector<std::pair<std::string, std::string>> choices) {
+        if (std::none_of(choices.cbegin(), choices.cend(),
+                         [&](auto& c) { return c.first == value; }))
+            choices.push_back({value, value}); // typed into the settings file: shown, not lost
+        start(OWN_ROW + name, "choice", label, help, icon);
+        json.Key("value");
+        json.String(value.c_str());
+        json.Key("choices");
+        json.StartArray();
+        for (auto& [id, shown] : choices) {
+            json.StartArray();
+            json.String(id.c_str());
+            json.String(shown.c_str());
+            json.EndArray();
+        }
+        json.EndArray();
+        json.EndObject();
+    };
+    auto text = [&](const char* name, const std::string& label, const std::string& help) {
+        start(OWN_ROW + name, "text", label, help, "tune");
+        json.Key("value");
+        json.String(settings->getString(name).c_str());
+        json.EndObject();
+    };
+    auto header = [&](const char* id, const std::string& label) {
+        start(id, "header", label, "", "");
+        json.EndObject();
+    };
+    json.StartArray();
+    if (page == "menu") {
+        toggle("DisplayClock", _("Show Clock"), _("The time, at the top of Home"), "timer");
+        header("h-screensaver", _("Screensaver"));
+        choice("ScreensaverTimer", _("Start After"),
+               _("Rests the screen when nobody touches the controls"), "timer",
+               std::to_string(settings->getInt("ScreensaverTimer")),
+               {{"0", _("Never")},
+                {"60000", _("1 Minute")},
+                {"300000", _("5 Minutes")},
+                {"600000", _("10 Minutes")},
+                {"1800000", _("30 Minutes")}});
+        choice("ScreensaverType", _("Show"),
+               _("What the screen shows meanwhile. Pictures and videos come from your games."),
+               "photo_library", settings->getString("ScreensaverType"),
+               {{"dim", _("A Dimmed Menu")},
+                {"black", _("A Black Screen")},
+                {"slideshow", _("Game Pictures")},
+                {"video", _("Game Videos")}});
+    }
+    else if (page == "display") {
+        header("h-screen", _("Screen"));
+        const int monitors {SDL_GetNumVideoDisplays()};
+        if (monitors > 1) {
+            std::vector<std::pair<std::string, std::string>> choices;
+            for (int i {0}; i < monitors; ++i) {
+                const char* name {SDL_GetDisplayName(i)};
+                choices.push_back({std::to_string(i + 1), std::to_string(i + 1) + (name ? ": " + std::string {name} : "")});
+            }
+            choice("DisplayIndex", _("Monitor"),
+                   _("The screen TeknoArcade opens on, from its next start"), "tv",
+                   std::to_string(settings->getInt("DisplayIndex")), choices);
+        }
+        choice("ScreenRotate", _("Turn The Menu"),
+               _("For a monitor mounted on its side or upside down, from the next start"),
+               "sync_alt", std::to_string(settings->getInt("ScreenRotate")),
+               {{"0", _("Not Turned")}, {"90", "90°"}, {"180", "180°"}, {"270", "270°"}});
+    }
+    else if (page == "sound") {
+        header("h-menu", _("The Menu"));
+        toggle("NavigationSounds", _("Menu Sounds"), _("Clicks when you move and choose"),
+               "volume_up");
+        std::vector<std::pair<std::string, std::string>> steps;
+        for (int v {10}; v <= 100; v += 10)
+            steps.push_back({std::to_string(v), std::to_string(v) + "%"});
+        choice("SoundVolumeNavigation", _("Menu Volume"), _("How loud the menu's clicks are"),
+               "volume_up", std::to_string(settings->getInt("SoundVolumeNavigation")), steps);
+    }
+    else if (page == "controls") {
+        header("h-menu", _("The Menu"));
+        start("menu-buttons", "action", _("Menu Buttons"),
+              _("Which buttons move around, choose and go back in TeknoArcade itself. Games "
+                "keep their own."),
+              "sports_esports");
+        json.EndObject();
+    }
+    else if (page == "library/logos") {
+        header("h-account", _("Your ScreenScraper Account"));
+        toggle("ScraperUseAccountScreenScraper", _("Use My Account"),
+               _("A free account at screenscraper.fr makes these downloads faster"), "people");
+        text("ScraperUsernameScreenScraper", _("Name"), _("Your ScreenScraper user name"));
+        text("ScraperPasswordScreenScraper", _("Password"),
+             _("Kept on this PC, in the menu's settings file"));
+    }
+    json.EndArray();
+    return buffer.GetString();
+}
+
 bool GuiTeknoArcade::ask(const std::string& page, rapidjson::Document& reply)
 {
     return call("{\"page\":" + jsonQuote(page) + "}", reply);
@@ -447,32 +449,124 @@ bool GuiTeknoArcade::act(const std::string& page, const std::string& id, rapidjs
     return call("{\"page\":" + jsonQuote(page) + ",\"do\":" + jsonQuote(id) + "}", reply);
 }
 
-void GuiTeknoArcade::open(const std::string& page)
+namespace
 {
+    std::shared_ptr<rapidjson::Document> sKnown;
+    bool sStale {false}; // something changed since: the first page asks again
+
+    // a row TeknoArcade answered with, wherever it is kept, gets its new value
+    void remember(const std::string& page, const std::string& id, bool isSwitch, const std::string& value)
+    {
+        if (!sKnown)
+            return;
+        auto& all = sKnown->GetAllocator();
+        auto put = [&](rapidjson::Value& row) {
+            if (str(row, "id") != id || !row.HasMember("value"))
+                return;
+            if (isSwitch)
+                row["value"].SetBool(value == "true");
+            else
+                row["value"].SetString(value.c_str(), all);
+        };
+        auto& doc = *sKnown;
+        if (doc.HasMember("pages") && doc["pages"].HasMember(page.c_str()))
+            for (auto& row : doc["pages"][page.c_str()]["rows"].GetArray())
+                put(row);
+        if (doc.HasMember("search"))
+            for (auto& row : doc["search"].GetArray())
+                if (str(row, "page") == page)
+                    put(row);
+    }
+
+    unsigned int soft(unsigned int color, float part) // that much of its alpha
+    {
+        return (color & 0xFFFFFF00) | static_cast<unsigned int>((color & 0xFF) * part);
+    }
+} // namespace
+
+GuiTeknoArcade* GuiTeknoArcade::sRoot {nullptr};
+
+std::shared_ptr<rapidjson::Document> GuiTeknoArcade::known() { return sKnown; }
+
+std::shared_ptr<rapidjson::Document> GuiTeknoArcade::fetch()
+{
+    auto reply = std::make_shared<rapidjson::Document>();
+    if (!ask("", *reply) || !reply->HasMember("pages"))
+        return nullptr;
+    return reply;
+}
+
+void GuiTeknoArcade::keep(const std::shared_ptr<rapidjson::Document>& reply)
+{
+    if (reply)
+        sKnown = reply;
+}
+
+void GuiTeknoArcade::set(const std::string& page, const std::vector<Change>& changes)
+{
+    std::string json;
+    for (auto& [id, isSwitch, value] : changes) {
+        if (own(id)) {
+            saveOwnRow(id, value);
+            continue;
+        }
+        json += (json.empty() ? "" : ",") + jsonQuote(id) + ":" + (isSwitch ? value : jsonQuote(value));
+        remember(page, id, isSwitch, value);
+    }
+    rapidjson::Document reply;
+    if (!json.empty() && !call("{\"page\":" + jsonQuote(page) + ",\"set\":{" + json + "}}", reply))
+        LOG(LogError) << "TeknoArcade: the changes on page \"" << page << "\" were not saved";
+}
+
+void GuiTeknoArcade::open(const std::string& page, const std::string& row)
+{
+    Window* window {Window::getInstance()};
     if ((page == "addons/store" || page == "addons/store/themes") && GamePages::active()) {
-        Window::getInstance()->pushGui(new GuiAddonStore(page == "addons/store/themes"));
+        sStale = true;
+        window->pushGui(new GuiAddonStore(page == "addons/store/themes"));
         return;
     }
     if (GamePages::active())
         for (const auto& player : Players::all())
             if (page == "players/" + player.id + "/picture") {
-                Window::getInstance()->pushGui(new GuiPicturePicker(player));
+                window->pushGui(new GuiPicturePicker(player));
                 return;
             }
-    rapidjson::Document reply;
-    if (!ask(page, reply)) {
-        Window::getInstance()->pushGui(
+    auto reply = std::make_shared<rapidjson::Document>();
+    if (page.empty()) {
+        // what it answered last is shown at once, and asked again meanwhile
+        sStale = sKnown != nullptr;
+        if (!sKnown)
+            sKnown = fetch();
+        reply = sKnown;
+    }
+    else if (!ask(page, *reply)) {
+        reply = nullptr;
+    }
+    if (!reply) {
+        window->pushGui(
             new GuiMsgBox(_("TeknoArcade did not answer. See es_log.txt for the command."), _("OK"),
                           nullptr, _("QUIT"), [] { Utils::Platform::quitES(); }));
         return;
     }
     auto gui = new GuiTeknoArcade(page);
-    gui->load(reply);
-    Window::getInstance()->pushGui(gui);
+    if (page.empty()) {
+        gui->start(reply, row);
+    }
+    else {
+        gui->mShown = reply;
+        gui->load(*reply);
+        for (size_t i {0}; i < gui->mRows.size(); ++i)
+            if (!row.empty() && gui->mRows[i].id == row)
+                gui->mCursor = static_cast<int>(i);
+        gui->move(0);
+    }
+    window->pushGui(gui);
 }
 
 void GuiTeknoArcade::refresh()
 {
+    sStale = true;
     if (auto top = dynamic_cast<GuiTeknoArcade*>(Window::getInstance()->peekGui()))
         top->reload();
 }
@@ -481,7 +575,6 @@ GuiTeknoArcade::GuiTeknoArcade(const std::string& page)
     : mScale {Renderer::getScreenHeight() / 720.0f}
     , mPage {page}
     , mCursor {0}
-    , mFirst {0}
     , mMode {Mode::LIST}
     , mCapturePads {false}
     , mLeft {0}
@@ -492,15 +585,6 @@ GuiTeknoArcade::GuiTeknoArcade(const std::string& page)
 {
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
     const float s {mScale};
-    mCrumb = std::make_shared<TextComponent>("", Font::get(17 * s, FONT_REG), DIM);
-    mCrumb->setPosition(96 * s, 34 * s);
-    mTitle = std::make_shared<TextComponent>("", Font::get(46 * s, FONT_BLACK), 0xFFFFFFFF);
-    mTitle->setPosition(96 * s, 52 * s);
-    mLogo = std::make_shared<ImageComponent>();
-    mLogo->setLinearInterpolation(true);
-    mLogo->setImage(":/graphics/teknoarcade/logo.png");
-    mLogo->setResize(0, 40 * s);
-    mLogo->setPosition(mSize.x - 48 * s - mLogo->getSize().x, 44 * s);
     mSideIcon = std::make_shared<ImageComponent>();
     mSideIcon->setLinearInterpolation(true);
     mSideTitle = std::make_shared<TextComponent>("", Font::get(30 * s, FONT_BOLD), 0xFFFFFFFF);
@@ -519,25 +603,185 @@ GuiTeknoArcade::~GuiTeknoArcade()
 {
     if (mThread.joinable())
         mThread.join();
+    if (mAsk.joinable())
+        mAsk.join();
     endCapture();
+    leaveSection();
+    if (sRoot == this)
+        sRoot = nullptr;
+}
+
+void GuiTeknoArcade::leaveSection()
+{
     if (Utils::String::startsWith(mPage, "players"))
         Players::reload();
     if (Utils::String::startsWith(mPage, "library/checkup"))
         GamePages::readHidden();
 }
 
+// ---- the sections ---------------------------------------------------------------------------
+
+void GuiTeknoArcade::start(const std::shared_ptr<rapidjson::Document>& reply, const std::string& section)
+{
+    sRoot = this;
+    mInSide = true;
+    keep(reply);
+    readSections();
+    int first {2};
+    for (size_t i {1}; i < mSections.size() && !section.empty(); ++i)
+        if (mSections[i].id == section) {
+            first = static_cast<int>(i);
+            mInSide = false;
+        }
+    showSection(first);
+}
+
+void GuiTeknoArcade::readSections()
+{
+    mSections.clear();
+    mSections.push_back({"search", _("Search Settings"), "search", "", 0, false});
+    mSections.push_back({"players", _("Players"), "people", "", 0x3B82F6FF, false});
+    if (sKnown && sKnown->HasMember("rows"))
+        for (auto& r : (*sKnown)["rows"].GetArray())
+            mSections.push_back({str(r, "id"), str(r, "label"), str(r, "icon"), str(r, "value"),
+                                 SettingsLook::color(str(r, "color")),
+                                 r.HasMember("group") && r["group"].IsBool() && r["group"].GetBool()});
+    mSections.push_back({"quit", _("Quit TeknoArcade"), "power", "", 0x64748BFF, false});
+}
+
+void GuiTeknoArcade::showSection(int i)
+{
+    sendChanges();
+    leaveSection();
+    mSection = i;
+    const Section& section {mSections[i]};
+    mPage = section.id == "search" || section.id == "quit" ? "" : section.id;
+    mMode = Mode::LIST;
+    mMessage.clear();
+    mCursor = mCard = 0;
+    mScroll = mScrollTo = 0.0f;
+    if (mPage.empty()) {
+        mRows.clear();
+        mTiles.clear();
+        mCards.clear();
+        mPreview = mOnCards = false;
+        mTitle = section.label;
+        mAbout = "";
+        mMessage = section.id == "quit" ? _("Closes TeknoArcade and goes back to the desktop.") :
+                                          _("Finds a setting by its name or by what it does.");
+        showSide();
+        return;
+    }
+    const auto& pages = (*sKnown)["pages"];
+    if (pages.HasMember(mPage.c_str())) {
+        mShown = std::make_shared<rapidjson::Document>();
+        mShown->CopyFrom(pages[mPage.c_str()], mShown->GetAllocator());
+        load(*mShown);
+    }
+    else {
+        reload();
+    }
+    mOnCards = !mCards.empty();
+}
+
+void GuiTeknoArcade::moveSide(int dir)
+{
+    const int count {static_cast<int>(mSections.size())};
+    if (mSection + dir < 0 || mSection + dir >= count)
+        return;
+    GamePages::sound(SCROLLSOUND);
+    showSection(mSection + dir);
+    updateHelpPrompts();
+}
+
+void GuiTeknoArcade::toSide(bool on)
+{
+    mInSide = on;
+    mMode = Mode::LIST;
+    mHeld = 0;
+    if (!mRows.empty())
+        showValue(mRows[mCursor]);
+    showSide();
+    updateHelpPrompts();
+}
+
+void GuiTeknoArcade::pickSection(int i)
+{
+    // the pages above the first one close; this one may be among them
+    GuiTeknoArcade* root {sRoot};
+    while (mWindow->peekGui() != root && dynamic_cast<GuiTeknoArcade*>(mWindow->peekGui())) {
+        auto top = static_cast<GuiTeknoArcade*>(root->mWindow->peekGui());
+        top->sendChanges();
+        delete top;
+    }
+    if (root->mSections[i].id == "search") {
+        root->mWindow->pushGui(new GuiSettingsSearch());
+        return;
+    }
+    if (root->mSections[i].id == "quit" && root->mSection == i) { // the second click
+        Utils::Platform::quitES();
+        return;
+    }
+    root->showSection(i);
+    root->toSide(root->mRows.empty());
+}
+
+// ---- a page ---------------------------------------------------------------------------------
+
+void GuiTeknoArcade::showCard(int i)
+{
+    mCard = i;
+    mCursor = 0;
+    load(*mShown);
+}
+
 void GuiTeknoArcade::load(const rapidjson::Value& reply)
 {
     const float s {mScale};
-    mTitle->setText(str(reply, "title"));
-    mCrumb->setText(str(reply, "crumb"));
+    mTitle = str(reply, "title");
+    mCrumb = str(reply, "crumb");
+    mAbout = str(reply, "about");
     const std::string message {linesOf(reply)};
     if (!message.empty())
         mMessage = message;
     mPagePanel = panelOf(reply);
 
+    mTiles.clear();
+    if (reply.HasMember("tiles") && reply["tiles"].IsArray())
+        for (auto& t : reply["tiles"].GetArray())
+            mTiles.push_back({str(t, "page"), str(t, "icon"), str(t, "value"), str(t, "label"),
+                              SettingsLook::color(str(t, "color"))});
+    if (!mTiles.empty()) {
+        // the menu knows its games best
+        const std::vector<FileData*> games {GamePages::allGames()};
+        std::set<SystemData*> systems;
+        int bare {0};
+        for (FileData* game : games) {
+            systems.insert(game->getSystem());
+            bare += game->getCoverPath().empty();
+        }
+        for (auto& tile : mTiles)
+            if (tile.value == "covers")
+                tile.value = std::to_string(bare);
+        mAbout = std::to_string(games.size()) + " " + (games.size() == 1 ? _("game") : _("games")) + " " +
+                 _("in") + " " + std::to_string(systems.size()) + " " +
+                 (systems.size() == 1 ? _("system") : _("systems"));
+    }
+    mCards.clear();
+    if (reply.HasMember("cards") && reply["cards"].IsArray())
+        for (auto& c : reply["cards"].GetArray())
+            mCards.push_back({str(c, "title"), str(c, "name"), str(c, "state"), str(c, "icon")});
+    mCard = std::clamp(mCard, 0, std::max(0, static_cast<int>(mCards.size()) - 1));
+    mOnCards = mOnCards && !mCards.empty();
+    mPreview = reply.HasMember("preview");
+    if (!mCards.empty())
+        mAbout = _("Press any button to see which controller is yours");
+
     mRows.clear();
     auto add = [&](const rapidjson::Value& r) {
+        // a player's own rows, when a card is chosen above them
+        if (r.HasMember("player") && r["player"].IsInt() && r["player"].GetInt() != mCard + 1)
+            return;
         Row row;
         row.id = str(r, "id");
         row.type = str(r, "type");
@@ -551,6 +795,7 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
         row.busy = str(r, "busy");
         if (r.HasMember("value") && r["value"].IsBool())
             row.on = r["value"].GetBool();
+        row.pictures = r.HasMember("pictures");
         if (r.HasMember("seconds") && r["seconds"].IsInt())
             row.seconds = r["seconds"].GetInt();
         if (r.HasMember("choices") && r["choices"].IsArray())
@@ -582,13 +827,9 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
         row.labelText = row.type == "header" ?
             std::make_shared<TextComponent>(row.label,
                                             Font::get(15 * s, FONT_REG), DIM) :
-            std::make_shared<TextComponent>(row.label, Font::get(22 * s, FONT_REG), TEXT);
-        row.valueText = std::make_shared<TextComponent>("", Font::get(19 * s, FONT_REG), SOFT,
+            std::make_shared<TextComponent>(row.label, Font::get(20 * s, FONT_REG), TEXT);
+        row.valueText = std::make_shared<TextComponent>("", Font::get(18 * s, FONT_REG), DIM,
                                                         ALIGN_RIGHT);
-        row.iconImage = std::make_shared<ImageComponent>();
-        row.iconImage->setLinearInterpolation(true);
-        row.iconImage->setImage(iconPath(row.icon));
-        row.iconImage->setResize(28 * s, 28 * s);
         showValue(row);
         mRows.push_back(std::move(row));
     };
@@ -599,23 +840,48 @@ void GuiTeknoArcade::load(const rapidjson::Value& reply)
     own.Parse(ownRows(mPage).c_str());
     for (auto& r : own.GetArray())
         add(r);
-    if (mPage.empty()) {
-        rapidjson::Document last;
-        last.Parse(R"([{"id": "quit", "type": "action", "label": "Quit TeknoArcade",
-            "help": "Close the menu and go back to the desktop", "icon": "power",
-            "confirm": "Quit TeknoArcade?"}])");
-        for (auto& r : last.GetArray())
-            add(r);
-    }
+
+    mFull = sRoot != this && !mPagePanel.empty();
+    if (sRoot != this)
+        for (auto& row : mRows)
+            mFull = mFull || !row.panel.empty() || !row.card.empty() || !row.image.empty() ||
+                    !row.items.empty();
+    place();
     mCursor = std::clamp(mCursor, 0, std::max(0, static_cast<int>(mRows.size()) - 1));
     move(0);
+}
+
+void GuiTeknoArcade::place()
+{
+    const float s {mScale};
+    mTop = (!mTiles.empty() ? 128 : !mCards.empty() ? 163 : mPreview ? 183 : 0) * s;
+    float y {mTop};
+    bool inBox {false};
+    for (size_t i {0}; i < mRows.size(); ++i) {
+        Row& row {mRows[i]};
+        if (row.type == "header") {
+            inBox = false;
+            row.h = (row.label.empty() ? 14 : i == 0 && mTop == 0.0f ? 30 : 38) * s;
+        }
+        else {
+            const bool next {i + 1 < mRows.size() && mRows[i + 1].type != "header" &&
+                             !mRows[i + 1].pictures && !row.pictures};
+            row.first = !inBox;
+            row.last = !next;
+            inBox = next;
+            row.h = (row.pictures ? 183 : 48) * s;
+        }
+        row.y = y;
+        y += row.h;
+    }
+    mScrollTo = std::clamp(mScrollTo, 0.0f, std::max(0.0f, y - mRoom));
 }
 
 void GuiTeknoArcade::showValue(Row& row)
 {
     std::string text;
     if (row.type == "choice" && !row.choices.empty())
-        text = "<  " + row.choices[row.choice].second + "  >";
+        text = row.choices[row.choice].second;
     else if (row.type != "switch" && row.type != "choice" && row.type != "header")
         text = row.id == "menu:ScraperPasswordScreenScraper" && !row.value.empty() ? "••••••" :
                                                                                      row.value;
@@ -638,6 +904,7 @@ void GuiTeknoArcade::showValue(Row& row)
 void GuiTeknoArcade::showSide()
 {
     if (mRows.empty()) {
+        mNote->setText(mMessage);
         mSideTitle->setText("");
         mSideText->setText(mMessage);
         mSideItems->setText("");
@@ -687,12 +954,43 @@ void GuiTeknoArcade::showSide()
     for (auto& item : row.items)
         items += (items.empty() ? "" : "\n") + std::string {"•  "} + item;
     mSideItems->setText(items);
+    if (side() && (mOnCards || (mInSide && sRoot == this)))
+        mNote->setText(mMessage);
+}
+
+void GuiTeknoArcade::keepInView()
+{
+    // the first row brings along what is above it, others their section's header
+    const Row& row {mRows[mCursor]};
+    float top {row.y};
+    bool first {true};
+    for (int i {mCursor - 1}; i >= 0 && first; --i)
+        first = mRows[i].type == "header";
+    if (first)
+        top = 0.0f;
+    else if (mRows[mCursor - 1].type == "header")
+        top = mRows[mCursor - 1].y;
+    if (row.y + row.h > mScrollTo + mRoom)
+        mScrollTo = row.y + row.h - mRoom;
+    if (top < mScrollTo)
+        mScrollTo = top;
 }
 
 void GuiTeknoArcade::move(int dir)
 {
+    if (dir != 0 && mInSide && sRoot == this) {
+        moveSide(dir);
+        return;
+    }
     if (mRows.empty()) {
         showSide();
+        return;
+    }
+    if (dir != 0 && mOnCards) {
+        if (dir > 0)
+            mOnCards = false;
+        showSide();
+        updateHelpPrompts();
         return;
     }
     const int last {static_cast<int>(mRows.size()) - 1};
@@ -713,22 +1011,24 @@ void GuiTeknoArcade::move(int dir)
                 mCursor = i;
                 break;
             }
-    if (mCursor - 1 >= 0 && mCursor - 1 < mFirst && mRows[mCursor - 1].type == "header")
-        mFirst = mCursor - 1; // keep a section's header in view above its first row
-    if (mCursor < mFirst)
-        mFirst = mCursor;
-    if (mCursor >= mFirst + VISIBLE)
-        mFirst = mCursor - VISIBLE + 1;
-    if (dir != 0)
+    if (dir < 0 && mCursor == was && !mCards.empty()) {
+        mOnCards = true;
+        mScrollTo = 0.0f;
+    }
+    keepInView();
+    if (dir != 0) {
         mMessage.clear();
+        updateHelpPrompts();
+    }
     showSide();
 }
 
 void GuiTeknoArcade::point(int i)
 {
-    if (i == mCursor || i >= static_cast<int>(mRows.size()))
+    if (i >= static_cast<int>(mRows.size()) || (i == mCursor && !mInSide && !mOnCards))
         return;
     const int was {mCursor};
+    mInSide = mOnCards = false;
     mCursor = i;
     mMode = Mode::LIST; // away from a row that asked to press A again
     mMessage.clear();
@@ -737,29 +1037,31 @@ void GuiTeknoArcade::point(int i)
     updateHelpPrompts();
 }
 
+std::string GuiTeknoArcade::current(const Row& row)
+{
+    return row.type == "switch"                          ? (row.on ? "true" : "false") :
+           row.type == "choice" && !row.choices.empty() ? row.choices[row.choice].first :
+           row.type == "text"                            ? row.value :
+                                                           row.startValue;
+}
+
 void GuiTeknoArcade::sendChanges()
 {
     std::string set;
     for (auto& row : mRows) {
-        if (isOwnRow(row.id))
+        if (own(row.id))
             continue; // saved as it changes
-        std::string now;
-        if (row.type == "switch")
-            now = row.on ? "true" : "false";
-        else if (row.type == "choice" && !row.choices.empty())
-            now = row.choices[row.choice].first;
-        else if (row.type == "text")
-            now = row.value;
-        else
-            continue;
+        const std::string now {current(row)};
         if (now == row.startValue)
             continue;
         set += (set.empty() ? "" : ",") + jsonQuote(row.id) + ":" +
                (row.type == "switch" ? now : jsonQuote(now));
         row.startValue = now;
+        remember(mPage, row.id, row.type == "switch", now);
     }
     if (set.empty())
         return;
+    sStale = true;
     rapidjson::Document reply;
     if (!call("{\"page\":" + jsonQuote(mPage) + ",\"set\":{" + set + "}}", reply))
         LOG(LogError) << "TeknoArcade: the changes on page \"" << mPage << "\" were not saved";
@@ -768,9 +1070,11 @@ void GuiTeknoArcade::sendChanges()
 void GuiTeknoArcade::reload()
 {
     sendChanges();
-    rapidjson::Document reply;
-    if (call("{\"page\":" + jsonQuote(mPage) + "}", reply))
-        load(reply);
+    auto reply = std::make_shared<rapidjson::Document>();
+    if (!mPage.empty() && ask(mPage, *reply)) {
+        mShown = reply;
+        load(*reply);
+    }
 }
 
 void GuiTeknoArcade::accept()
@@ -815,7 +1119,7 @@ void GuiTeknoArcade::accept()
                 for (auto& r : mRows)
                     if (r.id == id) {
                         r.value = value;
-                        if (isOwnRow(id))
+                        if (own(id))
                             saveOwnRow(id, value);
                         showValue(r);
                     }
@@ -846,7 +1150,7 @@ void GuiTeknoArcade::change(int dir)
         row.choice = (row.choice + row.choices.size() + dir) % row.choices.size();
     else
         return;
-    if (isOwnRow(row.id))
+    if (own(row.id))
         saveOwnRow(row.id, row.type == "switch" ? (row.on ? "true" : "false") :
                                                   row.choices[row.choice].first);
     showValue(row);
@@ -868,7 +1172,12 @@ void GuiTeknoArcade::doAction(const std::string& id,
         LogoDownload::start(mWindow, id == "logos-all");
         return;
     }
+    if (id == "test-buttons") {
+        mWindow->pushGui(new GuiButtonTest());
+        return;
+    }
     sendChanges();
+    sStale = true;
     const std::string request {"{\"page\":" + jsonQuote(mPage) + ",\"do\":" + jsonQuote(id) +
                                ",\"value\":" + valueJson + "}"};
     mReply = std::make_shared<rapidjson::Document>();
@@ -1023,13 +1332,9 @@ bool GuiTeknoArcade::input(InputConfig* config, Input input)
         showSide();
         return true;
     }
-    if (config->isMappedTo("b", input)) {
+    if (sRoot && GamePages::isSearch(config, input)) {
         sendChanges();
-        delete this;
-        return true;
-    }
-    if (config->isMappedTo("a", input)) {
-        accept();
+        mWindow->pushGui(new GuiSettingsSearch());
         return true;
     }
     if (config->isMappedLike("up", input) || config->isMappedLike("down", input)) {
@@ -1038,8 +1343,56 @@ bool GuiTeknoArcade::input(InputConfig* config, Input input)
         move(mHeld);
         return true;
     }
-    if (config->isMappedLike("left", input) || config->isMappedLike("right", input)) {
-        change(config->isMappedLike("left", input) ? -1 : 1);
+    const int sideways {config->isMappedLike("left", input)  ? -1 :
+                        config->isMappedLike("right", input) ? 1 :
+                                                               0};
+    const bool ok {config->isMappedTo("a", input)}, back {config->isMappedTo("b", input)};
+    if (sRoot == this && mInSide) {
+        if (back || config->isMappedTo("start", input)) {
+            sendChanges();
+            delete this;
+        }
+        else if (ok || sideways == 1) {
+            const std::string& id {mSections[mSection].id};
+            if (id == "search")
+                mWindow->pushGui(new GuiSettingsSearch());
+            else if (id == "quit" && ok)
+                Utils::Platform::quitES();
+            else if (!mRows.empty())
+                toSide(false);
+        }
+        return true;
+    }
+    if (mOnCards && (ok || sideways != 0)) {
+        if (ok)
+            move(1);
+        else if (mCard + sideways < 0)
+            toSide(sRoot == this);
+        else if (mCard + sideways < static_cast<int>(mCards.size()))
+            showCard(mCard + sideways);
+        return true;
+    }
+    if (sideways == -1 && sRoot == this && !mRows.empty() && mRows[mCursor].type != "choice" &&
+        mRows[mCursor].type != "switch") {
+        toSide(true);
+        return true;
+    }
+    if (back) {
+        if (sRoot == this) {
+            sendChanges();
+            toSide(true);
+            return true;
+        }
+        sendChanges();
+        delete this;
+        return true;
+    }
+    if (ok) {
+        accept();
+        return true;
+    }
+    if (sideways != 0) {
+        change(sideways);
         return true;
     }
     return GuiComponent::input(config, input);
@@ -1048,6 +1401,58 @@ bool GuiTeknoArcade::input(InputConfig* config, Input input)
 void GuiTeknoArcade::update(int deltaTime)
 {
     GuiComponent::update(deltaTime);
+    mScroll += (mScrollTo - mScroll) * std::min(1.0f, deltaTime * 0.02f);
+    if (std::abs(mScrollTo - mScroll) < 0.5f)
+        mScroll = mScrollTo;
+
+    // the first page: every section again after a change, without waiting for it
+    if (sRoot == this && mMode == Mode::LIST) {
+        if (sStale && !mAsk.joinable()) {
+            sStale = false;
+            mAnswered = false;
+            mAsk = std::thread([this] {
+                mAnswer = fetch();
+                mAnswered = true;
+            });
+        }
+        else if (mAnswered) {
+            mAsk.join();
+            mAnswered = false;
+            const bool changed {std::any_of(mRows.cbegin(), mRows.cend(), [](const Row& row) {
+                return !own(row.id) && row.startValue != current(row);
+            })};
+            if (changed || sStale) {
+                sStale = true; // changed meanwhile: what came is old already
+            }
+            else if (mAnswer) {
+                keep(mAnswer);
+                readSections();
+                const auto& pages = (*sKnown)["pages"];
+                if (!mPage.empty() && pages.HasMember(mPage.c_str())) {
+                    mShown = std::make_shared<rapidjson::Document>();
+                    mShown->CopyFrom(pages[mPage.c_str()], mShown->GetAllocator());
+                    load(*mShown);
+                }
+            }
+            mAnswer.reset();
+        }
+    }
+    if (!mCards.empty()) {
+        mCardTime -= deltaTime;
+        if (mCardTime <= 0)
+            mCardLit = -1;
+        for (int i {0}; i < SDL_NumJoysticks(); ++i) {
+            SDL_Joystick* js {SDL_JoystickFromInstanceID(SDL_JoystickGetDeviceInstanceID(i))};
+            const char* name {js ? SDL_JoystickName(js) : nullptr};
+            for (int b {0}; name && b < SDL_JoystickNumButtons(js); ++b)
+                if (SDL_JoystickGetButton(js, b))
+                    for (size_t c {0}; c < mCards.size(); ++c)
+                        if (mCards[c].name == name) {
+                            mCardLit = static_cast<int>(c);
+                            mCardTime = 400;
+                        }
+        }
+    }
     if (mMode == Mode::BUSY || (mFinished && mReply)) {
         if (!mFinished)
             return;
@@ -1239,48 +1644,276 @@ void GuiTeknoArcade::calibrated(const std::string& json)
     updateHelpPrompts();
 }
 
-void GuiTeknoArcade::render(const glm::mat4& parentTrans)
+int GuiTeknoArcade::sectionOf(const std::string& page) const
+{
+    // the longest section id the page's own starts with; a page opened from search has its own
+    const std::string id {Utils::String::startsWith(page, "feedback") ? "controls" :
+                          Utils::String::startsWith(page, "lan")      ? "system" :
+                          Utils::String::startsWith(page, "display/theme") ? "menu" :
+                                                                        page};
+    int found {mSection};
+    size_t length {0};
+    for (size_t i {1}; i < mSections.size(); ++i)
+        if (mSections[i].id.size() > length && Utils::String::startsWith(id, mSections[i].id)) {
+            found = static_cast<int>(i);
+            length = mSections[i].id.size();
+        }
+    return found;
+}
+
+void GuiTeknoArcade::renderSide(const glm::mat4& trans, const std::string& page)
 {
     const float s {mScale};
-    glm::mat4 trans {parentTrans * getTransform()};
-    GamePages::background(trans, mSize);
+    const bool focus {mInSide && mWindow->peekGui() == this};
+    SettingsLook::sidebar(trans, s);
+    float y {160 * s};
+    const int shown {page.empty() ? mSection : sectionOf(page)};
+    for (int i {0}; i < static_cast<int>(mSections.size()); ++i) {
+        const Section& section {mSections[i]};
+        const bool here {i == shown}, on {here && focus};
+        const float x {38 * s}, w {322 * s};
+        float top, h;
+        if (i == 0) {
+            top = 38 * s;
+            h = 40 * s;
+        }
+        else if (i == 1) {
+            top = 88 * s;
+            h = 60 * s;
+        }
+        else {
+            if (section.group && i > 2)
+                y += 11 * s;
+            top = y;
+            h = 40 * s;
+            y += h;
+        }
+        mWindow->addHit(trans, x, top, w, h, [this, i] { pickSection(i); });
+        if (on || here || i < 2)
+            roundRect(trans, x, top, w, h, on ? 0xFFFFFFFF : here ? 0xFFFFFF30 : 0xFFFFFF16,
+                      on ? 0xFFFFFFFF : here ? 0xFFFFFF30 : 0xFFFFFF16, false, 12 * s);
+        const unsigned int ink {on ? SettingsLook::INK : TEXT};
+        if (i == 0) {
+            GamePages::icon(trans, "search", x + 12 * s, top + 10 * s, 20 * s, on ? ink : DIM);
+            GamePages::text(trans, section.label, 18 * s, FONT_REG, on ? ink : DIM, x + 46 * s,
+                            top + (h - SettingsLook::height(18 * s, FONT_REG)) / 2);
+        }
+        else if (i == 1) {
+            const bool nobody {Players::all().empty()};
+            if (nobody)
+                SettingsLook::iconSquare(trans, "person_add", section.color, x + 12 * s, top + 9 * s, 42 * s);
+            else
+                GamePages::avatar(trans, Players::current(), x + 12 * s, top + 9 * s, 42 * s);
+            GamePages::text(trans,
+                            nobody ? section.label :
+                                     fitText(Font::get(18 * s, FONT_BOLD), Players::current().name, 210 * s),
+                            18 * s, FONT_BOLD, ink, x + 68 * s, top + 7 * s);
+            GamePages::text(trans, _("Players, Pictures, Saves"), 15 * s, FONT_REG,
+                            on ? SettingsLook::INK_SOFT : DIM, x + 68 * s, top + 31 * s);
+            GamePages::icon(trans, "chevron_right", x + w - 32 * s, top + 19 * s, 22 * s,
+                            on ? SettingsLook::INK_SOFT : DIM);
+        }
+        else {
+            SettingsLook::iconSquare(trans, section.icon, section.color, x + 12 * s, top + 6 * s, 28 * s);
+            GamePages::text(trans, section.label, 19 * s, FONT_REG, ink, x + 56 * s,
+                            top + (h - SettingsLook::height(19 * s, FONT_REG)) / 2);
+            if (!section.badge.empty()) {
+                const float bw {std::max(27 * s, Font::get(15 * s, FONT_BOLD)->sizeText(section.badge).x + 16 * s)};
+                roundRect(trans, x + w - 12 * s - bw, top + 9 * s, bw, 22 * s, 0xE5484DFF, 0xE5484DFF, false, 11 * s);
+                GamePages::text(trans, section.badge, 15 * s, FONT_BOLD, 0xFFFFFFFF, x + w - 12 * s - bw / 2,
+                                top + 20 * s - SettingsLook::height(15 * s, FONT_BOLD) / 2, 0.5f);
+            }
+        }
+    }
+}
 
-    mCrumb->render(trans);
-    mTitle->render(trans);
-    mLogo->render(trans);
-    GamePages::backArrow(trans);
-
-    // the list
-    const float x0 {40 * s}, w {640 * s}, rowH {56 * s};
-    for (int i {mFirst}; i < static_cast<int>(mRows.size()) && i < mFirst + VISIBLE; ++i) {
-        Row& row {mRows[i]};
-        const float y {140 * s + (i - mFirst) * rowH};
-        const bool sel {i == mCursor};
+void GuiTeknoArcade::renderGame(
+    const glm::mat4& trans, const std::string& shape, float x, float y, float w, float h)
+{
+    const float s {mScale}, radius {14 * s * w / (300 * s)};
+    if (mGameName.empty()) {
+        mGameName = " ";
+        for (FileData* game : GamePages::allGames())
+            if (const std::string path {game->getScreenshotPath()}; !path.empty()) {
+                mGameName = GamePages::title(game);
+                mGame = std::make_shared<ImageComponent>();
+                mGame->setImage(path);
+                break;
+            }
+    }
+    roundRect(trans, x, y, w, h, 0x000000FF, 0x000000FF, false, radius);
+    bool smooth {true}, lines {false};
+    for (auto& row : mRows) {
+        if (row.id == "smooth")
+            smooth = row.on;
+        if (row.id == "scanlines")
+            lines = row.on;
+    }
+    const float gh {shape == "integer" ? h * 0.86f : h};
+    const float gw {shape == "stretch" ? w : gh * 4 / 3};
+    const float gx {x + (w - gw) / 2}, gy {y + (h - gh) / 2};
+    if (mGame) {
+        mGame->setLinearInterpolation(smooth);
+        mGame->setResize(gw, gh);
+        mGame->setCornerRadius(shape == "stretch" ? radius : 0.0f);
+        mGame->setPosition(gx, gy);
+        mGame->render(trans);
+    }
+    else {
+        const float r {shape == "stretch" ? radius : 0.0f};
+        roundRect(trans, gx, gy, gw, gh, 0x4B3A9BFF, 0xF2994AFF, false, r);
+        roundRect(trans, gx + gw * 0.62f, gy + gh * 0.2f, gh * 0.24f, gh * 0.24f, 0xFFE3A8FF, 0xFFE3A8FF, false, gh * 0.12f);
+        roundRect(trans, gx, gy + gh * 0.8f, gw, gh * 0.2f, 0x2A1E4DFF, 0x2A1E4DFF, false, r);
+        roundRect(trans, gx + gw * 0.2f, gy + gh * 0.56f, gw * 0.1f, gh * 0.24f, 0xE5484DFF, 0xE5484DFF, false, 0.0f);
+    }
+    if (lines) {
         Renderer::getInstance()->setMatrix(trans);
+        const float step {std::max(3.0f, std::round(3 * s))};
+        for (float line {gy + step - std::round(step / 3)}; line < gy + gh; line += step)
+            Renderer::getInstance()->drawRect(gx, line, gw, std::round(step / 3), 0x00000070, 0x00000070);
+    }
+}
+
+void GuiTeknoArcade::renderTop(const glm::mat4& trans, float x, float w, float y)
+{
+    const float s {mScale}, gap {14 * s};
+    const bool aside {mInSide && sRoot == this};
+    for (size_t i {0}; i < mTiles.size(); ++i) {
+        const Tile& tile {mTiles[i]};
+        const float tw {(w - gap * (mTiles.size() - 1)) / mTiles.size()}, tx {x + i * (tw + gap)};
+        roundRect(trans, tx, y, tw, 118 * s, SettingsLook::CARD, SettingsLook::CARD, false, 18 * s);
+        SettingsLook::iconSquare(trans, tile.icon, tile.color, tx + 18 * s, y + 12 * s, 32 * s);
+        GamePages::text(trans, tile.value, 26 * s, FONT_BOLD, 0xFFFFFFFF, tx + 18 * s, y + 48 * s);
+        GamePages::text(trans, tile.label, 15 * s, FONT_REG, DIM, tx + 18 * s, y + 85 * s);
+        mWindow->addHit(trans, tx, y, tw, 118 * s, [this, page = tile.page] {
+            sendChanges();
+            open(page);
+        });
+    }
+    for (int i {0}; i < static_cast<int>(mCards.size()); ++i) {
+        const Card& card {mCards[i]};
+        const float cw {(w - gap * (mCards.size() - 1)) / mCards.size()}, cx {x + i * (cw + gap)}, h {155 * s};
+        const bool on {i == mCard && mOnCards && !aside}, lit {i == mCardLit};
+        const unsigned int fill {on ? 0xFFFFFFFF : lit ? 0x2FA56CFF : i == mCard ? 0xFFFFFF30 : SettingsLook::CARD};
+        roundRect(trans, cx, y, cw, h, fill, fill, false, 18 * s);
+        const bool empty {card.icon == "add_circle"};
+        const unsigned int soft {on ? SettingsLook::INK_SOFT : lit ? 0xFFFFFFFF : DIM};
+        GamePages::text(trans, card.title, 15 * s, FONT_REG, soft, cx + cw / 2, y + 12 * s, 0.5f);
+        GamePages::icon(trans, card.icon, cx + cw / 2 - 30 * s, y + 35 * s, 60 * s,
+                        empty ? soft : on ? SettingsLook::INK : 0xFFFFFFFF);
+        const auto bold = Font::get(17 * s, FONT_BOLD);
+        GamePages::text(trans, fitText(bold, card.name, cw - 20 * s), 17 * s, FONT_BOLD,
+                        on ? SettingsLook::INK : 0xFFFFFFFF, cx + cw / 2, y + 98 * s, 0.5f);
+        GamePages::text(trans, card.state, 15 * s, FONT_REG, soft, cx + cw / 2, y + 122 * s, 0.5f);
+        mWindow->addHit(trans, cx, y, cw, h, [this, i] {
+            mInSide = false;
+            mOnCards = true;
+            showCard(i);
+        });
+    }
+    if (mPreview) {
+        std::string shape {"keep"};
+        for (auto& row : mRows)
+            if (row.id == "shape" && !row.choices.empty())
+                shape = row.choices[row.choice].first;
+        renderGame(trans, shape, x, y, 300 * s, 169 * s);
+        GamePages::text(trans, _("Live Preview"), 21 * s, FONT_BOLD, 0xFFFFFFFF, x + 324 * s, y + 42 * s);
+        GamePages::text(trans, _("Shows each change before you start a game."), 17 * s, FONT_REG, DIM,
+                        x + 324 * s, y + 74 * s);
+        if (mGame)
+            GamePages::text(trans, fitText(Font::get(17 * s, FONT_REG), mGameName, w - 330 * s), 17 * s,
+                            FONT_REG, DIM, x + 324 * s, y + 99 * s);
+    }
+}
+
+void GuiTeknoArcade::renderPictures(const glm::mat4& trans, Row& row, float x, float y, float w)
+{
+    const float s {mScale};
+    const bool on {!mRows.empty() && &row == &mRows[mCursor] && !mOnCards && !(mInSide && sRoot == this)};
+    row.labelText->setColor(TEXT);
+    row.labelText->setPosition(x + 20 * s, y + 10 * s);
+    row.labelText->render(trans);
+    const float col {w / std::max<size_t>(1, row.choices.size())}, tw {168 * s}, th {94.5f * s};
+    for (size_t i {0}; i < row.choices.size(); ++i) {
+        const float tx {x + col * i + (col - tw) / 2}, ty {y + 46 * s};
+        const bool chosen {i == row.choice};
+        if (chosen) {
+            const float edge {(on ? 7 : 5) * s};
+            const unsigned int color {on ? 0xFFFFFFFF : 0x3B82F6FF};
+            roundRect(trans, tx - edge, ty - edge, tw + 2 * edge, th + 2 * edge, color, color, false, 13 * s);
+            roundRect(trans, tx - 3 * s, ty - 3 * s, tw + 6 * s, th + 6 * s, 0x1C1A26FF, 0x1C1A26FF, false, 10 * s);
+        }
+        renderGame(trans, row.choices[i].first, tx, ty, tw, th);
+        GamePages::text(trans, row.choices[i].second, 17 * s, chosen ? FONT_BOLD : FONT_REG,
+                        chosen ? 0xFFFFFFFF : DIM, tx + tw / 2, y + 150 * s, 0.5f);
+        mWindow->addHit(trans, tx, ty, tw, th + 30 * s, [this, i, id = row.id] {
+            for (size_t r {0}; r < mRows.size(); ++r)
+                if (mRows[r].id == id) {
+                    point(static_cast<int>(r));
+                    mRows[r].choice = i;
+                }
+        });
+    }
+}
+
+void GuiTeknoArcade::renderList(const glm::mat4& trans, float x, float w, float top, float bottom)
+{
+    const float s {mScale};
+    Renderer* renderer {Renderer::getInstance()};
+    if (mRoom != bottom - top) { // a longer or shorter text under it
+        mRoom = bottom - top;
+        const bool aside {mInSide || mOnCards};
+        if (!aside && !mRows.empty())
+            keepInView();
+    }
+    const glm::vec4 clip {trans[3].x + x - 8 * s, trans[3].y + top, trans[3].x + x + w + 8 * s, trans[3].y + bottom};
+    renderer->pushClipRect(glm::ivec2 {static_cast<int>(clip.x), static_cast<int>(clip.y)},
+                           glm::ivec2 {static_cast<int>(clip.z - clip.x), static_cast<int>(clip.w - clip.y)});
+    const float from {top - std::round(mScroll)};
+    if (mTop > 0.0f && from + mTop > top)
+        renderTop(trans, x, w, from);
+
+    const bool noFocus {mOnCards || (mInSide && sRoot == this)};
+    for (int i {0}; i < static_cast<int>(mRows.size()); ++i) {
+        Row& row {mRows[i]};
+        const float y {from + row.y}, h {row.h};
+        if (y + h < top || y > bottom)
+            continue;
         if (row.type == "header") {
-            row.labelText->setPosition(x0 + 18 * s, y + rowH - row.labelText->getSize().y - 8 * s);
+            row.labelText->setPosition(x + 20 * s, y + h - row.labelText->getSize().y - 6 * s);
             row.labelText->render(trans);
+            continue;
+        }
+        const bool sel {i == mCursor && !noFocus};
+        // the box around the rows that belong together
+        if (row.first) {
+            float boxH {h};
+            for (size_t n {static_cast<size_t>(i) + 1}; n < mRows.size() && mRows[n].type != "header" && !mRows[n].first; ++n)
+                boxH += mRows[n].h;
+            roundRect(trans, x, y, w, boxH, SettingsLook::CARD, SettingsLook::CARD, false, 18 * s);
+        }
+        if (row.pictures) {
+            renderPictures(trans, row, x, y, w);
             continue;
         }
         if (mMode == Mode::LIST || mMode == Mode::CONFIRM)
             mWindow->addHit(
-                trans, x0, y, w, rowH,
+                trans, x, y, w, h,
                 [this, i] {
                     point(i);
                     accept();
                 },
-                [this, i] { point(i); });
+                [this, i] { point(i); }, clip);
         if (sel)
-            roundRect(trans, x0, y, w, rowH, GRAD_A, GRAD_B, true, 12 * s);
-        row.iconImage->setColorShift(
-            sel || Utils::String::endsWith(iconPath(row.icon), ".png") ? 0xFFFFFFFF : ICON);
-        row.iconImage->setPosition(x0 + 18 * s, y + 14 * s);
-        row.iconImage->render(trans);
-        row.labelText->setColor(sel ? 0xFFFFFFFF : TEXT);
-        float right {x0 + w - 18 * s};
+            roundRect(trans, x, y, w, h, 0xFFFFFFFF, 0xFFFFFFFF, false, 14 * s);
+        else if (!row.last && !(i + 1 == mCursor && !noFocus)) {
+            renderer->setMatrix(trans);
+            renderer->drawRect(x + 20 * s, y + h - 1.0f, w - 20 * s, 1.0f, SettingsLook::LINE, SettingsLook::LINE);
+        }
+        float right {x + w - 20 * s};
         {
             // a long label (a folder path) gives up its middle rather than run into the value
-            float room {right - 34 * s - x0 - 62 * s};
+            float room {right - 34 * s - x - 20 * s};
             if (row.type == "switch")
                 room -= 60 * s;
             else if (!row.valueText->getValue().empty())
@@ -1289,40 +1922,92 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
             if (text != row.labelText->getValue())
                 row.labelText->setText(text);
         }
-        row.labelText->setPosition(x0 + 62 * s, y + (rowH - row.labelText->getSize().y) / 2);
+        row.labelText->setColor(sel ? SettingsLook::INK : row.type == "info" ? SOFT : TEXT);
+        row.labelText->setPosition(x + 20 * s, y + (h - row.labelText->getSize().y) / 2);
         row.labelText->render(trans);
+        const unsigned int softInk {sel ? SettingsLook::INK_SOFT : DIM};
         if (row.type == "page" || row.type == "run") {
-            ImageComponent chevron;
-            chevron.setImage(iconPath("chevron_right"));
-            chevron.setResize(30 * s, 30 * s);
-            chevron.setColorShift(sel ? 0xFFFFFFFF : 0x8C88A8FF);
-            chevron.setPosition(right - 30 * s, y + 13 * s);
-            chevron.render(trans);
-            right -= 34 * s;
+            GamePages::icon(trans, "chevron_right", right - 22 * s, y + 13 * s, 22 * s, softInk);
+            right -= 30 * s;
         }
         if (row.type == "switch") {
-            Renderer::getInstance()->setMatrix(trans);
-            const float sx {right - 50 * s}, sy {y + 14 * s};
-            roundRect(trans, sx, sy, 50 * s, 28 * s, row.on ? 0x2BB673FF : 0x3A3750FF,
-                                row.on ? 0x2BB673FF : 0x3A3750FF, false, 14 * s);
-            const float kx {row.on ? sx + 26 * s : sx + 4 * s};
-            roundRect(trans, kx, sy + 4 * s, 20 * s, 20 * s, row.on ? 0xFFFFFFFF : 0x8A86A3FF,
-                                row.on ? 0xFFFFFFFF : 0x8A86A3FF, false, 10 * s);
+            SettingsLook::toggle(trans, row.on, right - 52 * s, y + 8 * s, s);
         }
         else if (!row.valueText->getValue().empty()) {
-            const bool pill {sel && mMode != Mode::LIST};
+            const bool asks {sel && mMode != Mode::LIST}, chooses {sel && row.type == "choice" && !asks};
             const float vw {row.valueText->getSize().x};
-            const float vx {right - vw - (pill ? 12 * s : 0)};
-            if (pill) {
-                Renderer::getInstance()->setMatrix(trans);
-                roundRect(trans, vx - 12 * s, y + 10 * s, vw + 24 * s, rowH - 20 * s,
-                                    0xFFFFFFFF, 0xFFFFFFFF, false, 8 * s);
+            if (chooses) {
+                GamePages::icon(trans, "chevron_right", right - 20 * s, y + 14 * s, 20 * s, softInk);
+                right -= 24 * s;
+                GamePages::icon(trans, "chevron_left", right - vw - 24 * s, y + 14 * s, 20 * s, softInk);
             }
-            row.valueText->setColor(pill ? 0x5B2FB0FF : sel ? 0xFFFFFFFF : SOFT);
-            row.valueText->setPosition(vx, y + (rowH - row.valueText->getSize().y) / 2);
+            row.valueText->setColor(asks ? 0x5B2FB0FF : softInk);
+            row.valueText->setPosition(right - vw, y + (h - row.valueText->getSize().y) / 2);
             row.valueText->render(trans);
         }
     }
+    renderer->popClipRect();
+
+    // more above or below: where this is in the whole list
+    const float all {mRows.empty() ? 0.0f : mRows.back().y + mRows.back().h};
+    if (all > mRoom + 1.0f) {
+        const float bar {std::max(30 * s, mRoom * mRoom / all)};
+        const float at {top + (mRoom - bar) * std::clamp(mScroll / (all - mRoom), 0.0f, 1.0f)};
+        roundRect(trans, x + w + 10 * s, at, 4 * s, bar, 0xFFFFFF40, 0xFFFFFF40, false, 2 * s);
+    }
+}
+
+void GuiTeknoArcade::render(const glm::mat4& parentTrans)
+{
+    const float s {mScale};
+    glm::mat4 trans {parentTrans * getTransform()};
+    GamePages::background(trans, mSize);
+
+    // a calibration: what each axis does right now, live
+    auto bars = [&](float x, float y, float w) {
+        for (auto& [name, frac] : mBars) {
+            GamePages::text(trans, name, 16 * s, FONT_REG, SOFT, x, y);
+            y += 24 * s;
+            roundRect(trans, x, y, w, 14 * s, 0x2F2B42FF, 0x2F2B42FF, false, 7 * s);
+            const float fw {std::max(14.0f * s, w * std::clamp(frac, 0.0f, 1.0f))};
+            roundRect(trans, x, y, fw, 14 * s, GRAD_A, GRAD_B, true, 7 * s);
+            y += 26 * s;
+        }
+    };
+
+    if (side()) {
+        sRoot->renderSide(trans, mPage);
+        const float x {410 * s}, w {830 * s};
+        float tx {x};
+        if (sRoot != this) {
+            roundRect(trans, x, 30 * s, 36 * s, 36 * s, 0xFFFFFF20, 0xFFFFFF20, false, 18 * s);
+            GamePages::icon(trans, "arrow_back", x + 8 * s, 38 * s, 20 * s, 0xFFFFFFFF);
+            mWindow->addHit(trans, x - 6 * s, 24 * s, 48 * s, 48 * s, [] { Window::getInstance()->press("b"); });
+            tx += 50 * s;
+        }
+        GamePages::text(trans, fitText(Font::get(32 * s, FONT_BOLD), mTitle, w - 60 * s), 32 * s, FONT_BOLD,
+                        0xFFFFFFFF, tx, 20 * s);
+        GamePages::text(trans, fitText(Font::get(17 * s, FONT_REG), sRoot == this ? mAbout : mCrumb, w - 60 * s),
+                        17 * s, FONT_REG, DIM, tx, 63 * s);
+        mNote->setSize(w - 40 * s, 0);
+        const float noteH {mNote->getValue().empty() ? 0.0f : mNote->getSize().y};
+        const float bottom {664 * s - std::max(noteH, 48 * s) - 8 * s};
+        renderList(trans, x, w, 103 * s, bottom);
+        if (noteH > 0.0f) {
+            mNote->setPosition(x + 20 * s, mRows.empty() ? 110 * s : bottom + 8 * s);
+            mNote->render(trans);
+        }
+        if (!mBars.empty() && !mRows.empty())
+            bars(x + 20 * s, 103 * s + mRows.back().y + mRows.back().h - mScroll + 14 * s, w - 40 * s);
+        mWindow->renderHelpPromptsEarly();
+        return;
+    }
+
+    GamePages::backArrow(trans);
+    GamePages::text(trans, mCrumb, 17 * s, FONT_REG, DIM, 96 * s, 30 * s);
+    GamePages::text(trans, fitText(Font::get(36 * s, FONT_BOLD), mTitle, 1130 * s), 36 * s, FONT_BOLD,
+                    0xFFFFFFFF, 96 * s, 50 * s);
+    renderList(trans, 40 * s, 640 * s, 128 * s, 656 * s);
 
     // the right side: the arcade panel (keys and controller setup), else what the row does
     if (!mPanel.empty()) {
@@ -1411,19 +2096,7 @@ void GuiTeknoArcade::render(const glm::mat4& parentTrans)
         mSideText->render(trans);
         mSideItems->setPosition(sx + 4 * s, sy + 220 * s + mSideText->getSize().y);
         mSideItems->render(trans);
-        // a calibration: what each axis does right now, live
-        float by {sy + 230 * s + mSideText->getSize().y};
-        for (auto& [name, frac] : mBars) {
-            TextComponent label {name, Font::get(16 * s, FONT_REG), SOFT};
-            label.setPosition(sx, by);
-            label.render(trans);
-            by += 24 * s;
-            Renderer::getInstance()->setMatrix(trans);
-            roundRect(trans, sx, by, 480 * s, 14 * s, 0x2F2B42FF, 0x2F2B42FF, false, 7 * s);
-            const float fw {std::max(14.0f * s, 480 * s * std::clamp(frac, 0.0f, 1.0f))};
-            roundRect(trans, sx, by, fw, 14 * s, GRAD_A, GRAD_B, true, 7 * s);
-            by += 30 * s;
-        }
+        bars(sx, sy + 230 * s + mSideText->getSize().y, 480 * s);
     }
     else {
         mSideText->setPosition(56 * s, 150 * s);
@@ -1442,14 +2115,19 @@ std::vector<HelpPrompt> GuiTeknoArcade::getHelpPrompts()
                                                      std::vector<HelpPrompt> {};
     if (mMode == Mode::KEEP)
         return {HelpPrompt("a", _("keep")), HelpPrompt("b", _("discard"))};
-    std::vector<HelpPrompt> prompts {HelpPrompt("up/down", _("choose"))};
-    if (!mRows.empty()) {
+    std::vector<HelpPrompt> prompts;
+    if (!mRows.empty() && !mInSide && !mOnCards) {
         const std::string& type {mRows[mCursor].type};
-        if (type == "switch" || type == "choice")
+        if (type == "choice")
             prompts.push_back(HelpPrompt("left/right", _("change")));
-        if (type != "info" && type != "header")
-            prompts.push_back(HelpPrompt("a", _("select")));
+        else if (type != "info" && type != "header")
+            prompts.push_back(HelpPrompt("a", type == "switch" ? _("change") : _("choose")));
+    }
+    else {
+        prompts.push_back(HelpPrompt("a", _("choose")));
     }
     prompts.push_back(HelpPrompt("b", _("back")));
+    if (sRoot)
+        prompts.push_back(HelpPrompt("search", _("search")));
     return prompts;
 }
