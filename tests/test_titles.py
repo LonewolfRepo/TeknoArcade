@@ -11,6 +11,7 @@ from teknoarcade import addon_store, igdb, launcher, settings_api, titles
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path))
+    monkeypatch.setattr(igdb, "SERVER", "")  # no test asks the real one
     return tmp_path
 
 
