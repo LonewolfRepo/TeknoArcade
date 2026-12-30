@@ -48,12 +48,15 @@ def _save(settings: dict) -> None:
     save_yaml(settings_path(), settings)
 
 
-from . import addons_pages  # noqa: E402  (it uses row and the settings functions above)
+from . import addons_pages, players  # noqa: E402  (they use row and the settings functions above)
+
+MENU = Path()  # the menu's data folder: its requests come from there
 
 
 # --- pages -------------------------------------------------------------------------------------
 ROOT = [("library", "Games", "Where your games come from, and each game's own settings"),
         ("controls", "Controllers", "Players, then each device: arcade panel, pads, wheel, shifter, light guns"),
+        ("players", "Players", "Who plays: names, pictures, own favorites and saves"),
         ("display", "Display", "How every game fills your screen"),
         ("sound", "Sound", "How loud games play"),
         ("emulators", "Emulators", "What needs setting up first, then what's ready"),
@@ -72,8 +75,10 @@ def page(pid: str) -> dict:
         need = sum(1 for e, emu in launcher.load_data("emulators.yaml").items()
                    if emu.get("ship") != "user-download" and
                    _emulator_state(e, emu, launcher.host_os())[0] not in ("Installed", "Windows Only", "Linux Only"))
-        rows[4]["value"] = f"{need} Need Setup" if need else "Ready"
+        next(r for r in rows if r["id"] == "emulators")["value"] = f"{need} Need Setup" if need else "Ready"
         return {"title": "Settings", "rows": rows}
+    if head == "players":
+        return players.page(MENU, rest)
     if pid == "controls":
         settings = _settings()
         cal = settings.get("wheels") or {}
@@ -552,6 +557,8 @@ def apply(pid: str, changes: dict) -> None:
         _save(settings)
     elif head == "addons":
         addons_pages.apply(rest, changes)
+    elif head == "players":
+        players.apply(MENU, rest, changes)
     elif head == "games":
         from . import game_settings
         _, path, profile, opts = _game(rest)
@@ -573,6 +580,8 @@ def do(pid: str, rid: str, value=None) -> dict:
     head, _, rest = pid.partition("/")
     if head == "addons":
         return addons_pages.do(rest, rid)
+    if head == "players":
+        return players.do(MENU, rest, rid)
     if head == "keys":
         layer, _, player = rest.partition("/")
         node, save = _layer(layer)
@@ -737,7 +746,7 @@ def _logo(sid: str | None) -> dict:
     return {"image": str(logo)} if logo.is_file() else {}
 
 
-ICONS = {"addons": "download", "controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
+ICONS = {"players": "people", "addons": "download", "controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
          "display": "tv", "sound": "volume_up", "system": "settings", "about": "about", "library/folders": "folder",
          "library/defaults": "folder", "controls/panel": "videogame_asset", "controls/wheel": "steering",
          "controls/shifter": "shifter", "controls/guns": "my_location", "wheel-cal": "steering", "wheel-buttons": "radio_button_checked",
@@ -786,6 +795,8 @@ def crumb(pid: str) -> str:
         path = ["Settings", "Games"] + (["Game Settings"] if rest else [])
     elif head == "addons":
         path = ["Settings", "Games"] + (["Addons"] if rest else []) + (["Addon Store"] if rest.startswith("store/") else [])
+    elif head == "players" and rest.endswith("/picture"):
+        path = ["Settings", "Players", players._find(players.load(MENU), rest.partition("/")[0])["name"]]
     elif pid in ("lan", "troubleshooting", "update"):
         path = ["Settings", "System"]
     else:
@@ -818,6 +829,8 @@ def main(argv: list[str]) -> int:
         except launcher.LaunchError as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
+    global MENU
+    MENU = Path(argv[0]).resolve().parent
     request = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
     Path(argv[1]).write_text(json.dumps(handle(request)), encoding="utf-8")
     return 0
