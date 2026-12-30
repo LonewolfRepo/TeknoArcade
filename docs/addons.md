@@ -111,6 +111,9 @@ entries of kind `source` in an official list: `{"kind": "source", "url": "https:
 "author": "...", "description": "...", "gives": ["Patches", "Themes"]}`. The official lists are in
 [teknoarcade/data/official.yaml](../teknoarcade/data/official.yaml).
 
+`id` uses small letters, digits, `.`, `_` and `-`. `url` may be relative to the list. Its `options` are not listed there. Entries of a `kind` this
+version doesn't know are skipped. Share only what you are allowed to share: no game content.
+
 ### Games and related lists
 
 A list can also tell about games, for Discover and for the More page of a game. These are facts and pictures only:
@@ -136,6 +139,3 @@ IGDB on the Addons tab gives the same for most games. It needs a free key of you
 [dev.twitch.tv](https://dev.twitch.tv/console/apps/create) (client type Confidential) and type its Client ID and Client
 Secret when you choose Install. They are kept in TeknoArcade's settings.yaml on your computer. IGDB sees the systems and
 games you open on Discover and on More pages. It is free for non-commercial use.
-
-`id` uses small letters, digits, `.`, `_` and `-`. `url` may be relative to the list. Its `options` are not listed there. Entries of a `kind` this
-version doesn't know are skipped. Share only what you are allowed to share: no game content.
