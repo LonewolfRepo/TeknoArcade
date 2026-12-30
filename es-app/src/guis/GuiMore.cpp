@@ -10,6 +10,7 @@
 #include "Window.h"
 #include "components/TextComponent.h"
 #include "guis/GuiGamePages.h"
+#include "guis/GuiGetGame.h"
 #include "guis/TeknoArcadeStyle.h"
 #include "resources/ResourceManager.h"
 #include "utils/FileSystemUtil.h"
@@ -197,7 +198,7 @@ namespace Titles
     void open(const Title& title)
     {
         Window::getInstance()->pushGui(title.own != nullptr ? static_cast<GuiComponent*>(new GuiGameDetails(title.own)) :
-                                                              new GuiMore(title));
+                                                              new GuiGetGame(title));
     }
 
     void render(const glm::mat4& trans, Pictures& pictures, const Title& title, float x, float y, float w, float h,
@@ -244,7 +245,7 @@ namespace Titles
         return y + 30 * s - top;
     }
 
-    void facts(const glm::mat4& trans, const Title& title, float x, float middle, float width)
+    float facts(const glm::mat4& trans, const Title& title, float x, float middle, float width)
     {
         const float s {unit()}, gap {15 * s}, right {x + width};
         static std::map<std::string, std::shared_ptr<ImageComponent>> logos;
@@ -271,8 +272,9 @@ namespace Titles
             x += GamePages::text(trans, title.players, 17 * s, FONT_REG, TEXT, x, top) + gap;
         if (!title.rating.empty() && x + 50 * s < right) {
             icon(trans, "star", x, middle - 9 * s, 17 * s, 0xFFC05CFF);
-            GamePages::text(trans, title.rating, 17 * s, FONT_BOLD, 0xFFFFFFFF, x + 21 * s, top);
+            x += 21 * s + GamePages::text(trans, title.rating, 17 * s, FONT_BOLD, 0xFFFFFFFF, x + 21 * s, top) + gap;
         }
+        return x;
     }
 } // namespace Titles
 
@@ -297,7 +299,7 @@ GuiMore::GuiMore(FileData* game)
 
 GuiMore::GuiMore(const Titles::Title& title)
     : mTitle {title}
-    , mTabs {Tab::ABOUT, Tab::RELATED, Tab::TRAILERS, Tab::SHOTS}
+    , mTabs {Tab::RELATED, Tab::TRAILERS, Tab::SHOTS}
 {
     start();
 }
@@ -375,8 +377,6 @@ void GuiMore::update(int deltaTime)
 int GuiMore::count() const
 {
     switch (mTabs[mTab]) {
-        case Tab::ABOUT:
-            return 0;
         case Tab::RELATED:
             return mAsked == nullptr ? std::max(1, static_cast<int>(mRows.size())) : 0; // Get More Lists at least
         case Tab::TRAILERS:
@@ -499,20 +499,6 @@ void GuiMore::renderEmpty(const glm::mat4& trans, const std::string& title, cons
     text(trans, mAsked != nullptr ? _("One Moment...") : title, 24 * s, FONT_BOLD, SOFT, mSize.x / 2, 330 * s, 0.5f);
     if (mAsked == nullptr)
         text(trans, about, 16 * s, FONT_REG, DIM, mSize.x / 2, 372 * s, 0.5f);
-}
-
-void GuiMore::renderAbout(const glm::mat4& trans)
-{
-    const float s {mScale}, w {720 * s};
-    Titles::facts(trans, mTitle, LEFT * s, 206 * s, w);
-    float y {236 * s};
-    y += block(trans, mTitle.about.empty() ? _("No description yet.") : mTitle.about, 18 * s, TEXT, LEFT * s, y, w, 216 * s) + 20 * s;
-    std::vector<std::string> words {mTitle.genres};
-    if (!mTitle.maker.empty())
-        words.push_back(mTitle.maker);
-    y += Titles::chips(trans, words, LEFT * s, y, w) + 24 * s;
-    text(trans, _("This game is not in your library."), 16 * s, FONT_REG, DIM, LEFT * s, y);
-    Titles::render(trans, mPictures, mTitle, 890 * s, 176 * s, 334 * s, 468 * s, false);
 }
 
 void GuiMore::renderRows(const glm::mat4& trans)
@@ -654,8 +640,7 @@ void GuiMore::render(const glm::mat4& parentTrans)
     const float y {118 * s}, h {42 * s};
     const auto font = Font::get(18 * s, FONT_BOLD);
     for (int i {0}; i < static_cast<int>(mTabs.size()); ++i) {
-        const std::string name {mTabs[i] == Tab::ABOUT    ? _("About") :
-                                mTabs[i] == Tab::RELATED  ? _("Related") :
+        const std::string name {mTabs[i] == Tab::RELATED  ? _("Related") :
                                 mTabs[i] == Tab::TRAILERS ? _("Trailers") :
                                                             _("Screenshots")};
         const float w {font->sizeText(name).x + 46 * s};
@@ -671,9 +656,7 @@ void GuiMore::render(const glm::mat4& parentTrans)
         });
         x += w + 8 * s;
     }
-    if (mTabs[mTab] == Tab::ABOUT)
-        renderAbout(trans);
-    else if (mTabs[mTab] == Tab::RELATED)
+    if (mTabs[mTab] == Tab::RELATED)
         renderRows(trans);
     else
         renderPictures(trans);

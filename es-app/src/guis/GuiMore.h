@@ -3,8 +3,8 @@
 //  TeknoArcade
 //  GuiMore.h
 //
-//  More about a game: the lists of related games its addons give, trailers and screenshots; and first what it is, for
-//  a game the user doesn't have. TeknoArcade tells it (its titles.py). Titles is what Discover shares with it.
+//  More about a game: the lists of related games its addons give, trailers and screenshots. TeknoArcade
+//  tells it (its titles.py). Titles is what Discover shares with it.
 //
 
 #ifndef ES_APP_GUIS_GUI_MORE_H
@@ -63,13 +63,13 @@ namespace Titles
     std::string text(const rapidjson::Value& from, const char* field);
     Picture picture(const rapidjson::Value& from, const char* field);
     Title title(const rapidjson::Value& from, const Library& library);
-    void open(const Title& title); // its game screen, or More for one the user doesn't have
+    void open(const Title& title); // its game screen, or the page to get one the user doesn't have
     // the cover or a tile with the name, with the rating and a check mark for one the user has
     void render(const glm::mat4& trans, Pictures& pictures, const Title& title, float x, float y, float w, float h,
                 bool badges = true);
     float chips(const glm::mat4& trans, const std::vector<std::string>& words, float x, float y, float w); // its height
-    // system, year, players and rating from x on
-    void facts(const glm::mat4& trans, const Title& title, float x, float middle, float width);
+    // system, year, players and rating from x on; where they end
+    float facts(const glm::mat4& trans, const Title& title, float x, float middle, float width);
 } // namespace Titles
 
 class GuiMore : public GuiComponent
@@ -84,7 +84,7 @@ public:
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    enum class Tab { ABOUT, RELATED, TRAILERS, SHOTS };
+    enum class Tab { RELATED, TRAILERS, SHOTS };
     struct Row {
         std::string name, from;
         std::vector<Titles::Title> games;
@@ -100,7 +100,6 @@ private:
     int count() const; // of what the tab shows
     void setTab(int tab);
     void accept();
-    void renderAbout(const glm::mat4& trans);
     void renderRows(const glm::mat4& trans);
     void renderPictures(const glm::mat4& trans);
     void renderEmpty(const glm::mat4& trans, const std::string& title, const std::string& about);

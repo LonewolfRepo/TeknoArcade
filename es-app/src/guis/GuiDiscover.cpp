@@ -24,7 +24,7 @@ using namespace GamePages;
 namespace
 {
     const std::string DOT {" \xC2\xB7 "}, FOLLOWED {"*"}; // the choice beside the addons' keys
-    const int TYPES {3}, MENU_SHOWN {10};
+    const int TYPES {3}, MENU_SHOWN {10}, ROW_SHOWN {7};
     const float LEFT {48.0f}, WIDTH {788.0f}, BAR_Y {92.0f}, BAR_H {38.0f}; // in 1280x720 units
 
     unsigned int rgb(const std::string& color)
@@ -49,9 +49,11 @@ GuiDiscover::GuiDiscover(Type type, const std::string& source)
     : mScale {Renderer::getScreenHeight() / 720.0f}
     , mType {type}
     , mSource {source}
+    , mList {source.find('-') == std::string::npos ? "" : source}
+    , mStart {true}
     , mZone {Zone::BAR}
     , mNav {NAV_DISCOVER}
-    , mBar {type}
+    , mBar {home()}
     , mMenu {0}
     , mCursor {0}
     , mButton {0}
@@ -60,15 +62,17 @@ GuiDiscover::GuiDiscover(Type type, const std::string& source)
     , mAddons {-1}
 {
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
-    askGames(source == "igdb" ? "igdb-popular" : source.empty() || source.find('-') != std::string::npos ? source : source + "-0", "");
-    askItems();
+    askGames("");
+    if (mList.empty())
+        askItems();
 }
 
-void GuiDiscover::askGames(const std::string& list, const std::string& system)
+void GuiDiscover::askGames(const std::string& system)
 {
     mGames.clear();
+    mRows.clear();
     mNote.clear();
-    mAskedGames = GuiTeknoArcade::askLater("addons/discover/" + list + "/" + system);
+    mAskedGames = GuiTeknoArcade::askLater((mList.empty() ? "addons/rows/" : "addons/discover/" + mList + "/") + system);
     filter();
 }
 
@@ -79,40 +83,60 @@ void GuiDiscover::takeGames(const rapidjson::Value& reply)
     if (reply.HasMember("arcade"))
         mLibrary.read(reply["arcade"]);
     mNote = Titles::text(reply, "note");
-    auto pairs = [&reply](const std::string& name, const char* list, const char* chosen, bool whose) {
-        Filter filter {name, {}, 0};
-        const std::string now {Titles::text(reply, chosen)};
-        if (reply.HasMember(list) && reply[list].IsArray())
-            for (auto& entry : reply[list].GetArray())
-                if (entry.IsArray() && entry.Size() >= 2 && entry[0].IsString() && entry[1].IsString()) {
-                    if (entry[0].GetString() == now)
-                        filter.chosen = static_cast<int>(filter.choices.size());
-                    filter.choices.push_back({entry[0].GetString(),
-                                              entry[1].GetString() + (whose && entry.Size() > 2 && entry[2].IsString() ?
-                                                                          DOT + entry[2].GetString() :
-                                                                          "")});
-                }
-        return filter;
-    };
-    const std::string genre {mFilters[GAMES].size() > 2 ? mFilters[GAMES][2].id() : ""};
-    mFilters[GAMES] = {pairs(_("List"), "lists", "list", true), pairs(_("System"), "systems", "system", false)};
-    mGames.clear();
+    Filter systems {_("System"), {}, 0};
+    const std::string now {Titles::text(reply, "system")};
+    if (reply.HasMember("systems") && reply["systems"].IsArray())
+        for (auto& entry : reply["systems"].GetArray())
+            if (entry.IsArray() && entry.Size() == 2 && entry[0].IsString() && entry[1].IsString()) {
+                if (entry[0].GetString() == now)
+                    systems.chosen = static_cast<int>(systems.choices.size());
+                systems.choices.push_back({entry[0].GetString(), entry[1].GetString()});
+            }
+    const std::string genre {mFilters[GAMES].size() > 1 ? mFilters[GAMES][1].id() : ""};
     std::map<std::string, std::string> genres;
-    if (reply.HasMember("games") && reply["games"].IsArray())
-        for (auto& entry : reply["games"].GetArray()) {
-            mGames.push_back(Titles::title(entry, mLibrary));
-            for (const std::string& name : mGames.back().genres)
-                genres[name] = name;
-        }
+    auto games = [&](const rapidjson::Value& from) {
+        std::vector<Titles::Title> out;
+        if (from.HasMember("games") && from["games"].IsArray())
+            for (auto& entry : from["games"].GetArray()) {
+                out.push_back(Titles::title(entry, mLibrary));
+                for (const std::string& name : out.back().genres)
+                    genres[name] = name;
+            }
+        return out;
+    };
+    mGames.clear();
+    mRows.clear();
+    if (!mList.empty()) {
+        mGames = games(reply);
+        if (reply.HasMember("lists") && reply["lists"].IsArray())
+            for (auto& entry : reply["lists"].GetArray())
+                if (entry.IsArray() && entry.Size() == 3 && entry[0].IsString() && entry[1].IsString() &&
+                    entry[2].IsString() && entry[0].GetString() == mList) {
+                    mListName = entry[1].GetString();
+                    mSource = entry[2].GetString();
+                }
+    }
+    else if (reply.HasMember("rows") && reply["rows"].IsArray())
+        for (auto& entry : reply["rows"].GetArray())
+            mRows.push_back({Titles::text(entry, "key"), Titles::text(entry, "name"), Titles::text(entry, "from"), games(entry), {}, 0, 0});
     Filter by {_("Genre"), {{"", _("Any")}}, 0};
     for (const auto& name : genres) {
         if (name.first == genre)
             by.chosen = static_cast<int>(by.choices.size());
         by.choices.push_back(name);
     }
-    mFilters[GAMES].push_back(by);
-    if (mFilters[GAMES][0].choices.empty())
-        mFilters[GAMES].clear();
+    mFilters[GAMES].clear();
+    if (!systems.choices.empty() && (systems.choices.size() > 1 || !systems.choices[0].first.empty()))
+        mFilters[GAMES] = {systems, by};
+}
+
+const Titles::Title* GuiDiscover::game() const
+{
+    if (mType != GAMES || mShown.empty())
+        return nullptr;
+    if (!rows())
+        return &mGames[mShown[mCursor]];
+    return row().at < static_cast<int>(row().shown.size()) ? &row().games[row().shown[row().at]] : nullptr;
 }
 
 GuiDiscover::Item GuiDiscover::readItem(const rapidjson::Value& entry)
@@ -191,13 +215,26 @@ void GuiDiscover::filter()
     };
     const auto& by = mFilters[mType];
     if (mType == GAMES) {
-        const std::string genre {by.size() > 2 ? by[2].id() : ""};
-        for (int i {0}; i < static_cast<int>(mGames.size()); ++i) {
-            const auto& genres = mGames[i].genres;
-            if (fits(mGames[i].name) &&
-                (genre.empty() || std::find(genres.cbegin(), genres.cend(), genre) != genres.cend()))
-                mShown.push_back(i);
-        }
+        const std::string genre {by.size() > 1 ? by[1].id() : ""};
+        auto among = [&](const std::vector<Titles::Title>& games) {
+            std::vector<int> out;
+            for (int i {0}; i < static_cast<int>(games.size()); ++i) {
+                const auto& genres = games[i].genres;
+                if (fits(games[i].name) &&
+                    (genre.empty() || std::find(genres.cbegin(), genres.cend(), genre) != genres.cend()))
+                    out.push_back(i);
+            }
+            return out;
+        };
+        if (!rows())
+            mShown = among(mGames);
+        else
+            for (int i {0}; i < static_cast<int>(mRows.size()); ++i) {
+                mRows[i].shown = among(mRows[i].games);
+                mRows[i].at = mRows[i].first = 0;
+                if (!mRows[i].shown.empty())
+                    mShown.push_back(i);
+            }
     }
     else
         for (int i {0}; i < static_cast<int>(mItems.size()); ++i) {
@@ -214,7 +251,7 @@ void GuiDiscover::filter()
     mCursor = std::clamp(mCursor, 0, std::max(0, static_cast<int>(mShown.size()) - 1));
     if (mShown.empty() && mZone == Zone::GRID) {
         mZone = Zone::BAR;
-        mBar = mType;
+        mBar = home();
     }
     mButton = std::min(mButton, buttons() - 1);
 }
@@ -241,8 +278,8 @@ void GuiDiscover::choose(int choice)
     chosen.chosen = choice;
     mCursor = 0;
     mMessage.clear();
-    if (mType == GAMES && mBar - TYPES < 2) // another list or system: TeknoArcade has those
-        askGames(mFilters[GAMES][0].id(), mFilters[GAMES][1].id());
+    if (mType == GAMES && mBar == TYPES) // another system: TeknoArcade has its games
+        askGames(mFilters[GAMES][0].id());
     else
         filter();
 }
@@ -279,6 +316,8 @@ void GuiDiscover::press(int button)
         CollectionSystemsManager::getInstance()->toggleGameInCollection(game()->own);
         ViewController::getInstance()->onFileChanged(game()->own, true);
     }
+    else if (mType == GAMES && game() == nullptr)
+        mWindow->pushGui(new GuiDiscover(GAMES, row().key));
     else if (mType == GAMES)
         Titles::open(*game());
     else if (button == 1) {
@@ -331,8 +370,10 @@ bool GuiDiscover::input(InputConfig* config, Input input)
         if (mZone == Zone::NAV)
             mZone = Zone::BAR;
         else if (mZone == Zone::BAR && mBar >= TYPES) {
-            mZone = Zone::MENU;
-            mMenu = mFilters[mType][mBar - TYPES].chosen;
+            if (mBar - TYPES < static_cast<int>(mFilters[mType].size())) {
+                mZone = Zone::MENU;
+                mMenu = mFilters[mType][mBar - TYPES].chosen;
+            }
         }
         else if (mZone == Zone::BAR)
             mZone = mShown.empty() ? Zone::CARD : Zone::GRID;
@@ -352,7 +393,7 @@ bool GuiDiscover::input(InputConfig* config, Input input)
     if (mZone == Zone::NAV) {
         if (dy > 0) {
             mZone = Zone::BAR;
-            mBar = mType;
+            mBar = home();
         }
         else
             mNav = moveNav(mNav, dx);
@@ -361,7 +402,8 @@ bool GuiDiscover::input(InputConfig* config, Input input)
         mMenu = std::clamp(mMenu + dy, 0, static_cast<int>(mFilters[mType][mBar - TYPES].choices.size()) - 1);
     else if (mZone == Zone::BAR) {
         if (dy < 0) {
-            mZone = Zone::NAV;
+            if (mList.empty())
+                mZone = Zone::NAV;
             mNav = NAV_DISCOVER;
         }
         else if (dy > 0) {
@@ -369,16 +411,31 @@ bool GuiDiscover::input(InputConfig* config, Input input)
             mButton = 0;
         }
         else {
-            mBar = std::clamp(mBar + dx, 0, TYPES - 1 + static_cast<int>(mFilters[mType].size()));
+            mBar = std::clamp(mBar + dx, mList.empty() ? 0 : TYPES,
+                              std::max(home(), TYPES - 1 + static_cast<int>(mFilters[mType].size())));
             if (mBar < TYPES && mBar != mType)
                 setType(static_cast<Type>(mBar));
+        }
+    }
+    else if (mZone == Zone::GRID && rows()) {
+        const int last {static_cast<int>(row().shown.size())}; // View All, from either end
+        if (dy < 0 && mCursor == 0) {
+            mZone = Zone::BAR;
+            mBar = home();
+        }
+        else if (dy != 0)
+            mCursor = std::clamp(mCursor + dy, 0, count - 1);
+        else {
+            row().at = (row().at + dx + last + 1) % (last + 1);
+            if (row().at < last)
+                row().first = std::clamp(row().first, std::max(0, row().at - ROW_SHOWN + 1), row().at);
         }
     }
     else if (mZone == Zone::GRID) {
         const int before {mCursor};
         if (dy < 0 && mCursor < across) {
             mZone = Zone::BAR;
-            mBar = mType;
+            mBar = home();
         }
         else if (dy != 0)
             mCursor = dy > 0 && mCursor / across == (count - 1) / across ? mCursor : std::min(mCursor + dy * across, count - 1);
@@ -393,7 +450,7 @@ bool GuiDiscover::input(InputConfig* config, Input input)
     }
     else if (dy < 0) {
         mZone = Zone::BAR;
-        mBar = mType;
+        mBar = home();
     }
     else if (dx > 0)
         mButton = buttons() - 1;
@@ -412,11 +469,20 @@ void GuiDiscover::update(int deltaTime)
     if (mAskedGames != nullptr && mAskedGames->done) {
         const auto got = mAskedGames;
         mAskedGames = nullptr;
-        if (got->ok && got->reply.HasMember("discover") && got->reply["discover"].IsObject())
-            takeGames(got->reply["discover"]);
+        const char* what {mList.empty() ? "lists" : "discover"};
+        if (got->ok && got->reply.HasMember(what) && got->reply[what].IsObject())
+            takeGames(got->reply[what]);
         else
             mNote = got->message();
         filter();
+        if (mStart && mType == GAMES && !mShown.empty()) { // at the addon it was opened for
+            for (int i {static_cast<int>(mShown.size()) - 1}; rows() && !mSource.empty() && i >= 0; --i)
+                if (mRows[mShown[i]].key.rfind(mSource + "-", 0) == 0)
+                    mCursor = i;
+            if (mZone == Zone::BAR && !mSource.empty())
+                mZone = Zone::GRID;
+        }
+        mStart = false;
         updateHelpPrompts();
     }
     if (mAskedItems != nullptr && mAskedItems->done) {
@@ -443,13 +509,15 @@ void GuiDiscover::renderBar(const glm::mat4& trans)
     const auto font = Font::get(16 * s, FONT_BOLD);
     const float textY {y + (h - font->getHeight(1.5f)) / 2};
     const std::string names[TYPES] {_("Games"), _("Themes"), _("Patches")};
-    float total {8 * s}, x {LEFT * s};
-    for (const std::string& name : names)
-        total += font->sizeText(name).x + 32 * s;
-    roundRect(trans, x, y, total, h, 0xFFFFFF1C, 0xFFFFFF1C, false, h / 2);
-    const float after {x + total + 10 * s};
-    x += 4 * s;
-    for (int i {0}; i < TYPES; ++i) {
+    float total {8 * s}, x {LEFT * s}, after {x};
+    if (mList.empty()) {
+        for (const std::string& name : names)
+            total += font->sizeText(name).x + 32 * s;
+        roundRect(trans, x, y, total, h, 0xFFFFFF1C, 0xFFFFFF1C, false, h / 2);
+        after = x + total + 10 * s;
+        x += 4 * s;
+    }
+    for (int i {0}; i < (mList.empty() ? TYPES : 0); ++i) {
         const float w {font->sizeText(names[i]).x + 32 * s};
         const bool focus {mZone == Zone::BAR && mBar == i};
         if (focus)
@@ -470,10 +538,7 @@ void GuiDiscover::renderBar(const glm::mat4& trans)
     x = after;
     const auto& filters = mFilters[mType];
     const float room {(LEFT + WIDTH) * s - after};
-    auto shown = [this, &filters](int i) {
-        const std::string& full {filters[i].choices[filters[i].chosen].second};
-        return i == 0 && mType == GAMES ? full.substr(0, full.rfind(DOT)) : full; // whose list it is, the open menu says
-    };
+    auto shown = [&filters](int i) { return filters[i].choices[filters[i].chosen].second; };
     float natural {0.0f};
     for (int i {0}; i < static_cast<int>(filters.size()); ++i)
         natural += Font::get(15 * s, FONT_REG)->sizeText(filters[i].name).x +
@@ -656,20 +721,9 @@ void GuiDiscover::renderCard(const glm::mat4& trans)
     }
 }
 
-void GuiDiscover::render(const glm::mat4& parentTrans)
+void GuiDiscover::renderGrid(const glm::mat4& trans)
 {
     const float s {mScale};
-    const glm::mat4 trans {parentTrans * getTransform()};
-    background(trans, mSize);
-    renderNav(trans, NAV_DISCOVER, mZone == Zone::NAV ? mNav : -1, [this](int item) {
-        if (mZone == Zone::NAV && mNav == item)
-            return;
-        mZone = Zone::NAV;
-        mNav = item;
-        updateHelpPrompts();
-    });
-    renderBar(trans);
-
     const int count {static_cast<int>(mShown.size())}, across {columns()};
     const int first {std::max(0, mCursor / across - lines() + 1) * across};
     const bool games {mType == GAMES};
@@ -700,6 +754,142 @@ void GuiDiscover::render(const glm::mat4& parentTrans)
             updateHelpPrompts();
         });
     }
+}
+
+void GuiDiscover::renderRows(const glm::mat4& trans)
+{
+    const float s {mScale};
+    // the highlighted game: its cover out of focus behind the page, dark where the text is, and its facts
+    const Titles::Title* title {game() != nullptr ? game() : &row().games[row().shown[0]]};
+    auto renderer = Renderer::getInstance();
+    if (const auto cover = mPictures.get(title->cover, mSize.x, mSize.y, 0.0f)) {
+        cover->setPosition(0.0f, 0.0f);
+        blurred(trans, cover, 0x0D0C1270);
+        renderer->drawRect(0.0f, 0.0f, mSize.x * 0.4f, mSize.y, 0x171425FF, 0x171425FF);
+        renderer->drawRect(mSize.x * 0.4f, 0.0f, mSize.x * 0.32f, mSize.y, 0x171425FF, 0x17142500, true);
+        renderer->drawRect(0.0f, 0.0f, mSize.x, 90 * s, 0x171425C0, 0x17142500);
+        renderer->drawRect(0.0f, 200 * s, mSize.x, 160 * s, 0x0D0C1200, 0x0D0C12FF);
+        renderer->drawRect(0.0f, 360 * s, mSize.x, mSize.y - 360 * s, 0x0D0C12FF, 0x0D0C12FF);
+    }
+    const auto big = Font::get(34 * s, FONT_BLACK), plain = Font::get(17 * s, FONT_REG);
+    text(trans, cutText(big, title->name, 760 * s), 34 * s, FONT_BLACK, 0xFFFFFFFF, LEFT * s, 140 * s);
+    std::string words;
+    for (const std::string& genre : title->genres)
+        words += (words.empty() ? "" : DOT) + genre;
+    if (!title->maker.empty())
+        words += (words.empty() ? "" : DOT) + title->maker;
+    const float end {Titles::facts(trans, *title, LEFT * s, 209 * s, 440 * s)};
+    text(trans, cutText(plain, words, 800 * s - end), 17 * s, FONT_REG, DIM, end + 4 * s, 209 * s - plain->getHeight(1.5f) / 2);
+    block(trans, title->about, 17 * s, TEXT, LEFT * s, 232 * s, 720 * s, 82 * s);
+
+    const float w {146 * s}, h {204 * s};
+    const int count {static_cast<int>(mShown.size())};
+    renderer->pushClipRect(glm::ivec2 {0, static_cast<int>(320 * s)}, glm::ivec2 {static_cast<int>(mSize.x), static_cast<int>(344 * s)});
+    for (int r {mCursor}; r < std::min(count, mCursor + 2); ++r) {
+        const Row& line {mRows[mShown[r]]};
+        const float top {(326 + (r - mCursor) * 264) * s}, y {top + 42 * s};
+        const bool here {mZone == Zone::GRID && r == mCursor};
+        const int games {static_cast<int>(line.shown.size())};
+        const unsigned int color {line.from == "IGDB" ? 0xA83632FF : tileColor(line.from)};
+        roundRect(trans, LEFT * s, top, 32 * s, 32 * s, color, color, false, 9 * s);
+        icon(trans, line.from == "IGDB" ? "sports_esports" : "extension", (LEFT + 6) * s, top + 6 * s, 20 * s, 0xFFFFFFFF);
+        const auto font = Font::get(20 * s, FONT_BOLD);
+        const std::string name {cutText(font, line.name, 560 * s)};
+        text(trans, name, 20 * s, FONT_BOLD, 0xFFFFFFFF, (LEFT + 44) * s, top + (32 * s - font->getHeight(1.5f)) / 2);
+        text(trans, line.from, 15 * s, FONT_REG, DIM, (LEFT + 56) * s + font->sizeText(name).x,
+             top + (32 * s - Font::get(15 * s, FONT_REG)->getHeight(1.5f)) / 2);
+
+        const std::string all {_("View All")};
+        const auto small = Font::get(15 * s, FONT_BOLD);
+        const float aw {small->sizeText(all).x + 48 * s}, ax {mSize.x - LEFT * s - aw};
+        const bool onAll {here && line.at == games};
+        if (onAll)
+            roundRect(trans, ax - 3 * s, top - 3 * s, aw + 6 * s, 38 * s, 0xFFFFFFFF, 0xFFFFFFFF, false, 19 * s);
+        roundRect(trans, ax, top, aw, 32 * s, onAll ? GRAD_A : 0x322E46FF, onAll ? GRAD_B : 0x322E46FF, true, 16 * s);
+        text(trans, all, 15 * s, FONT_BOLD, 0xFFFFFFFF, ax + 17 * s, top + (32 * s - small->getHeight(1.5f)) / 2);
+        icon(trans, "chevron_right", ax + aw - 29 * s, top + 7 * s, 18 * s, 0xFFFFFFFF);
+        auto go = [this, r](int at) {
+            mZone = Zone::GRID;
+            mCursor = r;
+            row().at = at;
+            row().first = at < static_cast<int>(row().shown.size()) ? std::clamp(row().first, std::max(0, at - ROW_SHOWN + 1), at) : row().first;
+        };
+        mWindow->addHit(trans, ax, top, aw, 32 * s, [this, go, games] {
+            sound(SELECTSOUND);
+            go(games);
+            press(0);
+        });
+
+        for (int i {line.first}; i < std::min(games, line.first + ROW_SHOWN + 1); ++i) {
+            const float x {(LEFT + (i - line.first) * 162) * s};
+            const bool on {here && i == line.at};
+            if (on)
+                ring(trans, x, y, w, h, s);
+            Titles::render(trans, mPictures, line.games[line.shown[i]], x, y, w, h);
+            if (y + h / 2 > 660 * s) // its row only shows there is more
+                continue;
+            mWindow->addHit(trans, x, y, w, h, [this, go, i, on] {
+                sound(on ? SELECTSOUND : SCROLLSOUND);
+                go(i);
+                if (on)
+                    press(0); // the second tap
+                updateHelpPrompts();
+            });
+        }
+        if (line.first + ROW_SHOWN < games) {
+            renderer->setMatrix(trans);
+            renderer->drawRect(1160 * s, y, 120 * s, h, 0x0D0C1200, 0x0D0C12E0, true);
+            roundRect(trans, 1222 * s, y + h / 2 - 22 * s, 44 * s, 44 * s, 0x3A3560FF, 0x3A3560FF, false, 22 * s);
+            icon(trans, "chevron_right", 1232 * s, y + h / 2 - 12 * s, 24 * s, 0xFFFFFFFF);
+            mWindow->addHit(trans, 1190 * s, y, 90 * s, h, [this, go, games, at = std::min(games - 1, line.first + 2 * ROW_SHOWN - 1)] {
+                sound(SCROLLSOUND);
+                go(at);
+                updateHelpPrompts();
+            });
+        }
+        if (r > mCursor) // the row below: a tap anywhere on what shows of it goes there
+            mWindow->addHit(trans, 0.0f, top, ax - 10 * s, 344 * s, [this, go, at = line.at] {
+                sound(SCROLLSOUND);
+                go(at);
+                updateHelpPrompts();
+            });
+    }
+    renderer->popClipRect();
+}
+
+void GuiDiscover::render(const glm::mat4& parentTrans)
+{
+    const float s {mScale};
+    const glm::mat4 trans {parentTrans * getTransform()};
+    background(trans, mSize);
+    const int count {static_cast<int>(mShown.size())};
+    const bool games {mType == GAMES}, carousel {rows() && count > 0};
+    if (carousel)
+        renderRows(trans);
+    else
+        renderGrid(trans);
+    if (mList.empty())
+        renderNav(trans, NAV_DISCOVER, mZone == Zone::NAV ? mNav : -1, [this](int item) {
+            if (mZone == Zone::NAV && mNav == item)
+                return;
+            mZone = Zone::NAV;
+            mNav = item;
+            updateHelpPrompts();
+        });
+    else {
+        backArrow(trans, 48, 27);
+        const auto light = Font::get(20 * s, FONT_REG), bold = Font::get(21 * s, FONT_BOLD);
+        float x {104 * s};
+        x += text(trans, _("Discover"), 20 * s, FONT_REG, DIM, x, 47 * s - light->getHeight(1.5f) / 2) + 10 * s;
+        icon(trans, "chevron_right", x, 36 * s, 22 * s, DIM);
+        x += 34 * s;
+        x += text(trans, cutText(bold, mListName, 520 * s), 21 * s, FONT_BOLD, 0xFFFFFFFF, x, 47 * s - bold->getHeight(1.5f) / 2) + 16 * s;
+        if (!mListName.empty())
+            text(trans, mSource + DOT + std::to_string(mGames.size()) + " " + (mGames.size() == 1 ? _("Game") : _("Games")), 16 * s, FONT_REG, DIM, x,
+                 47 * s - Font::get(16 * s, FONT_REG)->getHeight(1.5f) / 2);
+        renderClockAndPlayer(trans, false, nullptr);
+    }
+    renderBar(trans);
     if (count == 0) {
         const bool waits {(games ? mAskedGames : mAskedItems) != nullptr};
         const float middle {(LEFT + WIDTH / 2) * s};
@@ -717,11 +907,12 @@ void GuiDiscover::render(const glm::mat4& parentTrans)
     std::string note {!mMessage.empty() ? mMessage : games ? mNote : ""};
     if (note.empty() && !mSearch.empty())
         note = _("Search") + ": " + mSearch;
-    else if (note.empty() && games && !mFilters[GAMES].empty() && mFilters[GAMES][0].id().rfind("igdb-", 0) == 0)
+    else if (note.empty() && games && (carousel ? row().from : mSource) == "IGDB")
         note = _("Data From IGDB.com");
-    text(trans, cutText(Font::get(14 * s, FONT_REG), Utils::String::replace(note, "\n", " "), WIDTH * s), 14 * s, FONT_REG,
-         mMessage.empty() ? DIM : TEXT, LEFT * s, 648 * s);
-    renderCard(trans);
+    text(trans, cutText(Font::get(14 * s, FONT_REG), Utils::String::replace(note, "\n", " "), (carousel ? 380 : WIDTH) * s), 14 * s,
+         FONT_REG, mMessage.empty() ? DIM : TEXT, carousel ? mSize.x - LEFT * s : LEFT * s, (carousel ? 101 : 648) * s, carousel ? 1.0f : 0.0f);
+    if (!carousel)
+        renderCard(trans);
     if (mZone == Zone::MENU)
         renderMenu(trans);
     mWindow->renderHelpPromptsEarly();
@@ -741,7 +932,8 @@ std::vector<HelpPrompt> GuiDiscover::getHelpPrompts()
     else if (mZone == Zone::CARD && mButton == 1)
         prompts.push_back(HelpPrompt("a", mType == GAMES ? _("favorite") : _("see author")));
     else
-        prompts.push_back(HelpPrompt("a", mType == GAMES                 ? _("see details") :
+        prompts.push_back(HelpPrompt("a", mType == GAMES && game() == nullptr ? _("view all") :
+                                          mType == GAMES                 ? _("see details") :
                                           item()->state == "Installed" ? _("use or remove") :
                                           item()->state.empty()        ? _("install") :
                                                                          _("update")));

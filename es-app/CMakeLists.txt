@@ -40,6 +40,7 @@ set(ES_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAuthor.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiDiscover.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMore.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGetGame.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddons.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPatches.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPicturePicker.h
@@ -92,6 +93,7 @@ set(ES_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAuthor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiDiscover.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMore.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGetGame.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddons.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPatches.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPicturePicker.cpp

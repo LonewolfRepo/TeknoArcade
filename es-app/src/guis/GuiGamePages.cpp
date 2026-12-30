@@ -719,7 +719,6 @@ GuiGameDetails::GuiGameDetails(FileData* game)
     , mVersions {GamePages::versions(game)}
     , mVersion {0}
     , mCursor {0}
-    , mFull {false}
     , mAskIn {0}
     , mPatchesOn {0}
 {
@@ -767,21 +766,12 @@ void GuiGameDetails::refresh()
     // without one, as a card.
     mCover = nullptr;
     mCoverName = nullptr;
-    mFull = false;
     if (!game->getCoverPath().empty()) {
         mCover = std::make_shared<ImageComponent>();
         mCover->setLinearInterpolation(true);
         mCover->setMipmapping(true);
         mCover->setMaxSize({mSize.x, mSize.y});
         mCover->setImage(game->getCoverPath());
-        mFull = mCover->getSize().x < mSize.y * 0.9f;
-        if (mFull)
-            mCover->setPosition(mSize.x - mCover->getSize().x, (mSize.y - mCover->getSize().y) / 2);
-        else {
-            mCover->setMaxSize({420 * s, 420 * s});
-            mCover->setCornerRadius(16 * s);
-            mCover->setPosition(1010 * s - mCover->getSize().x / 2, 300 * s - mCover->getSize().y / 2);
-        }
     }
     else {
         mCoverName = std::make_shared<TextComponent>(
@@ -917,41 +907,64 @@ bool GuiGameDetails::input(InputConfig* config, Input input)
     return true;
 }
 
-void GuiGameDetails::renderCover(const glm::mat4& trans)
+void GamePages::renderPageCover(const glm::mat4& trans, const std::shared_ptr<ImageComponent>& backdrop,
+                                const std::shared_ptr<ImageComponent>& cover)
 {
-    const float s {mScale};
+    const glm::vec2 size {Renderer::getScreenWidth(), Renderer::getScreenHeight()};
+    const float s {size.y / 720.0f};
     auto renderer = Renderer::getInstance();
-    if (mBackdrop) {
+    if (backdrop) {
         // the cover out of focus behind the page, dark where the text is
-        blurred(trans, mBackdrop, 0x0D0C1298);
-        renderer->drawRect(0.0f, 0.0f, mSize.x * 0.32f, mSize.y, 0x0D0C12F4, 0x0D0C12F4);
-        renderer->drawRect(mSize.x * 0.32f, 0.0f, mSize.x * 0.4f, mSize.y, 0x0D0C12F4, 0x0D0C1200, true);
+        backdrop->setPosition(0.0f, 0.0f);
+        blurred(trans, backdrop, 0x0D0C1298);
+        renderer->drawRect(0.0f, 0.0f, size.x * 0.32f, size.y, 0x0D0C12F4, 0x0D0C12F4);
+        renderer->drawRect(size.x * 0.32f, 0.0f, size.x * 0.4f, size.y, 0x0D0C12F4, 0x0D0C1200, true);
     }
-    if (!mCover) {
-        tile(trans, mVersions[mVersion], 850 * s, 86 * s, 320 * s, 427 * s, s);
-        mCoverName->render(trans);
-    }
-    else if (!mFull)
-        mCover->render(trans);
-    else {
-        // its left edge fades into the picture behind it: slices of it, each less see-through
-        const glm::vec3 at {mCover->getPosition()};
-        const float w {mCover->getSize().x}, slice {std::max(1.0f, std::round(2 * s))};
-        const int slices {static_cast<int>(w * 0.36f / slice)};
-        for (int i {0}; i <= slices; ++i) {
-            const float from {std::round(at.x) + i * slice};
-            renderer->pushClipRect(
-                glm::ivec2 {static_cast<int>(trans[3].x + from), static_cast<int>(trans[3].y)},
-                glm::ivec2 {static_cast<int>(i == slices ? mSize.x - from : slice), static_cast<int>(mSize.y)});
-            const float share {static_cast<float>(i + 1) / (slices + 1)};
-            mCover->setOpacity(share * share * (3.0f - 2.0f * share));
-            mCover->render(trans);
-            renderer->popClipRect();
+    if (cover) {
+        const float w {cover->getSize().x}, h {cover->getSize().y};
+        if (w >= size.y * 0.9f) { // a wide one
+            const float share {420 * s / std::max(w, h)};
+            const glm::mat4 small {glm::scale(
+                glm::translate(trans, glm::round(glm::vec3 {1010 * s - w * share / 2, 300 * s - h * share / 2, 0.0f})),
+                glm::vec3 {share, share, 1.0f})};
+            cover->setPosition(0.0f, 0.0f);
+            cover->setCornerRadius(16 * s);
+            cover->render(small);
+        }
+        else {
+            // its left edge fades into the picture behind it: slices of it, each less see-through
+            cover->setPosition(size.x - w, (size.y - h) / 2);
+            const float slice {std::max(1.0f, std::round(2 * s))};
+            const int slices {static_cast<int>(w * 0.36f / slice)};
+            for (int i {0}; i <= slices; ++i) {
+                const float from {std::round(size.x - w) + i * slice};
+                renderer->pushClipRect(
+                    glm::ivec2 {static_cast<int>(trans[3].x + from), static_cast<int>(trans[3].y)},
+                    glm::ivec2 {static_cast<int>(i == slices ? size.x - from : slice), static_cast<int>(size.y)});
+                const float share {static_cast<float>(i + 1) / (slices + 1)};
+                cover->setOpacity(share * share * (3.0f - 2.0f * share));
+                cover->render(trans);
+                renderer->popClipRect();
+            }
         }
     }
     // for the buttons' names at the bottom
     renderer->setMatrix(trans);
-    renderer->drawRect(0.0f, mSize.y * 0.8f, mSize.x, mSize.y * 0.2f, 0x0D0C1200, 0x0D0C12D0);
+    renderer->drawRect(0.0f, size.y * 0.8f, size.x, size.y * 0.2f, 0x0D0C1200, 0x0D0C12D0);
+}
+
+float GamePages::moreButton(const glm::mat4& trans, float x, float y, bool on)
+{
+    const float s {Renderer::getScreenHeight() / 720.0f}, h {46 * s};
+    const auto font = Font::get(18 * s, FONT_BOLD);
+    const std::string label {_("More")};
+    const float w {font->sizeText(label).x + 66 * s}, line {(on ? 4 : 1.5f) * s};
+    const unsigned int edge {on ? 0xFFFFFFFFu : 0xFFFFFF90u};
+    roundRect(trans, x - line, y - line, w + 2 * line, h + 2 * line, edge, edge, false, h / 2 + line);
+    roundRect(trans, x, y, w, h, on ? GRAD_A : 0x171425FF, on ? GRAD_B : 0x171425FF, true, h / 2);
+    text(trans, label, 18 * s, FONT_BOLD, 0xFFFFFFFF, x + 23 * s, y + (h - font->getHeight(1.5f)) / 2);
+    icon(trans, "expand_more", x + w - 39 * s, y + 12 * s, 22 * s, 0xFFFFFFFF);
+    return w;
 }
 
 void GuiGameDetails::renderButtons(const glm::mat4& trans)
@@ -986,14 +999,7 @@ void GuiGameDetails::renderButtons(const glm::mat4& trans)
             continue;
         }
         if (button.action == Action::MORE) {
-            const auto font = Font::get(18 * s, FONT_BOLD);
-            const float left {56 * s}, y {594 * s}, w {font->sizeText(button.label).x + 66 * s}, h {46 * s};
-            const unsigned int edge {on ? 0xFFFFFFFFu : 0xFFFFFF90u};
-            const float line {(on ? 4 : 1.5f) * s};
-            roundRect(trans, left - line, y - line, w + 2 * line, h + 2 * line, edge, edge, false, h / 2 + line);
-            roundRect(trans, left, y, w, h, on ? GRAD_A : 0x171425FF, on ? GRAD_B : 0x171425FF, true, h / 2);
-            text(trans, button.label, 18 * s, FONT_BOLD, 0xFFFFFFFF, left + 23 * s, y + (h - font->getHeight(1.5f)) / 2);
-            icon(trans, button.icon, left + w - 39 * s, y + 12 * s, 22 * s, 0xFFFFFFFF);
+            const float left {56 * s}, y {594 * s}, h {46 * s}, w {moreButton(trans, left, y, on)};
             if (mVersions.size() == 1)
                 text(trans, _("Related Games, Trailers, Screenshots"), 16 * s, FONT_REG, DIM, left + w + 20 * s, y + 11 * s);
             mWindow->addHit(trans, left, y, w, h, click, hover);
@@ -1044,7 +1050,11 @@ void GuiGameDetails::render(const glm::mat4& parentTrans)
     const glm::mat4 trans {parentTrans * getTransform()};
     FileData* game {mVersions[mVersion]};
     background(trans, mSize);
-    renderCover(trans);
+    renderPageCover(trans, mBackdrop, mCover);
+    if (!mCover) {
+        tile(trans, game, 850 * s, 86 * s, 320 * s, 427 * s, s);
+        mCoverName->render(trans);
+    }
     mTitle->render(trans);
 
     // system, year, players and rating

@@ -62,6 +62,10 @@ namespace GamePages
     void background(const glm::mat4& trans, const glm::vec2& size);
     // a picture out of focus behind a page, with this color over it
     void blurred(const glm::mat4& trans, const std::shared_ptr<ImageComponent>& image, unsigned int shade);
+    // a game screen's cover: whole at the right, its left edge fading into itself out of focus; a wide one as a card
+    void renderPageCover(const glm::mat4& trans, const std::shared_ptr<ImageComponent>& backdrop,
+                         const std::shared_ptr<ImageComponent>& cover);
+    float moreButton(const glm::mat4& trans, float x, float y, bool on); // its width
     void backArrow(const glm::mat4& trans, float x = 40.0f, float y = 36.0f); // in 1280x720 units
     void applyTheme(const std::string& player); // the player's colors and picture, or everyone's (players/themes.json)
     void button(const glm::mat4& trans, const std::string& iconName, const std::string& label, float x,
@@ -122,7 +126,6 @@ private:
         Action action;
         std::string icon, label;
     };
-    void renderCover(const glm::mat4& trans);
     void renderButtons(const glm::mat4& trans);
     void setVersion(int dir);
     void refresh();
@@ -137,7 +140,6 @@ private:
     std::shared_ptr<TextComponent> mCoverName;
     std::shared_ptr<ImageComponent> mBackdrop, mCover, mSystem;
     std::vector<std::string> mTags;
-    bool mFull; // the cover is as high as the screen
     // how many of its patches are on, asked for once the page stands still
     std::shared_ptr<GuiTeknoArcade::Asked> mAsked;
     int mAskIn, mPatchesOn;
