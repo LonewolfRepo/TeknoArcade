@@ -7,7 +7,7 @@
 #include "guis/GuiAddons.h"
 
 #include "Window.h"
-#include "guis/GuiAddonStore.h"
+#include "guis/GuiDiscover.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "guis/TeknoArcadeStyle.h"
@@ -23,7 +23,7 @@ namespace
 {
     const std::string DOT {" \xC2\xB7 "};
     const char* const TAB_IDS[] {"Official", "Community", "Installed"};
-    const std::vector<std::string> GIVES {"", "Patches", "Themes"};
+    const std::vector<std::string> GIVES {"", "Games", "Related Lists", "Patches", "Themes"};
     const int SHOWN {5}, BAR_GIVES {3}, BAR_ADD {4};
     const float LIST_TOP {146.0f}, ROW_H {88.0f}, ROW_STEP {100.0f}; // in 1280x720 units
 
@@ -132,6 +132,27 @@ void GuiAddons::addByAddress()
         false, _("INSTALL"), _("INSTALL THIS ADDON?")));
 }
 
+// IGDB wants to know who asks: the user's own key, two texts from their page at Twitch
+void GuiAddons::askKey()
+{
+    const bool first {mClientId.empty()};
+    mWindow->pushGui(new GuiTextEditKeyboardPopup(
+        0.0f, first ? _("Your Client ID From dev.twitch.tv") : _("Your Client Secret"), "",
+        [this, id = mClientId](const std::string& typed) {
+            const std::string value {Utils::String::trim(typed)};
+            if (value.empty() || mJob == Job::INSTALL || mJob == Job::REMOVE)
+                return;
+            if (id.empty()) {
+                mClientId = value; // update() asks for the other once this keyboard is gone
+                return;
+            }
+            mMessage = _("Checking your key...");
+            start(Job::INSTALL, "addons/source/igdb", "\"do\":\"install\",\"value\":" + GuiTeknoArcade::quote(id + "\n" + value));
+        },
+        false, _("OK"), _("USE THIS?")));
+    mClientId.clear();
+}
+
 // Install, or for an installed one: 0 what is in it, 1 look for new ones, 2 remove
 void GuiAddons::press(int button)
 {
@@ -140,7 +161,13 @@ void GuiAddons::press(int button)
         return;
     const std::string page {"addons/source/" + source->key};
     if (source->installed && button == 0) {
-        mWindow->pushGui(new GuiAddonStore(false, source->key, source->name));
+        const auto gives = [source](const std::string& what) {
+            return std::any_of(source->gives.cbegin(), source->gives.cend(), [&](const auto& give) { return give.first == what; });
+        };
+        mWindow->pushGui(new GuiDiscover(gives("Games")                         ? GuiDiscover::GAMES :
+                                         gives("Themes") && !gives("Patches") ? GuiDiscover::THEMES :
+                                                                                GuiDiscover::PATCHES,
+                                         source->key));
         return;
     }
     if (button == 2 && !mSure) {
@@ -149,6 +176,10 @@ void GuiAddons::press(int button)
         return;
     }
     mSure = false;
+    if (!source->installed && source->key == "igdb") {
+        askKey();
+        return;
+    }
     mMessage = button == 2 ? "" : _("Reading the list...");
     start(button == 2 ? Job::REMOVE : Job::INSTALL, page,
           button == 2         ? "\"do\":\"remove\"" :
@@ -253,6 +284,8 @@ bool GuiAddons::input(InputConfig* config, Input input)
 void GuiAddons::update(int deltaTime)
 {
     GuiComponent::update(deltaTime);
+    if (!mClientId.empty())
+        askKey();
     if (mAsked == nullptr || !mAsked->done)
         return;
     const Job job {mJob};
@@ -283,7 +316,8 @@ void GuiAddons::update(int deltaTime)
 
 std::string GuiAddons::icon(const Source& source) const
 {
-    return source.gives.empty()                                                ? "lan" :
+    return source.key == "igdb"                                                ? "videogame_asset" :
+           source.gives.empty()                                                ? "lan" :
            source.gives.size() == 1 && source.gives.front().first == "Themes" ? "palette" :
                                                                                 "extension";
 }
@@ -428,8 +462,8 @@ void GuiAddons::render(const glm::mat4& parentTrans)
     const Source* source {chosen()};
     if (source == nullptr) {
         text(trans, _("What Is An Addon?"), 23 * s, FONT_BOLD, 0xFFFFFFFF, cx, 112 * s);
-        block(trans, _("A list of patches and menu themes at a web address. Install one to see what it has for your "
-                       "games.\n\nAnyone can make one. If you know its address, choose Add By Address."),
+        block(trans, _("A list of games, patches or menu themes at a web address. Install one to see what it has on "
+                       "Discover.\n\nAnyone can make one. If you know its address, choose Add By Address."),
               16.5f * s, TEXT, cx, 154 * s, cw, 300 * s);
     }
     else {
@@ -449,7 +483,7 @@ void GuiAddons::render(const glm::mat4& parentTrans)
             text(trans, _("What It Gives You"), 15 * s, FONT_BOLD, DIM, cx, y);
             y += 34 * s;
             for (const auto& [what, many] : source->gives) {
-                GamePages::icon(trans, what == "Themes" ? "palette" : "extension", cx, y + 2 * s, 20 * s, 0xFFFFFFFF);
+                GamePages::icon(trans, what == "Themes" ? "palette" : what == "Games" ? "videogame_asset" : what == "Related Lists" ? "apps" : "extension", cx, y + 2 * s, 20 * s, 0xFFFFFFFF);
                 text(trans, _(what.c_str()), 17 * s, FONT_REG, 0xFFFFFFFF, cx + 30 * s, y - s);
                 if (many >= 0)
                     text(trans, std::to_string(many), 17 * s, FONT_BOLD, 0xFFFFFFFF, cx + cw, y - s, 1.0f);

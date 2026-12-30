@@ -24,7 +24,7 @@
 #include "Window.h"
 #include "renderers/Renderer.h"
 #include "components/TextComponent.h"
-#include "guis/GuiAddonStore.h"
+#include "guis/GuiDiscover.h"
 #include "guis/GuiAddons.h"
 #include "guis/GuiPatches.h"
 #include "guis/GuiGamePages.h"
@@ -156,7 +156,7 @@ namespace
     }
 
     // Runs TeknoArcade with these arguments, hidden, and waits for it.
-    bool runTeknoArcade(const std::string& args)
+    bool runTeknoArcade(const std::string& args, bool stoppable = true)
     {
         const std::string command {Settings::getInstance()->getString("TeknoArcadeCommand") +
                                    " " + args};
@@ -171,14 +171,16 @@ namespace
             return false;
         {
             std::lock_guard<std::mutex> lock {childMutex};
-            child = pi.hProcess;
+            if (stoppable)
+                child = pi.hProcess;
         }
         WaitForSingleObject(pi.hProcess, INFINITE);
         DWORD code {1};
         GetExitCodeProcess(pi.hProcess, &code);
         {
             std::lock_guard<std::mutex> lock {childMutex};
-            child = nullptr;
+            if (stoppable)
+                child = nullptr;
         }
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
@@ -196,13 +198,15 @@ namespace
             return false;
         {
             std::lock_guard<std::mutex> lock {childMutex};
-            child = pid;
+            if (stoppable)
+                child = pid;
         }
         int status {1};
         waitpid(pid, &status, 0);
         {
             std::lock_guard<std::mutex> lock {childMutex};
-            child = 0;
+            if (stoppable)
+                child = 0;
         }
         return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 #endif
@@ -223,11 +227,19 @@ namespace
     // One request to TeknoArcade's settings-api; false (and a logged error) when it fails.
     bool call(const std::string& request, rapidjson::Document& reply)
     {
-        static std::mutex one; // they share their files
-        std::lock_guard<std::mutex> lock {one};
+        // Each page's requests share their files, so they wait for each other. The ones that are read from the internet
+        // and change no settings have files of their own: a slow answer must not hold up Settings.
+        static std::mutex waits[3];
+        const int lane {request.rfind("{\"page\":\"addons/pictures", 0) == 0 ? 2 :
+                        request.rfind("{\"page\":\"addons/discover", 0) == 0 ||
+                                request.rfind("{\"page\":\"addons/more/", 0) == 0 ?
+                                                                              1 :
+                                                                              0};
+        std::lock_guard<std::mutex> lock {waits[lane]};
         const std::string dir {Utils::FileSystem::getAppDataDirectory()};
-        const std::string in {dir + "/teknoarcade-request.json"};
-        const std::string out {dir + "/teknoarcade-reply.json"};
+        const std::string number {lane == 0 ? "" : "-" + std::to_string(lane)};
+        const std::string in {dir + "/teknoarcade-request" + number + ".json"};
+        const std::string out {dir + "/teknoarcade-reply" + number + ".json"};
         Utils::FileSystem::removeFile(out);
         {
 #if defined(_WIN64)
@@ -237,8 +249,11 @@ namespace
 #endif
             file << request;
         }
-        if (!runTeknoArcade("settings-api \"" + in + "\" \"" + out + "\"")) {
-            LOG(LogError) << "TeknoArcade settings-api failed for " << request;
+        const bool ran {runTeknoArcade("settings-api \"" + in + "\" \"" + out + "\"", lane == 0)};
+        Utils::FileSystem::removeFile(in); // it may hold a key the user typed: not kept, and not in the log
+        const std::string page {request.substr(0, request.find(','))};
+        if (!ran) {
+            LOG(LogError) << "TeknoArcade settings-api failed for " << page;
             return false;
         }
 #if defined(_WIN64)
@@ -250,7 +265,7 @@ namespace
         text << file.rdbuf();
         reply.Parse(text.str().c_str());
         if (reply.HasParseError() || !reply.IsObject()) {
-            LOG(LogError) << "TeknoArcade settings-api: no reply for " << request;
+            LOG(LogError) << "TeknoArcade settings-api: no reply for " << page;
             return false;
         }
         return true;
@@ -547,7 +562,7 @@ void GuiTeknoArcade::open(const std::string& page, const std::string& row)
         if (page == "addons/store" || page == "addons/sources")
             own = new GuiAddons();
         else if (page == "addons/store/themes")
-            own = new GuiAddonStore(true);
+            own = new GuiDiscover(GuiDiscover::THEMES);
         else if (page.rfind("romaddons/", 0) == 0 ||
                  (page.rfind("addons/game/", 0) == 0 && page.find('/', 12) == std::string::npos))
             own = new GuiPatches(page);

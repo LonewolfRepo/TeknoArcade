@@ -17,6 +17,7 @@
 #include "Settings.h"
 #include "Sound.h"
 #include "Window.h"
+#include "guis/GuiMore.h"
 #include "guis/GuiTeknoArcade.h"
 #include "guis/TeknoArcadeStyle.h"
 #include "resources/ResourceManager.h"
@@ -176,6 +177,18 @@ namespace GamePages
         // darkened, so that the text on it can be read whatever it shows
         Renderer::getInstance()->setMatrix(trans);
         Renderer::getInstance()->drawRect(0, 0, size.x, size.y, 0x0D0C12C0, 0x0D0C12D8);
+    }
+
+    void blurred(const glm::mat4& trans, const std::shared_ptr<ImageComponent>& image, unsigned int shade)
+    {
+        image->render(trans);
+        Renderer::postProcessingParams blur;
+        blur.blurPasses = 5;
+        blur.blurStrength = 6.0f;
+        Renderer::getInstance()->shaderPostprocessing(
+            Renderer::Shader::CORE | Renderer::Shader::BLUR_HORIZONTAL | Renderer::Shader::BLUR_VERTICAL, blur);
+        Renderer::getInstance()->setMatrix(trans);
+        Renderer::getInstance()->drawRect(0.0f, 0.0f, Renderer::getScreenWidth(), Renderer::getScreenHeight(), shade, shade);
     }
 
     std::shared_ptr<ImageComponent> coverImage(FileData* game, float w, float h, float radius)
@@ -720,6 +733,7 @@ GuiGameDetails::GuiGameDetails(FileData* game)
         mButtons.push_back({Action::HOWTO, "help", _("How To Play")});
         mButtons.push_back({Action::PATCHES, "extension", _("Patches")});
     }
+    mButtons.push_back({Action::MORE, "expand_more", _("More")});
     if (mVersions.size() > 1)
         mButtons.push_back({Action::VERSION, "", _("Version")});
     refresh();
@@ -846,6 +860,10 @@ void GuiGameDetails::accept()
             ViewController::getInstance()->onFileChanged(game, true);
             break;
         }
+        case Action::MORE: {
+            mWindow->pushGui(new GuiMore(game));
+            break;
+        }
         case Action::VERSION: {
             setVersion(1);
             break;
@@ -880,14 +898,18 @@ bool GuiGameDetails::input(InputConfig* config, Input input)
         return true;
     sound(SCROLLSOUND);
     const bool versions {mButtons.back().action == Action::VERSION};
-    const int row {static_cast<int>(mButtons.size()) - (versions ? 1 : 0)};
-    if (mCursor >= row) { // on Version
+    const int row {static_cast<int>(mButtons.size()) - (versions ? 2 : 1)};
+    if (mCursor >= row) { // on More or Version
         if (dy < 0)
             mCursor = 0;
-        else if (dx != 0)
+        else if (mCursor > row && dy > 0)
+            mCursor = row;
+        else if (mCursor > row && dx != 0)
             setVersion(dx);
+        else if (versions && dx > 0)
+            mCursor = row + 1;
     }
-    else if (dy > 0 && versions)
+    else if (dy > 0)
         mCursor = row;
     else
         mCursor = std::clamp(mCursor + dx, 0, row - 1);
@@ -901,15 +923,7 @@ void GuiGameDetails::renderCover(const glm::mat4& trans)
     auto renderer = Renderer::getInstance();
     if (mBackdrop) {
         // the cover out of focus behind the page, dark where the text is
-        mBackdrop->render(trans);
-        Renderer::postProcessingParams blur;
-        blur.blurPasses = 5;
-        blur.blurStrength = 6.0f;
-        renderer->shaderPostprocessing(Renderer::Shader::CORE | Renderer::Shader::BLUR_HORIZONTAL |
-                                           Renderer::Shader::BLUR_VERTICAL,
-                                       blur);
-        renderer->setMatrix(trans);
-        renderer->drawRect(0.0f, 0.0f, mSize.x, mSize.y, 0x0D0C1298, 0x0D0C1298);
+        blurred(trans, mBackdrop, 0x0D0C1298);
         renderer->drawRect(0.0f, 0.0f, mSize.x * 0.32f, mSize.y, 0x0D0C12F4, 0x0D0C12F4);
         renderer->drawRect(mSize.x * 0.32f, 0.0f, mSize.x * 0.4f, mSize.y, 0x0D0C12F4, 0x0D0C1200, true);
     }
@@ -971,11 +985,25 @@ void GuiGameDetails::renderButtons(const glm::mat4& trans)
             mWindow->addHit(trans, left, y, w, h, click, hover);
             continue;
         }
+        if (button.action == Action::MORE) {
+            const auto font = Font::get(18 * s, FONT_BOLD);
+            const float left {56 * s}, y {594 * s}, w {font->sizeText(button.label).x + 66 * s}, h {46 * s};
+            const unsigned int edge {on ? 0xFFFFFFFFu : 0xFFFFFF90u};
+            const float line {(on ? 4 : 1.5f) * s};
+            roundRect(trans, left - line, y - line, w + 2 * line, h + 2 * line, edge, edge, false, h / 2 + line);
+            roundRect(trans, left, y, w, h, on ? GRAD_A : 0x171425FF, on ? GRAD_B : 0x171425FF, true, h / 2);
+            text(trans, button.label, 18 * s, FONT_BOLD, 0xFFFFFFFF, left + 23 * s, y + (h - font->getHeight(1.5f)) / 2);
+            icon(trans, button.icon, left + w - 39 * s, y + 12 * s, 22 * s, 0xFFFFFFFF);
+            if (mVersions.size() == 1)
+                text(trans, _("Related Games, Trailers, Screenshots"), 16 * s, FONT_REG, DIM, left + w + 20 * s, y + 11 * s);
+            mWindow->addHit(trans, left, y, w, h, click, hover);
+            continue;
+        }
         if (button.action == Action::VERSION) {
             const auto font = Font::get(17 * s, FONT_BOLD);
-            const std::string value {fitText(font, game->getDisplayName(), 380 * s)};
+            const std::string value {fitText(font, game->getDisplayName(), 330 * s)};
             const float label {font->sizeText(button.label).x};
-            const float left {56 * s}, y {594 * s}, h {46 * s};
+            const float left {190 * s}, y {594 * s}, h {46 * s};
             const float w {label + font->sizeText(value).x + 118 * s};
             if (on)
                 roundRect(trans, left - 4 * s, y - 4 * s, w + 8 * s, h + 8 * s, 0xFFFFFFFF, 0xFFFFFFFF,
@@ -1066,7 +1094,7 @@ std::vector<HelpPrompt> GuiGameDetails::getHelpPrompts()
 {
     std::vector<HelpPrompt> prompts;
     if (mButtons[mCursor].action == Action::VERSION)
-        prompts.push_back(HelpPrompt("left/right", _("version")));
+        prompts.push_back(HelpPrompt("a", _("next version")));
     else
         prompts.push_back(HelpPrompt("a", mCursor == 0 ? _("play") : _("ok")));
     prompts.push_back(HelpPrompt("y", _("favorite")));

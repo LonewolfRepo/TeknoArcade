@@ -18,6 +18,7 @@
 #include "Window.h"
 #include "components/TextComponent.h"
 #include "guis/GuiAddons.h"
+#include "guis/GuiDiscover.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiMsgBox.h"
 #include "guis/GuiPicturePicker.h"
@@ -193,10 +194,12 @@ void GamePages::openNav(int item)
         delete window->peekGui(); // each takes itself off the window
     if (item == NAV_HOME)
         openTab(nullptr);
-    else if (item == NAV_ADDONS || item == NAV_SEARCH) {
+    else if (item == NAV_ADDONS || item == NAV_SEARCH || item == NAV_DISCOVER) {
         ViewController::getInstance()->stopScrolling();
         ViewController::getInstance()->pauseViewVideos();
-        window->pushGui(item == NAV_SEARCH ? static_cast<GuiComponent*>(new GuiGameSearch()) : new GuiAddons());
+        window->pushGui(item == NAV_SEARCH ? static_cast<GuiComponent*>(new GuiGameSearch()) :
+                        item == NAV_ADDONS ? static_cast<GuiComponent*>(new GuiAddons()) :
+                                             new GuiDiscover(GuiDiscover::GAMES));
     }
     else {
         SystemData* to {nullptr};
@@ -256,6 +259,7 @@ void GamePages::renderNav(const glm::mat4& trans, int current, int focused,
     renderClockAndPlayer(trans, focused == NAV_PLAYER, [hover] { hover(NAV_PLAYER); });
 
     const std::pair<std::string, std::string> items[NAV_PLAYER] {{"home", _("Home")},
+                                                                 {"explore", _("Discover")},
                                                                  {"heart", _("Favorites")},
                                                                  {"apps", _("Library")},
                                                                  {"extension", _("Addons")},

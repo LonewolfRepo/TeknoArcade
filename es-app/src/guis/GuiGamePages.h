@@ -50,7 +50,7 @@ namespace GamePages
     void renderSystems(const glm::mat4& trans, SystemData* current, bool focused);
 
     // The bar at the top of Home, Favorites, Library and Addons (GuiHome.cpp)
-    enum Nav { NAV_HOME, NAV_FAVORITES, NAV_LIBRARY, NAV_ADDONS, NAV_SEARCH, NAV_PLAYER };
+    enum Nav { NAV_HOME, NAV_DISCOVER, NAV_FAVORITES, NAV_LIBRARY, NAV_ADDONS, NAV_SEARCH, NAV_PLAYER };
     int moveNav(int item, int dx); // the one beside it, round at the ends
     void openNav(int item); // from any of those pages, which is closed first
     // focused: the highlighted item, -1 for none
@@ -60,6 +60,8 @@ namespace GamePages
     // What the pages are drawn with; sizes and places in pixels
     std::shared_ptr<ImageComponent> brandLogo(float s, float width);
     void background(const glm::mat4& trans, const glm::vec2& size);
+    // a picture out of focus behind a page, with this color over it
+    void blurred(const glm::mat4& trans, const std::shared_ptr<ImageComponent>& image, unsigned int shade);
     void backArrow(const glm::mat4& trans, float x = 40.0f, float y = 36.0f); // in 1280x720 units
     void applyTheme(const std::string& player); // the player's colors and picture, or everyone's (players/themes.json)
     void button(const glm::mat4& trans, const std::string& iconName, const std::string& label, float x,
@@ -115,7 +117,7 @@ public:
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    enum class Action { PLAY, FAVORITE, SETTINGS, CONTROLS, HOWTO, PATCHES, VERSION };
+    enum class Action { PLAY, FAVORITE, SETTINGS, CONTROLS, HOWTO, PATCHES, MORE, VERSION };
     struct Button {
         Action action;
         std::string icon, label;
@@ -129,7 +131,7 @@ private:
     float mScale;
     std::vector<FileData*> mVersions;
     size_t mVersion;
-    std::vector<Button> mButtons; // in a row, Version alone below them
+    std::vector<Button> mButtons; // in a row, More and Version below them
     int mCursor;
     std::shared_ptr<GuiComponent> mTitle; // its logo, or its name
     std::shared_ptr<TextComponent> mCoverName;

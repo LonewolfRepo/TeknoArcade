@@ -43,6 +43,7 @@ private:
     void nextGives();
     void addByAddress();
     void press(int button); // on the card
+    void askKey();
     void acceptBar();
     std::string icon(const Source& source) const;
     std::string givesLine(const Source& source) const;
@@ -57,6 +58,7 @@ private:
     std::vector<Source> mAll;
     std::vector<int> mShown; // of mAll
     std::string mMessage;
+    std::string mClientId; // of an IGDB key, until its secret is asked for
     bool mSure; // Remove was pressed once
     Job mJob;
     std::shared_ptr<GuiTeknoArcade::Asked> mAsked;
