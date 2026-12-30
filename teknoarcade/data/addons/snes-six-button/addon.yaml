@@ -1,0 +1,7 @@
+name: SNES 6-Button Fighters
+author: TeknoArcade
+version: "1.0"
+category: Controls
+description: "Punches on the top row and kicks under them, as in the arcade: Y, X and L, then B, A and R."
+system: snes
+buttons: {b3: b7, b6: b3}

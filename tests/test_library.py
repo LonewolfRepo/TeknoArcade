@@ -121,7 +121,7 @@ def test_game_list_for_settings(tmp_path, home):
     roms = tmp_path / "roms"
     make(roms / "nes" / "Contra (U).zip")
     make(roms / "windows-arcade" / "TMNT" / "tmnt.windowsloader")
-    make(home / "profiles" / "nes-contra-u.yaml", "name: Contra\nsystem: nes\nrom: x\n")
+    make(home / "profiles" / "nes-contra-u.yaml", f"name: Contra\nsystem: nes\nrom: {roms / 'nes' / 'Contra (U).zip'}\n")
     names = [(n, p.name) for n, p, _ in game_settings.games(roms)]
     assert names == [("Contra", "nes-contra-u.yaml"), ("TMNT", "windows-arcade-tmnt.yaml")]
 

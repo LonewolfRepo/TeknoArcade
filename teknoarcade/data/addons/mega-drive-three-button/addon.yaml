@@ -1,0 +1,7 @@
+name: Mega Drive 3-Button Row
+author: TeknoArcade
+version: "1.0"
+category: Controls
+description: "A, B and C sit side by side on B1, B2 and B3, instead of B1, B4 and B5."
+system: [megadrive, segacd, sega32x]
+buttons: {b2: b4, b3: b5}

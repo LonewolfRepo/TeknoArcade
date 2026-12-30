@@ -29,6 +29,9 @@ class Launch:
     env: dict[str, str]
     files: dict[str, str | bytes] = field(default_factory=dict)  # path -> full new content (bytes: written as is)
     warnings: list[str] = field(default_factory=list)
+    dirs: list[str] = field(default_factory=list)  # made before the start
+    swap: tuple | None = None  # (a PC arcade game's folder, {path in it: an addon's file}): see addons.swap
+    memory: tuple | None = None  # (a PC arcade game's folder, [(addon's name, its memory lines)]): see memory.py
 
 
 def host_os() -> str:
@@ -192,6 +195,9 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
     if os_name not in emu.get("platforms", ["linux", "windows"]):
         raise LaunchError(f"{emu_id} only runs on {', '.join(emu['platforms'])}")
 
+    from . import addons
+    profile, notes = addons.apply(profile)
+    addon = profile["addon"]
     exe = find_exe(emu_id, emu, os_name)
     work_dir = data_home() / "run" / profile["id"]
     rom = profile.get("rom", "")
@@ -225,7 +231,10 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                               "add one in RetroArch's Online Updater > Core Downloader")
         ctx["core_path"] = str(found)
 
-    launch = Launch(cmd=[], cwd=None, env={})
+    launch = Launch(cmd=[], cwd=None, env={}, warnings=notes)
+    if addon["patches"] and addons.no_patch(ctx["core_path"], profile["system"]):
+        launch.warnings.append(f"{Path(ctx['core_path']).name} can't use game patches: starting the original game")
+        addon["patches"] = []
     if ctx.get("core_note"):
         launch.warnings.append(ctx.pop("core_note"))
     if not emu.get("verified", False):
@@ -241,7 +250,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **(controls.retroarch(panel) if panel and emu_id == "retroarch" else {}),
                 **(controls.supermodel(panel) if panel and emu_id == "supermodel" else {}),
                 **(_crt(exe.parent) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("crt") else {}),
-                **(_bezel(launch, profile, work_dir) if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("bezel") else {}),
+                **(_bezel(launch, profile, work_dir) if emu_id == "retroarch" and ((profile.get("retroarch") or {}).get("bezel") or addon.get("frame")) else {}),
                 **({"apply_cheats_after_load": "true", "cheat_database_path": str(data_home() / "cheats")}
                    if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("cheats") else {}),
                 **(display.retroarch(shown, _crt(exe.parent)) if emu_id == "retroarch" else {}),
@@ -250,6 +259,16 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **(controls.segatools(panel, _segatools_wheel(profile)) if panel and emu_id == "segatools" else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
+    if emu_id == "retroarch":
+        if addon["patches"]:  # a changed game can't damage the original's saves
+            settings.update({k: str(data_home() / d / "addons" / addon["saves"])
+                             for k, d in (("savefile_directory", "saves"), ("savestate_directory", "states"))})
+        # RetroArch ignores a save folder that doesn't exist and saves elsewhere
+        launch.dirs += [settings[k] for k in ("savefile_directory", "savestate_directory") if settings.get(k)]
+        if addon["cheats"] and (made := addons.cheat_file(addon["cheats"], bool((profile.get("retroarch") or {}).get("cheats")),
+                                                          ctx["core_path"], rom)):
+            launch.files[str(work_dir / "cheats" / made[0])] = made[1]
+            settings.update({"apply_cheats_after_load": "true", "cheat_database_path": str(work_dir / "cheats")})
     if conf:
         path = Path(ctx["config"])
         fmt = conf["format"]
@@ -275,6 +294,16 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         raise LaunchError("segatools: this game's profile needs its args (the hook DLL and the game exe, "
                           "e.g. -d -k idzhook.dll amdaemon.exe)")
     cmd = [str(exe)] + [_render(a, ctx) for a in args] + [_render(a, ctx) for a in profile.get("extra_args", [])]
+    if patches := addon["patches"]:
+        first = patches[0]
+        if len(patches) > 1:  # RetroArch goes on with x.ips1 to x.ips9 beside x.ips
+            if len(patches) > 10:
+                raise LaunchError("RetroArch can use 10 patches at a time: switch some of this addon's off")
+            texts = [p.read_bytes() for p in patches]
+            # a folder of their own for each set, so none is left there from another choice
+            first = work_dir / "patches" / hashlib.sha1(b"".join(hashlib.sha1(t).digest() for t in texts)).hexdigest()[:16] / "addon.ips"
+            launch.files.update({f"{first}{n or ''}": t for n, t in enumerate(texts)})
+        cmd[1:1] = [addons.PATCHES[first.suffix.lower()], str(first)]
     if emu_id == "openparrot" and _pe_32bit(Path(ctx["exe_path"])):  # 32-bit game: OpenParrot's x86 loader and DLL
         x86 = [exe.parent / "OpenParrotLoader.exe", exe.parent / "OpenParrot.dll"]
         missing = [p.name for p in x86 if not p.exists()]
@@ -292,6 +321,9 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         rom = Path(profile.get("rom", ""))
         marker = next(rom.parent.glob("*.windowsloader"), None) if rom.name else None
         if marker:
+            launch.swap = (marker.parent, addon["files"])
+            if addon["memory"]:
+                launch.memory = (marker.parent, addon["memory"])
             from . import first_run
             launch.files.update(first_run.files(marker.parent, marker.stem))  # e.g. a cabinet's wheel calibration
         if panel:
@@ -386,7 +418,7 @@ def _bezel(launch: "Launch", profile: dict, work_dir: Path) -> dict:
     """A RetroArch overlay: the user's bezels/<system>/<game>.png or <system>.png, else ours."""
     folder = data_home() / "bezels"
     stem = Path(profile.get("rom", "")).stem
-    image = next((p for p in (folder / profile["system"] / f"{stem}.png", folder / f"{profile['system']}.png")
+    image = profile["addon"].get("frame") or next((p for p in (folder / profile["system"] / f"{stem}.png", folder / f"{profile['system']}.png")
                   if p.exists()), None) or default_bezel(folder / "_default.png")
     cfg = work_dir / "bezel.cfg"
     launch.files[str(cfg)] = (f'overlays = 1\noverlay0_overlay = "{image.as_posix()}"\n'
@@ -441,6 +473,11 @@ def log_path() -> Path:
 
 def run(launch: Launch, log: Path | None = None) -> int:
     """Start it; its output goes to <data>/logs/last-launch.log (the troubleshooting screen's), or to `log`."""
+    for d in launch.dirs:
+        Path(d).mkdir(parents=True, exist_ok=True)
+    if launch.swap:
+        from . import addons
+        launch.warnings += [f"addon file {p}" for p in addons.swap(*launch.swap)]
     write_files(launch)
     if "WINEPREFIX" in launch.env:
         Path(launch.env["WINEPREFIX"]).mkdir(parents=True, exist_ok=True)
@@ -450,7 +487,15 @@ def run(launch: Launch, log: Path | None = None) -> int:
         out.write(f"cmd: {subprocess.list2cmdline(launch.cmd)}\ncwd: {launch.cwd or '.'}\n")
         out.writelines(f"warning: {w}\n" for w in launch.warnings)
         out.flush()
-        code = subprocess.call(launch.cmd, cwd=launch.cwd or None, env={**os.environ, **launch.env},
-                               stdout=out, stderr=subprocess.STDOUT)
+        how = {"cwd": launch.cwd or None, "env": {**os.environ, **launch.env}, "stdout": out, "stderr": subprocess.STDOUT}
+        if launch.memory:
+            from . import memory
+            with subprocess.Popen(launch.cmd, **how) as game:
+                for note in memory.watch(game, *launch.memory):
+                    out.write(note + "\n")
+                    out.flush()
+                code = game.wait()
+        else:
+            code = subprocess.call(launch.cmd, **how)
         out.write(f"exit code: {code}\n")
     return code

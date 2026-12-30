@@ -1,0 +1,7 @@
+name: Mega Drive 6-Button Fighters
+author: TeknoArcade
+version: "1.0"
+category: Controls
+description: "X, Y and Z on the top row, A, B and C under them. Turn it off per game for 3-button games."
+system: [megadrive, segacd, sega32x]
+buttons: {b1: b7, b2: b2, b3: b3, b4: b1, b5: b4, b6: b5}

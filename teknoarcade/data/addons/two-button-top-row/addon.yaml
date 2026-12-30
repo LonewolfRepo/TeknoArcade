@@ -1,0 +1,7 @@
+name: 2-Button Consoles On The Top Row
+author: TeknoArcade
+version: "1.0"
+category: Controls
+description: B1 and B2 are the two game buttons, instead of B4 and B5.
+system: [nes, gb, gbc, mastersystem, gamegear, pcengine, pcenginecd]
+buttons: {b1: b4, b2: b5}

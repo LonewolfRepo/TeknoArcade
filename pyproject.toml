@@ -22,4 +22,4 @@ build-backend = "setuptools.build_meta"
 packages = ["teknoarcade"]
 
 [tool.setuptools.package-data]
-teknoarcade = ["data/*.yaml", "data/brand/*", "data/fonts/*"]
+teknoarcade = ["data/*.yaml", "data/brand/*", "data/fonts/*", "data/addons/*/*"]
