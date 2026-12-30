@@ -12,12 +12,12 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import addon_store, addons, launcher, settings_api
+from . import addon_store, addons, launcher, settings_api, themes
 from .addons import Addon, PARTS
 from .launcher import LaunchError
 
 _ICONS = {"patch": "tune", "files": "photo_library", "cheat": "bolt", "buttons": "sports_esports", "aim": "sports_esports", "frame": "tv",
-          "dips": "settings", "settings": "settings", "memory": "bolt"}
+          "dips": "settings", "settings": "settings", "memory": "bolt", "guide": "help", "theme": "palette"}
 
 
 def _games() -> list[tuple[str, Path, dict]]:
@@ -86,6 +86,8 @@ def _offers(profile: dict | None = None) -> list[tuple[str, addon_store.Entry]]:
     games = [(str(profile["name"]), Path(), profile)] if profile else _games()
     out = []
     for e in (e for u in addon_store.urls() for e in addon_store.entries(u)):
+        if e.addon.data.get("theme") and not profile:
+            out.append(("Menu Themes", e))
         fits = [n for n, _, p in games if addons.matches(e.addon, p) and addons.same_copy(e.addon, p)]
         if fits:
             out.append((fits[0] if e.addon.games else _systems(e.addon) or "Every Game", e))
@@ -105,11 +107,13 @@ def _offer_rows(offers) -> list[dict]:
 
 def page(rest: str) -> dict:
     row = settings_api.row
+    if rest == "store/themes":  # the menu's own store screen starts at its themes
+        rest = "store"
     settings = launcher.user_settings()
     if rest == "":
         found = addons.find()
         games = _games()
-        good = [a for a in found if not a.problem]
+        good = [a for a in found if not a.problem and not a.data.get("theme")]
         rows = []
         wide = sorted((a for a in good if a.reach < 2), key=lambda a: (a.reach, a.name.lower()))
         if wide:
@@ -126,6 +130,10 @@ def page(rest: str) -> dict:
                          value=g[0]) if g else
                      row(f"x:{a.id}", "info", a.name, _about(a, "You don't have this game: " + ", ".join(a.games)), icon=_icon(a),
                          value="No Game") for a, g in sorted(own, key=lambda x: x[0].name.lower())]
+        looks = [a for a in themes.find() if not a.builtin]
+        if looks:
+            rows.append(row("h-themes", "header", "Menu Themes"))
+            rows += [row("display/theme", "page", a.name, _about(a), icon="palette") for a in looks]
         bad = [a for a in found if a.problem]
         if bad:
             rows.append(row("h-bad", "header", "Needs Attention"))
@@ -177,12 +185,17 @@ def page(rest: str) -> dict:
     if rest == "store" or rest.startswith("store/game/"):
         profile = _game(rest[len("store/game/"):])[2] if rest != "store" else None
         urls = addon_store.urls()
-        rows = _offer_rows(_offers(profile))
+        offers = _offers(profile)
+        rows = _offer_rows(offers)
         if not rows:
             rows = [row("none", "info", "No Addons For Your Games Yet" if urls else "No Stores Yet",
                         "Check for new addons, or add another store." if urls else
                         "Add a store's address under Your Stores. Anyone can make a store and share its address.")]
-        return {"title": "Addon Store", "rows": rows + [
+        # the same addons for the menu's own store screen
+        items = [{"key": e.key, "name": e.addon.name, "tab": "Themes" if group == "Menu Themes" else str(e.addon.data.get("category") or ""),
+                  "group": group, "state": addon_store.state(e), "about": _about(e.addon, "", f"From {e.shop}"),
+                  "theme": e.addon.data.get("theme") or {}} for group, e in offers]
+        return {"title": "Addon Store", "items": items, "stores": len(urls), "rows": rows + [
             row("h-stores", "header", "Stores"),
             row("addons/store/list", "page", "Your Stores", "The addresses addons come from", icon="lan", value=f"{len(urls)} Added"),
             *([row("refresh", "action", "Check For New Addons", "Read every store's list again", busy="Reading the stores...")] if urls else [])]}
@@ -192,6 +205,7 @@ def page(rest: str) -> dict:
             *([row("h-urls", "header", "Stores")] if urls else []),
             *[row(f"addons/store/from/{i}", "page", addon_store.shop_name(u), u, icon="lan",
                   value=f"{len(addon_store.entries(u))} Addons" if addon_store.cached(u) else "Not Read Yet") for i, u in enumerate(urls)],
+            *([row("refresh", "action", "Check For New Addons", "Read every store's list again", busy="Reading the stores...")] if urls else []),
             row("h-add", "header", "Add More"),
             row("url", "text", "Store Address", "Type or paste the address of a store's list: https://.../store.json\n"
                 "Nobody from TeknoArcade checks what is in it, so add only stores you trust.", icon="label",
@@ -212,10 +226,13 @@ def page(rest: str) -> dict:
             rows.append(row("install", "action", "Update" if state else "Install", "Downloads and checks it. Changes you made "
                             "in its folder are lost." if state else "Downloads and checks it. It stays off until you switch it on.",
                             busy="Downloading the addon...", icon="download"))
-        if state:
+        if state and e.addon.data.get("theme"):
+            rows.insert(1, row("display/theme", "page", "Use It", "In Settings, Display, Menu Theme"))
+        elif state:
             game = next((g for g in _games() if e.addon.games and addons.matches(e.addon, g[2])), None)
             rows.insert(1, row(f"addons/game/{game[1].stem}", "page", "Switch It On Or Off", f"On {game[0]}'s Addons page") if game else
                         row("addons", "page", "Switch It On Or Off", "On the Addons page"))
+        if state:
             rows.append(row("uninstall", "action", "Remove This Addon", "Deletes its folder. The game goes back to the original.",
                             icon="delete", confirm=f"Delete {e.addon.name}?"))
         return {"title": e.addon.name, "rows": rows}
@@ -315,7 +332,9 @@ def do(rest: str, rid: str) -> dict:
             return {"message": ["Removed. The addons you installed from it stay."], "back": "addons/store/from"}
         entry = addon_store.find(rest.rpartition("/")[2]) or _missing(rest)
         if rid == "install":
-            return {"message": [f"{addon_store.install(entry).name} is installed. Switch it on to use it."]}
+            got = addon_store.install(entry)
+            return {"message": [f"{got.name} is installed. " + ("Choose it in Settings, Display, Menu Theme." if got.data.get("theme")
+                                                                 else "Switch it on to use it.")]}
         if rid == "uninstall" and addon_store.state(entry):
             shutil.rmtree(addons.folder() / entry.addon.id)
             return {"message": ["Removed."]}

@@ -33,6 +33,8 @@ An addon has one or more of these parts:
 | `dips: {Difficulty: Hard}` | Operator switches, by MAME's own names | MAME |
 | `buttons: {b2: b4}` | Panel button 2 acts as the game's button 4 (and 4 as 2) | Every emulator TeknoArcade sets the controls of |
 | `aim: {up: b2, down: b4, left: b1, right: b5}` | Twin stick: player 2's stick presses these buttons of player 1. Keyboard encoder panels only; MAME's two-stick games need no addon | As above |
+| `guide: {controls: {stick: Move, b1: Jump}, tips: [[Jump + Attack, Special move]]}` | The How To Play screen: what the game's own buttons do, and up to 6 tips | Every game |
+| `theme: {...}` | The menu's colors, see below | The menu |
 | `settings: {retroarch: {crt: true}}` | A game profile's picture, sound, wheel and gun settings | See `SETTINGS` in `teknoarcade/addons.py` |
 | `memory: [...]` | Changes bytes in the running game, see below | PC Arcade on Windows |
 
@@ -54,6 +56,22 @@ options:
 Up to 10 `.ips` patches can be on together. They are applied in the order of the list, so make sure they don't change the
 same bytes. `.bps` and `.ups` patches fit only the original game, so one of them can't be on with another patch.
 All of an addon's options share its saves.
+
+### Menu themes
+
+```yaml
+name: Midnight Blue
+author: You
+version: "1.0"
+category: Look And Sound
+description: Dark blue with a green highlight.
+theme: {background: "#0b1a2c", surface: "#1d3a5c", accent: "#0f766e", accent_end: "#2563eb", picture: sky.png}
+```
+
+`background` is the darkest color, `surface` the lightest one of boxes and buttons, and the highlight goes from `accent` to
+`accent_end`. All must be dark enough for the menu's white text. `picture` (PNG or JPEG, optional) is shown darkened behind
+the pages. A theme changes nothing else, and is chosen in Settings > Display > Menu Theme, or for one player in
+Settings > Players.
 
 ### Memory
 
@@ -81,6 +99,8 @@ A store is one JSON file on any `https://` address. Add its address under Addon 
    "category": "Gameplay", "description": "A new color for the armor.", "system": "nes", "game": "Castlevania",
    "url": "red-armor.zip", "sha256": "<the zip's SHA-256>"}]}
 ```
+
+A menu theme's entry has its four colors under `theme` as well, for the preview.
 
 `id` uses small letters, digits, `.`, `_` and `-`. `url` may be relative to the list. Its `options` are not listed there. Entries of a `kind` this
 version doesn't know are skipped. Share only what you are allowed to share: no game content.

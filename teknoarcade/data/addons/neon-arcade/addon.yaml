@@ -1,0 +1,6 @@
+name: Neon Arcade
+author: TeknoArcade
+version: "1.0"
+category: Look And Sound
+description: Bright pink and purple, made for a dark room.
+theme: {background: "#14051c", surface: "#3f1450", accent: "#db2777", accent_end: "#7c3aed"}

@@ -131,27 +131,42 @@ def wal_options(sysprofile: dict) -> list[Option]:
     return opts
 
 
-def mame_dips(rom_name: str) -> list[dict]:
-    """A MAME set's DIP switches from -listxml (cached): [{tag, mask, name, default, values: {value: name}}]."""
+def _mame_cached(kind: str, rom_name: str, read, none):
+    """What read(machine) finds in a MAME set's -listxml, kept until MAME changes; none for a set MAME doesn't know."""
     import json
-    emu = load_data("emulators.yaml")["mame"]
-    exe = find_exe("mame", emu, host_os())
+    exe = find_exe("mame", load_data("emulators.yaml")["mame"], host_os())
     st = exe.stat()  # a MAME update (new exe) reads the list again
-    cache = data_home() / "cache" / "mame-dips" / f"{rom_name}-{st.st_size}-{int(st.st_mtime)}.json"
+    cache = data_home() / "cache" / kind / f"{rom_name}-{st.st_size}-{int(st.st_mtime)}.json"
     if cache.exists():
         return json.loads(cache.read_text(encoding="utf-8"))
     out = subprocess.run([str(exe), "-listxml", rom_name], capture_output=True, text=True, timeout=120, cwd=exe.parent).stdout
     machine = next((m for m in ET.fromstring(out).iter("machine") if m.get("name") == rom_name), None) if out else None
-    dips = []
-    for d in machine.iter("dipswitch") if machine is not None else []:
-        values = {v.get("value"): v.get("name") for v in d.iter("dipvalue")}
-        default = next((v.get("value") for v in d.iter("dipvalue") if v.get("default") == "yes"), next(iter(values), "0"))
-        dips.append({"tag": d.get("tag"), "mask": d.get("mask"), "name": d.get("name"), "default": default, "values": values})
     if machine is None:
-        return dips  # MAME didn't know the set (or failed): ask again next time, nothing cached
+        return none  # MAME didn't know the set (or failed): ask again next time, nothing cached
+    found = read(machine)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps(dips), encoding="utf-8")
-    return dips
+    cache.write_text(json.dumps(found), encoding="utf-8")
+    return found
+
+
+def mame_dips(rom_name: str) -> list[dict]:
+    """A MAME set's DIP switches: [{tag, mask, name, default, values: {value: name}}]."""
+    def read(machine):
+        dips = []
+        for d in machine.iter("dipswitch"):
+            values = {v.get("value"): v.get("name") for v in d.iter("dipvalue")}
+            default = next((v.get("value") for v in d.iter("dipvalue") if v.get("default") == "yes"), next(iter(values), "0"))
+            dips.append({"tag": d.get("tag"), "mask": d.get("mask"), "name": d.get("name"), "default": default, "values": values})
+        return dips
+    return _mame_cached("mame-dips", rom_name, read, [])
+
+
+def mame_inputs(rom_name: str) -> dict:
+    """What player 1 of a MAME set has: {"types": ["joy"...], "buttons": how many}."""
+    def read(machine):
+        own = [c for c in machine.iter("control") if c.get("player", "1") == "1"]
+        return {"types": [c.get("type") for c in own], "buttons": max((int(c.get("buttons") or 0) for c in own), default=0)}
+    return _mame_cached("mame-inputs", rom_name, read, {"types": [], "buttons": 0})
 
 
 def mame_options(rom_name: str) -> list[Option]:

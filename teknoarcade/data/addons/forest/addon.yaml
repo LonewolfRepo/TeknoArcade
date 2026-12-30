@@ -1,0 +1,6 @@
+name: Forest
+author: TeknoArcade
+version: "1.0"
+category: Look And Sound
+description: Dark green with a warm amber.
+theme: {background: "#0b1510", surface: "#1f3d2c", accent: "#15803d", accent_end: "#a16207"}

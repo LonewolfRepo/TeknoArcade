@@ -19,6 +19,11 @@ and one or more parts:
     frame: frame.png              # around the picture (RetroArch)
     buttons: {b2: b4, b3: b5}     # panel button -> the game's button it acts as; the two swap
     aim: {up: b2, down: b4}       # player 2's stick presses these buttons of player 1
+    guide:                        # for the How To Play screen: the game's own buttons, and what to know
+      controls: {stick: Move, b1: Jump, b2: Attack}
+      tips: [[Jump + Attack, "Special move, costs health"]]
+    theme: {background: "#0b1a2c", surface: "#1d3a5c", accent: "#0f766e", accent_end: "#2563eb", picture: sky.png}
+                                  # the menu's own colors (dark ones: its text is white) and a picture behind them
     dips: {Difficulty: Hard}      # MAME operator switches, as MAME names them
     settings: {retroarch: {crt: true}}  # a game profile's settings, SETTINGS only
     memory:                       # a PC arcade game's code or data while it runs (memory.py): the whole list or nothing
@@ -54,7 +59,8 @@ from .launcher import LaunchError, _deep_merge, data_home, host_os, load_data, u
 CATEGORIES = ["Gameplay", "Cheats", "Controls", "Look And Sound", "Cabinet"]
 PATCHES = {".ips": "--ips", ".bps": "--bps", ".ups": "--ups"}
 PARTS = {"patch": "Game Patch", "files": "Replaced Files", "cheat": "Cheat", "buttons": "Buttons", "aim": "Twin Stick",
-         "frame": "Frame", "dips": "Operator Settings", "settings": "Settings", "memory": "Memory"}
+         "frame": "Frame", "dips": "Operator Settings", "settings": "Settings", "memory": "Memory",
+         "guide": "How To Play", "theme": "Menu Theme"}
 # Windows and Linux run these, a program loads them as code, or (.config, .manifest...) they say what code to load
 _PROGRAMS = set(".exe .dll .com .scr .pif .cpl .ocx .sys .drv .ax .msi .msp .bat .cmd .ps1 .psm1 .vbs .vbe .js .jse .wsf "
                 ".wsh .hta .lnk .url .reg .inf .scf .jar .py .pyc .pyw .lua .sh .so .appimage .desktop .asi "
@@ -220,6 +226,18 @@ def _part_problem(a: Addon, root: Path) -> str:
     if not isinstance(aim, dict) or not {*aim} <= {"up", "down", "left", "right"} or not {*map(str, aim.values())} <= known \
             or len({*map(str, aim.values())}) != len(aim):
         return "Its aim must pair up, down, left and right with b1 to b8, each used once."
+    if d.get("theme"):
+        from .themes import problem as theme_problem
+        if why := theme_problem(a):
+            return why
+    guide = d.get("guide") or {}
+    short = lambda t, n: isinstance(t, (str, int)) and 0 < len(str(t)) <= n
+    if not isinstance(guide, dict) or not isinstance(guide.get("controls") or {}, dict) or not {*(guide.get("controls") or {})} <= known | {"stick"} \
+            or not all(short(t, 20) for t in (guide.get("controls") or {}).values()):
+        return "Its guide must name stick and b1 to b8 in 20 letters or less."
+    if not isinstance(guide.get("tips") or [], list) or len(guide.get("tips") or []) > 6 or not all(
+            isinstance(t, list) and len(t) == 2 and short(t[0], 40) and short(t[1], 160) for t in guide.get("tips") or []):
+        return "Its guide's tips must be up to 6 pairs: what to press, and what it does."
     for part in ("dips", "settings"):
         if not isinstance(d.get(part) or {}, dict):
             return f"Its {part} must be a list of names and values."
@@ -323,6 +341,8 @@ def _emulator(profile: dict) -> str | None:
 
 
 def matches(a: Addon, profile: dict) -> bool:
+    if a.data.get("theme"):  # the menu's, not a game's
+        return False
     if a.systems and profile["system"] not in a.systems:
         return False
     if not a.games:
@@ -495,6 +515,11 @@ def apply(profile: dict) -> tuple[dict, list[str]]:
             add["frame"] = a.folder / str(a.data["frame"])
         if a.data.get("buttons"):
             add["buttons"] = {k: str(v) for k, v in a.data["buttons"].items()}
+            add["layout"] = a.name
+        if a.data.get("guide"):
+            guide = add.setdefault("guide", {"controls": {}, "tips": []})
+            guide["controls"].update({k: str(v) for k, v in (a.data["guide"].get("controls") or {}).items()})
+            guide["tips"] = [[str(x) for x in t] for t in a.data["guide"].get("tips") or []] or guide["tips"]
         if a.data.get("aim"):
             add["aim"] = {k: str(v) for k, v in a.data["aim"].items()}
         add["files"].update(a.files())
@@ -676,7 +701,8 @@ def create(profile: dict) -> Path:
     (dest / "addon.yaml").write_text(
         yaml.safe_dump(head, sort_keys=False, allow_unicode=True) +
         "\n# What it changes: put your file in this folder, then take the # away from its line.\n" +
-        "".join(f"# {h}\n" for h in [*hints, "buttons: {b1: b4, b2: b5}  # button 1 acts as the game's button 4..."]) +
+        "".join(f"# {h}\n" for h in [*hints, "buttons: {b1: b4, b2: b5}  # button 1 acts as the game's button 4...",
+                                       "guide: {controls: {stick: Move, b1: Jump}, tips: [[Jump twice, Fly]]}  # for How To Play"]) +
         "\n# Several changes, each with its own switch: put them under options instead.\n"
         "# options:\n#   first: {name: First Change, cheat: first.cht}\n#   second: {name: Second Change, cheat: second.cht}\n",
         encoding="utf-8")
