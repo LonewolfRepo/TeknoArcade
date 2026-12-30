@@ -1,8 +1,10 @@
 """IGDB (igdb.com) as an addon: lists of games, ratings, related games, release order, screenshots and trailers.
 
-The user switches it on with a key of their own: the Client ID and Secret of an app they registered at
-dev.twitch.tv, kept in settings.yaml `igdb: {id, secret}`. Free for non-commercial use, 4 requests a second.
-IGDB sees which systems and games are asked about, so it is only asked when the user opens Discover or a game's
+IGDB wants a key. TeknoArcade's own is on a small server (igdb-server/) that asks for the app; while SERVER is empty the
+user types one of their own: the Client ID and Secret of an app they registered at dev.twitch.tv, kept in settings.yaml
+`igdb: {id, secret}`. Free for non-commercial use, 4 requests a second. With the server it is on until the user removes
+it (`igdb: {off: true}`).
+IGDB (or the server) sees which systems and games are asked about, so it is only asked when the user opens Discover or a game's
 More page. Its answers are kept in <data>/cache/igdb."""
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ from . import launcher
 from .launcher import LaunchError
 
 API, TOKEN = "https://api.igdb.com/v4/", "https://id.twitch.tv/oauth2/token"
+SERVER = ""  # the address of igdb-server/ once it runs
 PICTURE = "https://images.igdb.com/igdb/image/upload/t_{}/{}.jpg"
 ARCADE = 52
 # our systems -> IGDB's platforms; every arcade system is one there
@@ -38,8 +41,15 @@ _WHOLE = {None, 0, 4, 8, 9}  # game_type: games, standalone expansions, remakes,
 
 
 def on() -> bool:
-    k = launcher.user_settings().get("igdb") or {}
-    return bool(k.get("id") and k.get("secret"))
+    return _own_key() or bool(SERVER) and not _mine().get("off")
+
+
+def _mine() -> dict:
+    return launcher.user_settings().get("igdb") or {}
+
+
+def _own_key() -> bool:
+    return bool(_mine().get("id") and _mine().get("secret"))
 
 
 def _folder():
@@ -81,20 +91,20 @@ def _ask(body: str, days: int = 30) -> list[dict]:
     kept = _folder() / (hashlib.sha1(body.encode()).hexdigest()[:20] + ".json")
     if kept.exists() and time.time() - kept.stat().st_mtime < days * 86400:
         return json.loads(kept.read_text(encoding="utf-8"))
-    k = launcher.user_settings().get("igdb") or {}
-    problem = None
+    k, problem = _mine(), None
     try:
-        token = _token(str(k.get("id")), str(k.get("secret")))
+        token = _token(str(k["id"]), str(k["secret"])) if _own_key() else ""
         for turn in range(4):
             try:
-                got = _post(API + "games", body.encode(), {"Client-ID": str(k["id"]), "Authorization": f"Bearer {token}"})
+                got = _post(API + "games", body.encode(), {"Client-ID": str(k["id"]), "Authorization": f"Bearer {token}"}) if token else \
+                    _post(SERVER, body.encode(), {"Content-Type": "text/plain"})
                 if not isinstance(got, list):
                     raise ValueError("not a list of games")
                 kept.write_text(json.dumps(got), encoding="utf-8")
                 return got
             except urllib.error.HTTPError as e:
                 problem = f"IGDB didn't answer: {e}"
-                if e.code == 401 and turn == 0:
+                if token and e.code == 401 and turn == 0:
                     token = _token(str(k["id"]), str(k["secret"]), fresh=True)
                 elif e.code == 429:
                     time.sleep(0.5 * (turn + 1))
@@ -110,6 +120,9 @@ def _ask(body: str, days: int = 30) -> list[dict]:
 
 
 def install(value: str) -> None:
+    if SERVER and not value:
+        _save(None)
+        return
     cid, _, secret = (v.strip() for v in value.partition("\n"))
     if not cid or not secret:
         raise LaunchError("IGDB needs your Client ID and Client Secret. Choose Install on the Addons page to type them.")
@@ -125,7 +138,7 @@ def _save(keys: dict | None) -> None:
 
 
 def remove() -> None:
-    _save(None)
+    _save({"off": True} if SERVER else None)
     forget()
     (_folder() / "token.json").unlink(missing_ok=True)
 
@@ -138,8 +151,9 @@ def forget() -> None:
 
 def source() -> dict:
     return {"key": "igdb", "url": "https://www.igdb.com", "tab": "Official", "installed": on(), "name": "IGDB", "version": "",
-            "author": "igdb.com", "description": "Related games, ratings, trailers and popular lists. Needs your own free key from "
-            "dev.twitch.tv. IGDB sees which games you look at.",
+            "author": "igdb.com", "description": "Related games, ratings, trailers and popular lists. " + (
+                "TeknoArcade's server asks for you, so IGDB doesn't see who looks at what." if SERVER else
+                "Needs your own free key from dev.twitch.tv. IGDB sees which games you look at."), "needs_key": not SERVER,
             "gives": [["Games", None], ["Related Lists", None]]}
 
 

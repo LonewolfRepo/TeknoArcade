@@ -101,23 +101,29 @@ def _my_systems(roms: Path) -> list[str]:
     return [s for s in igdb.PLATFORMS if (roms / s).is_dir() and any(not f.name.startswith(".") for f in (roms / s).iterdir())]
 
 
+def lists() -> list[tuple[str, str, str, list[dict], str, str]]:
+    """The installed addons' game lists: key, name, whose, the games, who made it, its addon's address."""
+    out = []
+    for url in addon_store.urls():
+        games, whose, by = _games(url), addon_store.shop_name(url), str((addon_store.cached(url) or {}).get("author") or "")
+        named = [(str(e.get("name") or "Games")[:40], _picked(e.get("games"), games), str(e.get("author") or by)) for e in _entries(url, "list")]
+        for i, (name, got, who) in enumerate([*named, *([("All Games", [(i, t) for i, (t, _) in games.items()], by)] if games else [])]):
+            if got:
+                out.append((f"{addon_store.source_key(url)}-{i}", name, whose, [t for _, t in got], who, url))
+    return out
+
+
 def discover(rest: str) -> dict:
     """Discover's games: rest is <list>/<system>, both may be empty."""
     which, _, system = rest.partition("/")
-    lists = []  # key, name, whose, its games (None: IGDB's)
-    for url in addon_store.urls():
-        games, whose = _games(url), addon_store.shop_name(url)
-        named = [(str(e.get("name") or "Games")[:40], _picked(e.get("games"), games)) for e in _entries(url, "list")]
-        for i, (name, got) in enumerate([*named, *([("All Games", list((i, t) for i, (t, _) in games.items()))] if games else [])]):
-            if got:
-                lists.append((f"{addon_store.source_key(url)}-{i}", name, whose, [t for _, t in got]))
+    found = [l[:4] for l in lists()]  # key, name, whose, its games (None: IGDB's)
     if igdb.on():
-        lists += [(k, name, "IGDB", None) for k, (name, _) in igdb.LISTS.items()]
-    out = {"lists": [l[:3] for l in lists], "list": "", "systems": [], "system": "", "games": [], "arcade": arcade(), "note": ""}
-    if not lists:
+        found += [(k, name, "IGDB", None) for k, (name, _) in igdb.LISTS.items()]
+    out = {"lists": [l[:3] for l in found], "list": "", "systems": [], "system": "", "games": [], "arcade": arcade(), "note": ""}
+    if not found:
         return out
     known = load_data("systems.yaml")
-    chosen = next((l for l in lists if l[0] == which), lists[0])
+    chosen = next((l for l in found if l[0] == which), found[0])
     from .library import settings
     from .settings_api import _short_name
     if chosen[3] is None:

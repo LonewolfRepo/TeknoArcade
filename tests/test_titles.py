@@ -70,3 +70,37 @@ def test_igdb_needs_a_key_and_is_asked_once(home, monkeypatch):
     assert len(asked) == before  # its answer was kept
     ask("addons/source/igdb", do="remove")
     assert not igdb.on() and "igdb" not in launcher.user_settings()
+
+
+def test_igdb_through_the_server_needs_no_key(home, monkeypatch):
+    asked = []
+    monkeypatch.setattr(igdb, "SERVER", "https://server.test/")
+    monkeypatch.setattr(igdb, "_post", lambda url, body, headers: asked.append((url, headers)) or [
+        {"name": "One", "platforms": [18], "game_type": 0, "first_release_date": 100}])
+    assert igdb.on() and [g["name"] for g in igdb.games("igdb-popular", ["nes"])] == ["One"]
+    assert [url for url, _ in asked] == ["https://server.test/"] and "Authorization" not in asked[0][1]
+    ask("addons/source/igdb", do="remove")
+    assert not igdb.on()
+    ask("addons/source/igdb", do="install")
+    assert igdb.on()
+
+
+def test_an_authors_page_and_following(home):
+    url, sha = "https://a.test/list.json", "0" * 64
+    theme = {"background": "#0b1a2c", "surface": "#1d3a5c", "accent": "#0f766e", "accent_end": "#2563eb"}
+    look = lambda i, who: {"kind": "addon", "id": i, "name": i, "author": who, "url": "x.zip", "sha256": sha, "theme": theme}
+    cache = addon_store._cache(url)
+    cache.parent.mkdir(parents=True)
+    cache.write_text(json.dumps({"format": 1, "name": "Club", "author": "Hal", "description": "Hello", "entries": [
+        look("neon", "Mia"), look("wood", "Joe"), {"kind": "game", "id": "nes.one", "name": "One", "system": "nes"},
+        {"kind": "list", "name": "Mine", "author": "Mia", "games": ["nes.one"]}]}))
+    settings_api._save({"addons": {"stores": [url]}})
+    a = ask("addons/author/mia")["author"]
+    assert (a["name"], [i["name"] for i in a["items"]], [l["name"] for l in a["lists"]], a["similar"], a["shops"]) == (
+        "Mia", ["neon"], ["Mine"], ["Joe"], ["Club"])
+    hal = ask("addons/author/Hal")["author"]
+    assert hal["about"] == "Hello" and [l["name"] for l in hal["lists"]] == ["All Games"] and not hal["followed"]
+    ask("addons/author/Mia", do="follow", value=True)
+    assert ask("addons/store")["following"] == ["Mia"] and ask("addons/author/mia")["author"]["followed"]
+    ask("addons/author/mia", do="follow", value=False)
+    assert ask("addons/store")["following"] == []

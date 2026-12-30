@@ -10,7 +10,8 @@ What changes a game is a patch to the user and an addon here; an addon to the us
     addons/store            what the installed ones hold for the games the user has
     addons/store/game/<game>, /item/<key>
     addons/discover/<list>/<system>   the menu's Discover page (titles.py); no rows
-    addons/more/<system>/<name>       a game's More page, the same"""
+    addons/more/<system>/<name>       a game's More page, the same
+    addons/author/<name>    what one author made, and whether the user follows them; no rows either"""
 from __future__ import annotations
 
 import os
@@ -115,6 +116,39 @@ def _offer_rows(offers) -> list[dict]:
     return rows
 
 
+def _item(group: str, e: addon_store.Entry) -> dict:
+    """A store's patch or theme for the menu's own Discover and author pages."""
+    d = e.addon.data
+    return {"key": e.key, "name": e.addon.name, "tab": "Themes" if group == "Menu Themes" else str(d.get("category") or ""), "group": group,
+            "author": str(d.get("author") or "").strip(), "state": addon_store.state(e), "about": _about(e.addon, "", f"From {e.shop}"),
+            "source": addon_store.source_key(e.store), "shop": e.shop, "theme": d.get("theme") or {}}
+
+
+def _following(settings: dict) -> list[str]:
+    return [str(n) for n in (settings.get("addons") or {}).get("following") or []]
+
+
+def _author(name: str) -> dict:
+    """What the installed addons have by one author.
+    shortcut: an author is a name, so two people with the same name share a page; give them ids if that happens."""
+    def same(who) -> bool:
+        return str(who or "").strip().lower() == name.lower()
+    items = [_item(group, e) for group, e in _offers()]
+    mine = [i for i in items if same(i["author"])]
+    lists = [{"key": k, "name": n, "count": len(games), "shop": shop} for k, n, shop, games, who, _ in titles.lists() if same(who)]
+    shops = {i["shop"]: 0 for i in mine} | {l["shop"]: 0 for l in lists}
+    about = ""
+    for own in (addon_store.cached(u) or {} for u in addon_store.urls()):
+        if same(own.get("author")):
+            shops[str(own.get("name") or "")[:60]] = 0
+            about = about or str(own.get("description") or "")[:400]
+    games = {i["group"] for i in mine if not i["theme"]}
+    others = [i for i in items if i["author"] and not same(i["author"])]
+    alike = [i["author"] for i in sorted(others, key=lambda i: i["group"] not in games) if i["group"] in games or i["shop"] in shops]
+    return {"name": next((i["author"] for i in mine), name), "about": about, "shops": [s for s in shops if s], "items": mine, "lists": lists,
+            "similar": list(dict.fromkeys(alike))[:3], "followed": any(same(n) for n in _following(launcher.user_settings()))}
+
+
 def page(rest: str) -> dict:
     row = settings_api.row
     if rest == "store/themes":  # the menu's own store screen starts at its themes
@@ -122,6 +156,8 @@ def page(rest: str) -> dict:
     head, _, inside = rest.partition("/")
     if head in ("discover", "more"):
         return {"title": head.title(), "rows": [], head: titles.discover(inside) if head == "discover" else titles.more(inside)}
+    if head == "author" and inside:
+        return {"title": inside, "rows": [], "author": _author(inside)}
     settings = launcher.user_settings()
     if rest == "":
         found = addons.find()
@@ -205,10 +241,8 @@ def page(rest: str) -> dict:
                         "Look for new ones, or install another addon." if urls else
                         "Install an addon to see its patches and themes here.")]
         # the same addons for the menu's own store screen
-        items = [{"key": e.key, "name": e.addon.name, "tab": "Themes" if group == "Menu Themes" else str(e.addon.data.get("category") or ""),
-                  "group": group, "state": addon_store.state(e), "about": _about(e.addon, "", f"From {e.shop}"), "source": addon_store.source_key(e.store), "shop": e.shop,
-                  "theme": e.addon.data.get("theme") or {}} for group, e in offers]
-        return {"title": "Patches And Themes", "items": items, "stores": len(urls), "rows": rows + [
+        items = [_item(group, e) for group, e in offers]
+        return {"title": "Patches And Themes", "items": items, "stores": len(urls), "following": _following(settings), "rows": rows + [
             row("h-stores", "header", "Addons"),
             row("addons/sources", "page", "Your Addons", "Where patches and themes come from", icon="extension", value=f"{len(urls)} Installed"),
             *([row("refresh", "action", "Look For New Ones", "Read every addon's list again", busy="Reading the lists...")] if urls else [])]}
@@ -345,6 +379,11 @@ def do(rest: str, rid: str, value=None) -> dict:
             {"install": lambda: igdb.install(str(value or "")), "refresh": igdb.forget, "remove": igdb.remove}[rid]()
             return {"message": ["Removed, with your key." if rid == "remove" else "IGDB is installed. Open Discover to see its games."
                                 if rid == "install" else "Up to date."], **({"back": "addons/source"} if rid == "remove" else {})}
+        if rest.startswith("author/") and rid == "follow":
+            name = rest[len("author/"):]
+            others = [n for n in _following(launcher.user_settings()) if n.lower() != name.lower()]
+            _set("following", [*others, name] if value else others)
+            return {}
         if rid == "open":
             _open(addons.folder())
             return {"message": ["The folder is open on the desktop, behind the menu."]}

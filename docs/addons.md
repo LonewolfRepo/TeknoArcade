@@ -133,9 +133,17 @@ by name. `related` shows on the More page of the games in `for`, `order` on that
 named there must be in this list or in another installed one. Trailers open in the browser. The address of a list isn't told
 which game someone looks at, but the pictures' addresses are asked for when they are shown.
 
+### Authors
+
+The menu's author page shows everything with the same `author`: patches, themes and game lists (a `list` may name its own,
+else it is the addon's). An author is only a name, so use the same one everywhere. Follow gathers an author's work on
+Discover under Authors I Follow; that stays on the user's computer.
+
 ### IGDB
 
-IGDB on the Addons tab gives the same for most games. It needs a free key of your own: register an application at
+IGDB on the Addons tab gives the same for most games. It needs a key. TeknoArcade's own stays on a small server
+([igdb-server](../igdb-server/README.md)) that asks IGDB for the app and writes nothing down about who asks. Its address is `SERVER` in
+[igdb.py](../teknoarcade/igdb.py). While that is empty, each user types a free key of their own: register an application at
 [dev.twitch.tv](https://dev.twitch.tv/console/apps/create) (client type Confidential) and type its Client ID and Client
-Secret when you choose Install. They are kept in TeknoArcade's settings.yaml on your computer. IGDB sees the systems and
-games you open on Discover and on More pages. It is free for non-commercial use.
+Secret when you choose Install. They are kept in TeknoArcade's settings.yaml on your computer, and IGDB sees the systems and
+games you open on Discover and on More pages. IGDB is free for non-commercial use.
