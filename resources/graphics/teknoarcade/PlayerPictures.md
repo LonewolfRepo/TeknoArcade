@@ -1,6 +1,6 @@
 # Player pictures: credits
 
-These are the characters a player can choose as their picture (resources/graphics/teknoarcade/avatar_*.png). They were
+These are the characters a player can choose as their picture (avatar_*.png). They were
 cropped and resized to 256x256; the changed pictures keep the license of the original.
 
 ## SuperTuxKart 1.4 (https://supertuxkart.net), licenses from Ubuntu's supertuxkart-data copyright file

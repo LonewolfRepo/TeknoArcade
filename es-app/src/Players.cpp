@@ -37,7 +37,7 @@ namespace
         {"favorite", "false"}, {"playcount", "0"}, {"playtime", "0"}, {"lastplayed", "0"}};
     const std::vector<std::string> PICTURES {"alien", "robot",   "ninja", "cat",    "dog",   "ghost",
                                              "rocket", "crown", "penguin", "owl", "turtle", "wizard"};
-    // from free games, their artists are in licenses/PlayerPictures.md; the first ones are SuperTuxKart's
+    // from free games, their artists are in resources/graphics/teknoarcade/PlayerPictures.md; the first ones are SuperTuxKart's
     const std::vector<std::string> CHARACTERS {
         "adiumy",     "amanda",        "emule",     "gavroche", "gnu",         "kiki",
         "konqi",      "nolok",         "pidgin",    "puffy",    "pepper",      "sara",
