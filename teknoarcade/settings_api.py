@@ -49,7 +49,7 @@ def _save(settings: dict) -> None:
     save_yaml(settings_path(), settings)
 
 
-from . import addons_pages, players  # noqa: E402  (they use row and the settings functions above)
+from . import addons_pages, players, themes  # noqa: E402  (they use row and the settings functions above)
 
 MENU = Path()  # the menu's data folder: its requests come from there
 
@@ -347,6 +347,8 @@ def page(pid: str) -> dict:
                     busy="Downloading the emulators... This can take a few minutes."), *need] if need else []
         return {"title": "Emulators", "rows": rows + [row("h-ready", "header", "Ready"), *ready] +
                 ([row("h-opt", "header", "Optional: Tools You Get Yourself"), *optional] if optional else [])}
+    if pid == "display/theme":
+        return themes.page(MENU, "")
     if pid == "display":
         from . import display
         d = display.resolve(_settings())
@@ -357,6 +359,9 @@ def page(pid: str) -> dict:
             row("pixels", "choice", "Pixels", "Sharp keeps the arcade's pixels crisp; smooth blurs them a little",
                 value=d["pixels"], choices=[["sharp", "Sharp"], ["smooth", "Smooth"]]),
             row("scanlines", "switch", "CRT Scanlines", "An arcade monitor's look, in RetroArch and MAME games", value=d["scanlines"]),
+            row("h-menu", "header", "The Menu"),
+            row("display/theme", "page", "Menu Theme", "The menu's colors. A player can have their own: Players, then their name",
+                value=themes.name(MENU, "") or "TeknoArcade", icon="palette"),
             row("h-adv", "header", "Advanced"),
             row("fps", "switch", "Show Frame Rate", "In RetroArch games", value=d["fps"])]}
     if pid == "sound":
@@ -592,6 +597,8 @@ def do(pid: str, rid: str, value=None) -> dict:
         return addons_pages.do(rest, rid)
     if head == "players":
         return players.do(MENU, rest, rid)
+    if pid == "display/theme":
+        return themes.do(MENU, "", rid)
     if head == "keys":
         layer, _, player = rest.partition("/")
         node, save = _layer(layer)
@@ -808,7 +815,7 @@ def crumb(pid: str) -> str:
         path = ["Settings", "Games"] + (["Game Settings"] if rest else [])
     elif head == "addons":
         path = ["Settings", "Games"] + (["Addons"] if rest else []) + (["Addon Store"] if rest.startswith("store/") else [])
-    elif head == "players" and rest.endswith("/picture"):
+    elif head == "players" and "/" in rest:
         path = ["Settings", "Players", players._find(players.load(MENU), rest.partition("/")[0])["name"]]
     elif pid.startswith("library/checkup/"):
         path = ["Settings", "Games", "Library Check-Up"] + (["Same Game Twice"] if rest.count("/") == 2 else [])

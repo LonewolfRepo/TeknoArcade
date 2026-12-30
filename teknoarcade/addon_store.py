@@ -7,6 +7,7 @@ A store is one JSON file, on https:
          "category": "Gameplay", "description": "...", "system": "nes", "game": "Castlevania",
          "game_checksum": "1a2b3c4d", "url": "red-armor.zip", "sha256": "..."}]}
 
+A menu theme is an addon too: its entry has the colors of its addon.yaml under "theme", for the preview.
 `url` may be relative to the list. Kinds this version doesn't know are skipped, so a list can hold more
 than addons later. Lists are read when the user asks and kept in <data>/cache/addon-stores; an addon is only
 installed after its SHA-256 matches and addons.py has checked it."""
@@ -25,7 +26,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import addons
+from . import addons, themes
 from .launcher import LaunchError, data_home, user_settings
 
 FORMAT = 1
@@ -143,6 +144,8 @@ def entries(url: str) -> list[Entry]:
             continue
         if link.startswith("https://"):
             data = {k: v for k, v in e.items() if isinstance(v, (str, list))}
+            if isinstance(e.get("theme"), dict) and not themes.color_problem(e["theme"]):
+                data["theme"] = {k: e["theme"][k] for k in themes.COLORS}
             out.append(Entry(url, shop, addons.Addon(aid, Path(), data), link, sha))
     return out
 

@@ -11,6 +11,8 @@ import os
 import re
 from pathlib import Path
 
+from . import themes
+
 PICTURES = ["alien", "robot", "ninja", "cat", "dog", "ghost", "rocket", "crown", "penguin", "owl", "turtle", "wizard"]
 MAX_NAME = 16
 
@@ -52,6 +54,8 @@ def page(menu: Path, rest: str) -> dict:
         return {"title": "Players", "rows": rows or [
             row("none", "info", "No Players Yet", "Choose your name at the top right of Home, then Add Player", icon="person_add")]}
     p = _find(data, pid)
+    if sub == "theme":
+        return themes.page(menu, pid)
     if sub == "picture":
         return {"title": "Picture", "rows": [
             row(f"use:{x}", "action", x.capitalize(), f"{p['name']}'s picture on Home and in Who's Playing?",
@@ -60,6 +64,8 @@ def page(menu: Path, rest: str) -> dict:
         row("name", "text", "Name", f"Up to {MAX_NAME} letters", value=p["name"], icon="badge"),
         row(f"players/{pid}/picture", "page", "Picture", "The picture on Home and in Who's Playing?",
             value=p["picture"].capitalize(), icon=f"avatar_{p['picture']}"),
+        row(f"players/{pid}/theme", "page", "Theme", "The menu's colors while this player plays",
+            value=themes.name(menu, pid) or "The Menu's", icon="palette"),
         row("h-start", "header", "When TeknoArcade Starts"),
         row("ask", "switch", "Ask Who's Playing", "Off: TeknoArcade starts with whoever played last. For every player.",
             value=data.get("ask", True), icon="help"),
@@ -88,7 +94,10 @@ def do(menu: Path, rest: str, rid: str) -> dict:
     data = load(menu)
     pid = rest.partition("/")[0]
     p = _find(data, pid)
+    if rest.endswith("/theme"):
+        return themes.do(menu, pid, rid)
     if rid == "remove":
+        themes.choose(menu, pid, None)
         data["players"].remove(p)
         back = f"players/{pid}"
     elif rid.startswith("use:") and rid[4:] in PICTURES:

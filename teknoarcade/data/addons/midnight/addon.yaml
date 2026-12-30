@@ -1,0 +1,6 @@
+name: Midnight
+author: TeknoArcade
+version: "1.0"
+category: Look And Sound
+description: Deep blue and teal, easy on the eyes at night.
+theme: {background: "#0a1420", surface: "#1c3550", accent: "#0f766e", accent_end: "#1d4ed8"}
