@@ -1055,7 +1055,7 @@ void GuiHowToPlay::render(const glm::mat4& parentTrans)
     if (mOnSwitch)
         roundRect(trans, 264 * s, 575 * s, 603 * s, 53 * s, 0x3A3560FF, 0x3A3560FF, false, 11 * s);
     text(trans, _("Show This Before The Game Starts"), 21 * s, FONT_REG, TEXT, 285 * s, 585 * s);
-    const unsigned int track {mBefore ? 0x2BB673FF : 0x3A3750FF}, knob {mBefore ? 0xFFFFFFFF : 0x8A86A3FF};
+    const unsigned int track {mBefore ? 0x2BB673FFu : 0x3A3750FFu}, knob {mBefore ? 0xFFFFFFFF : 0x8A86A3FF};
     roundRect(trans, 799 * s, 587 * s, 50 * s, 28 * s, track, track, false, 14 * s);
     roundRect(trans, (mBefore ? 825 : 803) * s, 591 * s, 20 * s, 20 * s, knob, knob, false, 10 * s);
     mWindow->addHit(trans, 264 * s, 575 * s, 603 * s, 53 * s, [this] {
