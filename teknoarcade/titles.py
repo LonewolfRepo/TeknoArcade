@@ -113,7 +113,7 @@ def lists() -> list[tuple[str, str, str, list[dict], str, str]]:
     for url in addon_store.urls():
         games, whose, by = _games(url), addon_store.shop_name(url), str((addon_store.cached(url) or {}).get("author") or "")
         named = [(str(e.get("name") or "Games")[:40], _picked(e.get("games"), games), str(e.get("author") or by)) for e in _entries(url, "list")]
-        if not any(len(dict(got)) == len(games) for _, got, _ in named):
+        if not any(who == by and len(dict(got)) == len(games) for _, got, who in named):
             named.append(("All Games", [(i, t) for i, (t, _) in games.items()], by))
         for i, (name, got, who) in enumerate(named):
             if got:
