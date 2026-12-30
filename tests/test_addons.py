@@ -14,7 +14,7 @@ from test_launcher import home, install  # noqa: F401  (home: the fixture)
 def make(home, aid, files=None, /, **data):
     d = home / "addons" / aid
     d.mkdir(parents=True)
-    (d / "addon.yaml").write_text(yaml.safe_dump({"name": aid, **data}))
+    (d / "addon.yaml").write_text(yaml.safe_dump({"name": aid, **data}, sort_keys=False))
     for name, content in (files or {}).items():
         (d / name).parent.mkdir(parents=True, exist_ok=True)
         (d / name).write_bytes(content)
