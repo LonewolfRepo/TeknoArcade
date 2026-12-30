@@ -33,7 +33,7 @@ private:
         bool on, blocked;
     };
     struct Patch {
-        std::string id, name, icon, state, key, line, by, about; // state: on, off, blocked, get or elsewhere
+        std::string id, name, icon, state, key, line, author, by, about; // state: on, off, blocked, get or elsewhere
         bool update;
         std::vector<Option> options;
     };
@@ -53,6 +53,7 @@ private:
     void start(Job job, const std::string& page, const std::string& json);
     void press(); // the card's button
     Patch* chosen();
+    void openAuthor(); // of the highlighted patch
     std::string button(); // what the card's button does, "" without one
 
     float mScale;

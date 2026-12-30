@@ -33,7 +33,7 @@ private:
     enum class Job { NONE, LOAD, LISTS, INSTALL, REMOVE };
     struct Source {
         std::string key, url, tab, name, version, author, about;
-        bool installed;
+        bool installed, asksKey; // the user's own key, for IGDB
         std::vector<std::pair<std::string, int>> gives; // what and how many, -1 when that isn't known yet
     };
     void take(const rapidjson::Document& reply);
@@ -43,6 +43,8 @@ private:
     void nextGives();
     void addByAddress();
     void press(int button); // on the card
+    void openAuthor(); // of the highlighted one
+    bool hasAuthor() const { return chosen() != nullptr && chosen()->installed && !chosen()->author.empty() && chosen()->key != "igdb"; }
     void askKey();
     void acceptBar();
     std::string icon(const Source& source) const;

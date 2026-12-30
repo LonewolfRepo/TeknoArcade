@@ -16,7 +16,15 @@ class GuiDiscover : public GuiComponent
 {
 public:
     enum Type { GAMES, THEMES, PATCHES };
-    // source: the key of the addon to start with
+    struct Item { // a patch or a theme
+        std::string key, name, tab, group, state, about, source, shop, author;
+        std::vector<unsigned int> theme; // background, surface, accent, accent_end; empty for patches
+    };
+    static Item readItem(const rapidjson::Value& entry);
+    // its picture is this high; the names below it are for the ones in a grid
+    static void renderItem(const glm::mat4& trans, const Item& item, float x, float y, float w, float h, float picture, bool names);
+
+    // source: the key of the addon to start with, or of one of its game lists
     explicit GuiDiscover(Type type, const std::string& source = "");
 
     bool input(InputConfig* config, Input input) override;
@@ -26,10 +34,6 @@ public:
 
 private:
     enum class Zone { NAV, BAR, MENU, GRID, CARD };
-    struct Item { // a patch or a theme
-        std::string key, name, tab, group, state, about, source, shop;
-        std::vector<unsigned int> theme; // background, surface, accent, accent_end; empty for patches
-    };
     struct Filter { // a button in the bar that opens a list to choose from
         std::string name;
         std::vector<std::pair<std::string, std::string>> choices; // id and name
@@ -54,7 +58,6 @@ private:
     const Item* item() const { return mType != GAMES && !mShown.empty() ? &mItems[mShown[mCursor]] : nullptr; }
     void renderBar(const glm::mat4& trans);
     void renderMenu(const glm::mat4& trans);
-    void renderItem(const glm::mat4& trans, const Item& item, float x, float y, float w, float h, float picture);
     void renderCard(const glm::mat4& trans);
 
     float mScale;
@@ -66,6 +69,7 @@ private:
     float mFilterX[3]; // where they were drawn
     std::vector<Titles::Title> mGames;
     std::vector<Item> mItems;
+    std::set<std::string> mFollowing; // authors, in small letters
     std::vector<int> mShown; // of one of these
     std::string mSearch, mMessage, mNote;
     bool mStale; // a page over this one may have changed something

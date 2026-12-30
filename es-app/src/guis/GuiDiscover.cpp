@@ -8,6 +8,7 @@
 
 #include "CollectionSystemsManager.h"
 #include "Window.h"
+#include "guis/GuiAuthor.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
 #include "guis/TeknoArcadeStyle.h"
@@ -22,7 +23,7 @@ using namespace GamePages;
 
 namespace
 {
-    const std::string DOT {" \xC2\xB7 "};
+    const std::string DOT {" \xC2\xB7 "}, FOLLOWED {"*"}; // the choice beside the addons' keys
     const int TYPES {3}, MENU_SHOWN {10};
     const float LEFT {48.0f}, WIDTH {788.0f}, BAR_Y {92.0f}, BAR_H {38.0f}; // in 1280x720 units
 
@@ -59,7 +60,7 @@ GuiDiscover::GuiDiscover(Type type, const std::string& source)
     , mAddons {-1}
 {
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
-    askGames(source == "igdb" ? "igdb-popular" : source.empty() ? "" : source + "-0", "");
+    askGames(source == "igdb" ? "igdb-popular" : source.empty() || source.find('-') != std::string::npos ? source : source + "-0", "");
     askItems();
 }
 
@@ -114,22 +115,31 @@ void GuiDiscover::takeGames(const rapidjson::Value& reply)
         mFilters[GAMES].clear();
 }
 
+GuiDiscover::Item GuiDiscover::readItem(const rapidjson::Value& entry)
+{
+    Item item {Titles::text(entry, "key"),    Titles::text(entry, "name"),  Titles::text(entry, "tab"),
+               Titles::text(entry, "group"),  Titles::text(entry, "state"), Titles::text(entry, "about"),
+               Titles::text(entry, "source"), Titles::text(entry, "shop"),  Titles::text(entry, "author"), {}};
+    if (entry.HasMember("theme") && entry["theme"].IsObject() && entry["theme"].MemberCount() > 0)
+        for (const char* key : {"background", "surface", "accent", "accent_end"})
+            item.theme.push_back(rgb(Titles::text(entry["theme"], key)));
+    if (const std::string bare {Utils::String::removeParenthesis(item.group)}; !bare.empty())
+        item.group = bare; // a game's name without (USA)
+    return item;
+}
+
 void GuiDiscover::takeItems(const rapidjson::Document& reply)
 {
     const std::string was {item() != nullptr ? item()->key : ""};
     mItems.clear();
     if (reply.HasMember("items") && reply["items"].IsArray())
-        for (auto& entry : reply["items"].GetArray()) {
-            Item item {Titles::text(entry, "key"),   Titles::text(entry, "name"),  Titles::text(entry, "tab"),
-                       Titles::text(entry, "group"), Titles::text(entry, "state"), Titles::text(entry, "about"),
-                       Titles::text(entry, "source"), Titles::text(entry, "shop"), {}};
-            if (entry.HasMember("theme") && entry["theme"].IsObject() && entry["theme"].MemberCount() > 0)
-                for (const char* key : {"background", "surface", "accent", "accent_end"})
-                    item.theme.push_back(rgb(Titles::text(entry["theme"], key)));
-            if (const std::string bare {Utils::String::removeParenthesis(item.group)}; !bare.empty())
-                item.group = bare; // a game's name without (USA)
-            mItems.push_back(item);
-        }
+        for (auto& entry : reply["items"].GetArray())
+            mItems.push_back(readItem(entry));
+    mFollowing.clear();
+    if (reply.HasMember("following") && reply["following"].IsArray())
+        for (auto& name : reply["following"].GetArray())
+            if (name.IsString())
+                mFollowing.insert(Utils::String::toLower(name.GetString()));
     mAddons = reply.HasMember("stores") && reply["stores"].IsInt() ? reply["stores"].GetInt() : 0;
 
     for (Type type : {THEMES, PATCHES}) {
@@ -151,6 +161,11 @@ void GuiDiscover::takeItems(const rapidjson::Document& reply)
                                     place == 0                    ? mSource :
                                                                     ""};
             Filter filter {name, {{"", place == 1 ? _("My Games") : _("Any")}}, 0};
+            if (place == 0 && !mFollowing.empty()) {
+                if (kept == FOLLOWED)
+                    filter.chosen = 1;
+                filter.choices.push_back({FOLLOWED, _("Authors I Follow")});
+            }
             for (const auto& choice : choices)
                 if (!choice.first.empty()) {
                     if (choice.first == kept)
@@ -190,7 +205,9 @@ void GuiDiscover::filter()
             auto same = [&by](size_t place, const std::string& value) {
                 return by.size() <= place || by[place].id().empty() || by[place].id() == value;
             };
-            if (item.theme.empty() == (mType == PATCHES) && fits(item.name + " " + item.group) && same(0, item.source) &&
+            const bool from {!by.empty() && by[0].id() == FOLLOWED ? mFollowing.count(Utils::String::toLower(item.author)) > 0 :
+                                                                     same(0, item.source)};
+            if (item.theme.empty() == (mType == PATCHES) && fits(item.name + " " + item.group + " " + item.author) && from &&
                 same(1, item.group) && same(2, item.tab))
                 mShown.push_back(i);
         }
@@ -202,7 +219,10 @@ void GuiDiscover::filter()
     mButton = std::min(mButton, buttons() - 1);
 }
 
-int GuiDiscover::buttons() const { return game() != nullptr && game()->own != nullptr ? 2 : 1; }
+int GuiDiscover::buttons() const 
+{
+    return (game() != nullptr && game()->own != nullptr) || (item() != nullptr && !item()->author.empty()) ? 2 : 1;
+}
 
 void GuiDiscover::setType(Type type)
 {
@@ -261,6 +281,10 @@ void GuiDiscover::press(int button)
     }
     else if (mType == GAMES)
         Titles::open(*game());
+    else if (button == 1) {
+        mStale = true; // it may install some of these too
+        mWindow->pushGui(new GuiAuthor(item()->author, item()->name));
+    }
     else if (item()->state == "Installed") {
         mStale = true; // read again once that page is closed: update() runs only for the top one
         GuiTeknoArcade::open("addons/store/item/" + item()->key);
@@ -520,9 +544,21 @@ void GuiDiscover::renderMenu(const glm::mat4& trans)
     }
 }
 
-void GuiDiscover::renderItem(const glm::mat4& trans, const Item& item, float x, float y, float w, float h, float picture)
+void GuiDiscover::renderItem(const glm::mat4& trans, const Item& item, float x, float y, float w, float h, float picture,
+                             bool names)
 {
-    const float s {mScale};
+    const float s {Renderer::getScreenHeight() / 720.0f};
+    if (names) {
+        const auto small = Font::get(14 * s, FONT_REG), bold = Font::get(16 * s, FONT_BOLD);
+        const std::string state {item.state.empty() ? _("Get") : item.state == "Installed" ? _("Installed") : _("Update")};
+        renderItem(trans, item, x, y, w, h, picture, false);
+        text(trans, cutText(bold, item.name, w - 24 * s), 16 * s, FONT_BOLD, 0xFFFFFFFF, x + 12 * s, y + picture + 4 * s);
+        text(trans, cutText(small, item.theme.empty() ? item.group : item.shop, w - small->sizeText(state).x - 36 * s), 14 * s,
+             FONT_REG, DIM, x + 12 * s, y + picture + 28 * s);
+        text(trans, state, 14 * s, FONT_BOLD, item.state.empty() ? 0xFFFFFFFF : item.state == "Installed" ? 0x7FE0A0FF : 0xFFC05CFF,
+             x + w - 12 * s, y + picture + 28 * s, 1.0f);
+        return;
+    }
     if (item.theme.empty()) {
         const unsigned int color {tileColor(item.name)};
         roundRect(trans, x, y, w, h, color, 0x2C2845FF, false, 12 * s);
@@ -579,7 +615,7 @@ void GuiDiscover::renderCard(const glm::mat4& trans)
         label = _("See Details");
     }
     else if (const Item* chosen = item()) {
-        renderItem(trans, *chosen, x, y, w, 150 * s, 150 * s);
+        renderItem(trans, *chosen, x, y, w, 150 * s, 150 * s, false);
         y += 164 * s;
         name(chosen->name);
         if (chosen->theme.empty()) {
@@ -603,10 +639,10 @@ void GuiDiscover::renderCard(const glm::mat4& trans)
         label = _("Open Addons");
     }
     const float by {578 * s}, bh {54 * s};
-    const bool heart {buttons() == 2};
+    const bool two {buttons() == 2}; // the heart, or the author
     for (int i {0}; i < buttons(); ++i) {
-        const float bx {i == 0 ? x : x + w - bh}, bw {i == 1 ? bh : heart ? w - bh - 12 * s : w};
-        pill(trans, i == 0 ? mark : game()->own->getFavorite() ? "heart" : "heart_outline", i == 0 ? label : "", bx, by, bw, bh,
+        const float bx {i == 0 ? x : x + w - bh}, bw {i == 1 ? bh : two ? w - bh - 12 * s : w};
+        pill(trans, i == 0 ? mark : game() == nullptr ? "face" : game()->own->getFavorite() ? "heart" : "heart_outline", i == 0 ? label : "", bx, by, bw, bh,
              i == 0 ? GRAD_A : 0x3A3560FF, i == 0 ? GRAD_B : 0x3A3560FF, mZone == Zone::CARD && mButton == i);
         mWindow->addHit(trans, bx, by, bw, bh, [this, i] {
             sound(SELECTSOUND);
@@ -644,7 +680,6 @@ void GuiDiscover::render(const glm::mat4& parentTrans)
         const bool on {i == mCursor && mZone == Zone::GRID};
         if (on)
             ring(trans, x, y, w, h, s);
-        const auto small = Font::get(14 * s, FONT_REG), bold = Font::get(16 * s, FONT_BOLD);
         if (games) {
             const Titles::Title& title {mGames[mShown[i]]};
             Titles::render(trans, mPictures, title, x, y, w, h);
@@ -652,16 +687,8 @@ void GuiDiscover::render(const glm::mat4& parentTrans)
             text(trans, cutText(font, title.name, w), 15 * s, i == mCursor ? FONT_BOLD : FONT_REG, 0xFFFFFFFF, x + w / 2,
                  y + h + 8 * s, 0.5f);
         }
-        else {
-            const Item& item {mItems[mShown[i]]};
-            renderItem(trans, item, x, y, w, h, 98 * s);
-            const std::string state {item.state.empty() ? _("Get") : item.state == "Installed" ? _("Installed") : _("Update")};
-            text(trans, cutText(bold, item.name, w - 24 * s), 16 * s, FONT_BOLD, 0xFFFFFFFF, x + 12 * s, y + 102 * s);
-            text(trans, cutText(small, item.theme.empty() ? item.group : item.shop, w - small->sizeText(state).x - 36 * s), 14 * s,
-                 FONT_REG, DIM, x + 12 * s, y + 126 * s);
-            text(trans, state, 14 * s, FONT_BOLD, item.state.empty() ? 0xFFFFFFFF : item.state == "Installed" ? 0x7FE0A0FF : 0xFFC05CFF,
-                 x + w - 12 * s, y + 126 * s, 1.0f);
-        }
+        else
+            renderItem(trans, mItems[mShown[i]], x, y, w, h, 98 * s, true);
         mWindow->addHit(trans, x, y, w, h, [this, i, on] {
             sound(on ? SELECTSOUND : SCROLLSOUND);
             mZone = Zone::GRID;
@@ -712,14 +739,14 @@ std::vector<HelpPrompt> GuiDiscover::getHelpPrompts()
     else if (mShown.empty())
         prompts.push_back(HelpPrompt("a", _("open addons")));
     else if (mZone == Zone::CARD && mButton == 1)
-        prompts.push_back(HelpPrompt("a", _("favorite")));
+        prompts.push_back(HelpPrompt("a", mType == GAMES ? _("favorite") : _("see author")));
     else
         prompts.push_back(HelpPrompt("a", mType == GAMES                 ? _("see details") :
                                           item()->state == "Installed" ? _("use or remove") :
                                           item()->state.empty()        ? _("install") :
                                                                          _("update")));
     if (buttons() == 2 && mZone == Zone::GRID)
-        prompts.push_back(HelpPrompt("y", _("favorite")));
+        prompts.push_back(HelpPrompt("y", mType == GAMES ? _("favorite") : _("see author")));
     if (mZone != Zone::MENU)
         prompts.push_back(HelpPrompt("search", _("search")));
     prompts.push_back(HelpPrompt("b", _("back")));

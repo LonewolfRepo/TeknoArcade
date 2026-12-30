@@ -7,6 +7,7 @@
 #include "guis/GuiPatches.h"
 
 #include "Window.h"
+#include "guis/GuiAuthor.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiHome.h"
 #include "guis/TeknoArcadeStyle.h"
@@ -79,6 +80,7 @@ void GuiPatches::take(const rapidjson::Document& reply)
         patch.about = field(item, "about");
         patch.update = yes(item, "update");
         const std::string author {field(item, "author")}, source {field(item, "source")};
+        patch.author = author;
         patch.line = _(field(item, "category").c_str()) + (author.empty() ? "" : DOT + _("By") + " " + author);
         patch.by = author + (author.empty() || source.empty() ? "" : DOT) + source;
         for (auto& option : item["options"].GetArray())
@@ -191,6 +193,15 @@ void GuiPatches::press()
           what == "remove" ? "\"do\":\"uninstall\"" : "\"do\":\"install\"");
 }
 
+void GuiPatches::openAuthor()
+{
+    if (chosen() == nullptr || chosen()->author.empty())
+        return;
+    sound(SELECTSOUND);
+    mStale = true;
+    mWindow->pushGui(new GuiAuthor(chosen()->author, chosen()->name));
+}
+
 void GuiPatches::accept()
 {
     if (mRows.empty())
@@ -251,6 +262,10 @@ bool GuiPatches::input(InputConfig* config, Input input)
     if (config->isMappedTo("a", input)) {
         accept();
         updateHelpPrompts();
+        return true;
+    }
+    if (config->isMappedTo("y", input)) {
+        openAuthor();
         return true;
     }
     const Patch* patch {chosen()};
@@ -433,6 +448,7 @@ void GuiPatches::render(const glm::mat4& parentTrans)
     y += 40 * s;
     if (patch && !patch->by.empty()) {
         text(trans, cutText(Font::get(16 * s, FONT_REG), patch->by, cw), 16 * s, FONT_REG, SOFT, cx, y);
+        mWindow->addHit(trans, cx, y, cw, 28 * s, [this] { openAuthor(); });
         y += 32 * s;
     }
     y += 6 * s;
@@ -503,6 +519,8 @@ std::vector<HelpPrompt> GuiPatches::getHelpPrompts()
             prompts.push_back(HelpPrompt("a", _("turn on or off")));
         if (!patch->options.empty())
             prompts.push_back(HelpPrompt("x", mCard < 0 ? _("options") : _("patches")));
+        if (!patch->author.empty())
+            prompts.push_back(HelpPrompt("y", _("see author")));
     }
     else if (!mRows.empty())
         prompts.push_back(HelpPrompt("a", _("ok")));

@@ -7,6 +7,7 @@
 #include "guis/GuiAddons.h"
 
 #include "Window.h"
+#include "guis/GuiAuthor.h"
 #include "guis/GuiDiscover.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
@@ -69,7 +70,8 @@ void GuiAddons::take(const rapidjson::Document& reply)
     for (auto& entry : reply["sources"].GetArray()) {
         Source source {field(entry, "key"),  field(entry, "url"),    field(entry, "tab"),
                        field(entry, "name"), field(entry, "version"), field(entry, "author"),
-                       field(entry, "description"), entry.HasMember("installed") && entry["installed"].IsTrue(), {}};
+                       field(entry, "description"), entry.HasMember("installed") && entry["installed"].IsTrue(),
+                       entry.HasMember("needs_key") && entry["needs_key"].IsTrue(), {}};
         if (entry.HasMember("gives") && entry["gives"].IsArray())
             for (auto& give : entry["gives"].GetArray())
                 if (give.IsArray() && give.Size() == 2 && give[0].IsString())
@@ -176,7 +178,7 @@ void GuiAddons::press(int button)
         return;
     }
     mSure = false;
-    if (!source->installed && source->key == "igdb") {
+    if (!source->installed && source->asksKey) {
         askKey();
         return;
     }
@@ -185,6 +187,14 @@ void GuiAddons::press(int button)
           button == 2         ? "\"do\":\"remove\"" :
           source->installed ? "\"do\":\"refresh\"" :
                                 "\"do\":\"install\"");
+}
+
+void GuiAddons::openAuthor()
+{
+    if (!hasAuthor())
+        return;
+    sound(SELECTSOUND);
+    mWindow->pushGui(new GuiAuthor(chosen()->author, chosen()->name));
 }
 
 void GuiAddons::acceptBar()
@@ -214,6 +224,10 @@ bool GuiAddons::input(InputConfig* config, Input input)
     }
     if (isSearch(config, input)) {
         openNav(NAV_SEARCH); // closes this
+        return true;
+    }
+    if (config->isMappedTo("y", input)) {
+        openAuthor();
         return true;
     }
     if (config->isMappedTo("a", input)) {
@@ -477,6 +491,7 @@ void GuiAddons::render(const glm::mat4& parentTrans)
         if (!source->author.empty())
             text(trans, cutText(Font::get(16 * s, FONT_REG), _("By") + " " + source->author, nw), 16 * s, FONT_REG, DIM,
                  nx, 147 * s);
+        mWindow->addHit(trans, nx, 147 * s, nw, 28 * s, [this] { openAuthor(); });
         float y {190 * s};
         y += block(trans, source->about, 16.5f * s, TEXT, cx, y, cw, 126 * s) + 14 * s;
         if (!source->gives.empty()) {
@@ -533,6 +548,8 @@ std::vector<HelpPrompt> GuiAddons::getHelpPrompts()
                                           mZone == Zone::LIST || mButton == 0 ? _("see what's in it") :
                                           mButton == 1                               ? _("look for new ones") :
                                                                                        _("remove")));
+    if (hasAuthor())
+        prompts.push_back(HelpPrompt("y", _("see author")));
     prompts.push_back(HelpPrompt("search", _("search")));
     prompts.push_back(HelpPrompt("b", _("back")));
     return prompts;
