@@ -16,7 +16,7 @@ from . import addon_store, addons, launcher, settings_api
 from .addons import Addon, PARTS
 from .launcher import LaunchError
 
-_ICONS = {"patch": "tune", "files": "photo_library", "cheat": "bolt", "buttons": "sports_esports", "frame": "tv",
+_ICONS = {"patch": "tune", "files": "photo_library", "cheat": "bolt", "buttons": "sports_esports", "aim": "sports_esports", "frame": "tv",
           "dips": "settings", "settings": "settings", "memory": "bolt"}
 
 

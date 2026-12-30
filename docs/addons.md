@@ -32,6 +32,7 @@ An addon has one or more of these parts:
 | `frame: file.png` | A picture around the screen, 1920x1080 with a clear middle | RetroArch |
 | `dips: {Difficulty: Hard}` | Operator switches, by MAME's own names | MAME |
 | `buttons: {b2: b4}` | Panel button 2 acts as the game's button 4 (and 4 as 2) | Every emulator TeknoArcade sets the controls of |
+| `aim: {up: b2, down: b4, left: b1, right: b5}` | Twin stick: player 2's stick presses these buttons of player 1. Keyboard encoder panels only; MAME's two-stick games need no addon | As above |
 | `settings: {retroarch: {crt: true}}` | A game profile's picture, sound, wheel and gun settings | See `SETTINGS` in `teknoarcade/addons.py` |
 | `memory: [...]` | Changes bytes in the running game, see below | PC Arcade on Windows |
 

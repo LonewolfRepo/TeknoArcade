@@ -300,3 +300,15 @@ def test_a_store_installs_only_what_its_list_names(home, monkeypatch):
     for bad in ("http://a.test/s.json", "file:///etc/passwd", "https://"):
         with pytest.raises(launcher.LaunchError):
             addon_store.valid(bad)
+
+
+def test_twin_stick(home):
+    from teknoarcade import controls
+    keys = controls.resolve("retroarch", {"addon": {"aim": {"up": "b2", "left": "b1"}}}, {})["keyboard"]
+    assert (keys["p1"]["b2"], keys["p1"]["b1"], keys["p1"]["up"]) == ("r", "d", "up")
+    assert keys["p2"]["up"] == "" and keys["p2"]["down"] == "f"
+    assert "aim" in make(home, "bad", system="snes", aim={"up": "b2", "down": "b2"}).problem
+    assert not addons.load("snes-twin-stick").problem
+    cfg = controls.mame_ctrlr(controls.resolve("mame", {}, {}))  # Robotron: no addon needed
+    assert '"P1_JOYSTICKRIGHT_UP"><newseq type="standard">KEYCODE_R OR' in cfg
+    assert '"P1_JOYSTICKLEFT_UP"><newseq type="standard">KEYCODE_UP OR' in cfg

@@ -18,6 +18,7 @@ and one or more parts:
     cheat: lives.cht              # RetroArch's cheat format
     frame: frame.png              # around the picture (RetroArch)
     buttons: {b2: b4, b3: b5}     # panel button -> the game's button it acts as; the two swap
+    aim: {up: b2, down: b4}       # player 2's stick presses these buttons of player 1
     dips: {Difficulty: Hard}      # MAME operator switches, as MAME names them
     settings: {retroarch: {crt: true}}  # a game profile's settings, SETTINGS only
     memory:                       # a PC arcade game's code or data while it runs (memory.py): the whole list or nothing
@@ -52,7 +53,7 @@ from .launcher import LaunchError, _deep_merge, data_home, host_os, load_data, u
 
 CATEGORIES = ["Gameplay", "Cheats", "Controls", "Look And Sound", "Cabinet"]
 PATCHES = {".ips": "--ips", ".bps": "--bps", ".ups": "--ups"}
-PARTS = {"patch": "Game Patch", "files": "Replaced Files", "cheat": "Cheat", "buttons": "Buttons",
+PARTS = {"patch": "Game Patch", "files": "Replaced Files", "cheat": "Cheat", "buttons": "Buttons", "aim": "Twin Stick",
          "frame": "Frame", "dips": "Operator Settings", "settings": "Settings", "memory": "Memory"}
 # Windows and Linux run these, a program loads them as code, or (.config, .manifest...) they say what code to load
 _PROGRAMS = set(".exe .dll .com .scr .pif .cpl .ocx .sys .drv .ax .msi .msp .bat .cmd .ps1 .psm1 .vbs .vbe .js .jse .wsf "
@@ -215,6 +216,10 @@ def _part_problem(a: Addon, root: Path) -> str:
     if not isinstance(buttons, dict) or not {*buttons, *map(str, buttons.values())} <= known \
             or len({*buttons.values()}) != len(buttons):
         return "Its buttons must pair b1 to b8 with b1 to b8, each used once."
+    aim = d.get("aim") or {}
+    if not isinstance(aim, dict) or not {*aim} <= {"up", "down", "left", "right"} or not {*map(str, aim.values())} <= known \
+            or len({*map(str, aim.values())}) != len(aim):
+        return "Its aim must pair up, down, left and right with b1 to b8, each used once."
     for part in ("dips", "settings"):
         if not isinstance(d.get(part) or {}, dict):
             return f"Its {part} must be a list of names and values."
@@ -404,7 +409,7 @@ def conflict(a: Addon, b: Addon) -> bool:
         return any(conflict(x, y) for x in _all(a) for y in _all(b))
     from .memory import overlap
     ips = a.id == b.id and all(str(x.data.get("patch")).lower().endswith(".ips") for x in (a, b))
-    return any(a.data.get(p) and b.data.get(p) for p in ("frame", "buttons", *(() if ips else ("patch",)))) or \
+    return any(a.data.get(p) and b.data.get(p) for p in ("frame", "buttons", "aim", *(() if ips else ("patch",)))) or \
         bool({f.lower() for f in a.files()} & {f.lower() for f in b.files()}) or \
         overlap(a.data.get("memory") or [], b.data.get("memory") or [])
 
@@ -490,6 +495,8 @@ def apply(profile: dict) -> tuple[dict, list[str]]:
             add["frame"] = a.folder / str(a.data["frame"])
         if a.data.get("buttons"):
             add["buttons"] = {k: str(v) for k, v in a.data["buttons"].items()}
+        if a.data.get("aim"):
+            add["aim"] = {k: str(v) for k, v in a.data["aim"].items()}
         add["files"].update(a.files())
         if a.data.get("memory"):
             add["memory"].append((a.name, a.data["memory"]))
