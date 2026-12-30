@@ -1,0 +1,6 @@
+# The Official tab of the menu's Addons page (addon_store.py): shown to everyone, installed by nobody until they choose it.
+- url: https://raw.githubusercontent.com/LonewolfRepo/TeknoArcade-Addons/main/store.json
+  name: TeknoArcade Community
+  author: TeknoArcade
+  description: Patches and menu themes people sent in. Each one is looked at before it is listed.
+  gives: [Patches, Themes]

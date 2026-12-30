@@ -58,7 +58,7 @@ MENU = Path()  # the menu's data folder: its requests come from there
 # --- pages -------------------------------------------------------------------------------------
 # the sections beside every page: id, name, what is in it, icon, color; a new group starts where the last value is True
 SECTIONS = [("library", "Games", "Where your games come from, and each game's own settings", "videogame_asset", "3B82F6", True),
-            ("addons", "Addons", "Changes people make for games: patches, cheats, frames, button layouts", "extension", "8B4BC8", False),
+            ("addons", "Patches", "Changes people make for games: cheats, new looks, frames, button layouts", "tune", "8B4BC8", False),
             ("controls", "Controllers", "Who plays with what: arcade panel, gamepads, their buttons", "sports_esports", "2FA56C", True),
             ("controls/wheel", "Wheel & Pedals", "Calibrate the wheel and pedals, map its buttons, shift gears", "steering", "E0702A", False),
             ("controls/guns", "Light Guns", "Guns or the mouse, crosshair and recoil", "my_location", "D53F9A", False),
@@ -648,7 +648,7 @@ def apply(pid: str, changes: dict) -> None:
 def do(pid: str, rid: str, value=None) -> dict:
     head, _, rest = pid.partition("/")
     if head == "addons":
-        return addons_pages.do(rest, rid)
+        return addons_pages.do(rest, rid, value)
     if head == "players":
         return players.do(MENU, rest, rid)
     if pid == "display/theme":
@@ -871,7 +871,7 @@ def crumb(pid: str) -> str:
     elif head == "games":
         path = ["Settings", "Games"] + (["One Game's Settings"] if rest else [])
     elif head == "addons":
-        path = ["Settings", "Addons"] + (["Addon Store"] if rest.startswith("store/") else [])
+        path = ["Settings", "Addons" if rest.startswith(("source", "store")) else "Patches"]
     elif head == "players" and "/" in rest:
         path = ["Settings", "Players", players._find(players.load(MENU), rest.partition("/")[0])["name"]]
     elif pid.startswith("library/checkup/"):

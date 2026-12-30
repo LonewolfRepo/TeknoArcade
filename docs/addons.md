@@ -1,13 +1,17 @@
-# Addons
+# Patches and addons
+
+In the menu, a **patch** changes a game (or the menu: a theme), and an **addon** is a list of patches and themes at a web
+address, installed on the Addons tab. The files kept their first names, and so does this page: what it calls an addon is a
+patch in the menu, and a store is an addon there.
 
 An addon is a folder (or a zip of one) that changes a game, a system's games or every game. Put it in
-TeknoArcade's `addons` folder (Settings > Addons > Open The Addons Folder), then switch it on in the menu.
+TeknoArcade's `addons` folder (Settings > Patches > Open The Patches Folder), then switch it on in the menu.
 Addons are data: one that holds a program (`.exe`, `.dll`, a script) is refused. Your original game files are never
 changed; replaced files are put back when the addon is off.
 
 ## Making one
 
-Open a game's Addons page and choose **Make An Addon For This Game**. It creates the folder with this file filled in:
+Open a game's Patches page and choose **Make A Patch For This Game**. It creates the folder with this file filled in:
 
 ```yaml
 # addon.yaml
@@ -40,7 +44,7 @@ An addon has one or more of these parts:
 
 ### Several changes in one addon
 
-Put them under `options`, and each gets its own switch on the addon's page. An option takes the same parts as an addon.
+Put them under `options`, and each gets its own switch on the Patches page. An option takes the same parts as an addon.
 Parts outside `options` are used whenever the addon is on.
 
 ```yaml
@@ -91,10 +95,10 @@ One game patch, one frame and one button layout can be on at a time.
 
 ## Making a store
 
-A store is one JSON file on any `https://` address. Add its address under Addon Store > Your Stores.
+A store is one JSON file on any `https://` address. Add its address on the Addons tab with Add By Address.
 
 ```json
-{"format": 1, "name": "Arcade Friends", "entries": [
+{"format": 1, "name": "Arcade Friends", "version": "1.0", "author": "You", "description": "Small fixes.", "entries": [
   {"kind": "addon", "id": "red-armor", "name": "Red Armor", "author": "You", "version": "1.0",
    "category": "Gameplay", "description": "A new color for the armor.", "system": "nes", "game": "Castlevania",
    "url": "red-armor.zip", "sha256": "<the zip's SHA-256>"}]}
@@ -102,5 +106,44 @@ A store is one JSON file on any `https://` address. Add its address under Addon 
 
 A menu theme's entry has its four colors under `theme` as well, for the preview.
 
+`version`, `author` and `description` at the top are optional and shown on the Addons tab. The Community tab lists the
+entries of kind `source` in an official list: `{"kind": "source", "url": "https://...", "name": "...", "version": "...",
+"author": "...", "description": "...", "gives": ["Patches", "Themes"]}`. The official lists are in
+[teknoarcade/data/official.yaml](../teknoarcade/data/official.yaml).
+
 `id` uses small letters, digits, `.`, `_` and `-`. `url` may be relative to the list. Its `options` are not listed there. Entries of a `kind` this
 version doesn't know are skipped. Share only what you are allowed to share: no game content.
+
+### Games and related lists
+
+A list can also tell about games, for Discover and for the More page of a game. These are facts and pictures only:
+
+```json
+{"kind": "game", "id": "nes.robo-yard", "name": "Robo Yard", "system": "nes", "year": 2025, "players": "1-2",
+ "rating": 4.6, "genres": ["Puzzle"], "maker": "You", "description": "...", "cover": "robo.png",
+ "screenshots": ["1.png"], "trailers": [{"name": "Trailer", "url": "https://...", "picture": "t.png"}]},
+{"kind": "list", "name": "Newest", "games": ["nes.robo-yard"]},
+{"kind": "related", "name": "More Like This", "for": ["nes.robo-yard"], "games": ["nes.other-game"]},
+{"kind": "order", "name": "Play Order", "games": ["nes.robo-yard", "nes.robo-yard-2"]}
+```
+
+`system` is one of [systems.yaml](../teknoarcade/data/systems.yaml), `rating` goes to 5, and pictures are PNG, JPEG or WebP
+on `https://` (relative to the list if you like). A game's `id` is its system and name; games in the user's library are found
+by name. `related` shows on the More page of the games in `for`, `order` on that of every game in it, numbered. The games
+named there must be in this list or in another installed one. Trailers open in the browser. The address of a list isn't told
+which game someone looks at, but the pictures' addresses are asked for when they are shown.
+
+### Authors
+
+The menu's author page shows everything with the same `author`: patches, themes and game lists (a `list` may name its own,
+else it is the addon's). An author is only a name, so use the same one everywhere. Follow gathers an author's work on
+Discover under Authors I Follow; that stays on the user's computer.
+
+### IGDB
+
+IGDB on the Addons tab gives the same for most games. It needs a key. TeknoArcade's own stays on a small server
+([igdb-server](../igdb-server/README.md)) that asks IGDB for the app and writes nothing down about who asks. Its address is `SERVER` in
+[igdb.py](../teknoarcade/igdb.py). While that is empty, each user types a free key of their own: register an application at
+[dev.twitch.tv](https://dev.twitch.tv/console/apps/create) (client type Confidential) and type its Client ID and Client
+Secret when you choose Install. They are kept in TeknoArcade's settings.yaml on your computer, and IGDB sees the systems and
+games you open on Discover and on More pages. IGDB is free for non-commercial use.

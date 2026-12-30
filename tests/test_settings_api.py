@@ -51,7 +51,7 @@ def test_groups_display_sound_guns_and_wheel(tmp_path, monkeypatch):
     monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path))
     from teknoarcade import display, wheels
     assert [r["label"] for r in settings_api.handle({"page": ""})["rows"]] == \
-        ["Games", "Addons", "Controllers", "Wheel & Pedals", "Light Guns", "Display", "Sound", "Menu & Theme", "Emulators", "Updates & Help"]
+        ["Games", "Patches", "Controllers", "Wheel & Pedals", "Light Guns", "Display", "Sound", "Menu & Theme", "Emulators", "Updates & Help"]
     for pid in ["library", "library/logos", "library/folders", "controls", "controls/buttons", "controls/setup/p2", "controls/wheel", "controls/guns",
                 "menu", "feedback", "feedback/lights",
                 "display", "sound", "emulators", "system"]:

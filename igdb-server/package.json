@@ -1,0 +1,14 @@
+{
+  "name": "teknoarcade-igdb",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.177.0" },
+  "cloudflare": {
+    "bindings": {
+      "IGDB_CLIENT_ID": { "description": "The Client ID of your app at [Twitch](https://dev.twitch.tv/console/apps)." },
+      "IGDB_CLIENT_SECRET": { "description": "Its Client Secret: click Manage and New Secret at [Twitch](https://dev.twitch.tv/console/apps), and paste it only here." },
+      "CACHE": { "description": "Keeps IGDB's answers, so it is asked less often." }
+    }
+  }
+}
