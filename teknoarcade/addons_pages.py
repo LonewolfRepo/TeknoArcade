@@ -8,7 +8,9 @@ What changes a game is a patch to the user and an addon here; an addon to the us
     addons/sources          the Addons page: official, community and installed ones
     addons/source/<key>     one of them, to install, read again or remove
     addons/store            what the installed ones hold for the games the user has
-    addons/store/game/<game>, /item/<key>"""
+    addons/store/game/<game>, /item/<key>
+    addons/discover/<list>/<system>   the menu's Discover page (titles.py); no rows
+    addons/more/<system>/<name>       a game's More page, the same"""
 from __future__ import annotations
 
 import os
@@ -16,7 +18,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import addon_store, addons, launcher, settings_api, themes
+from . import addon_store, addons, igdb, launcher, settings_api, themes, titles
 from .addons import Addon, PARTS
 from .launcher import LaunchError
 
@@ -117,6 +119,9 @@ def page(rest: str) -> dict:
     row = settings_api.row
     if rest == "store/themes":  # the menu's own store screen starts at its themes
         rest = "store"
+    head, _, inside = rest.partition("/")
+    if head in ("discover", "more"):
+        return {"title": head.title(), "rows": [], head: titles.discover(inside) if head == "discover" else titles.more(inside)}
     settings = launcher.user_settings()
     if rest == "":
         found = addons.find()
@@ -201,7 +206,7 @@ def page(rest: str) -> dict:
                         "Install an addon to see its patches and themes here.")]
         # the same addons for the menu's own store screen
         items = [{"key": e.key, "name": e.addon.name, "tab": "Themes" if group == "Menu Themes" else str(e.addon.data.get("category") or ""),
-                  "group": group, "state": addon_store.state(e), "about": _about(e.addon, "", f"From {e.shop}"), "source": addon_store.source_key(e.store),
+                  "group": group, "state": addon_store.state(e), "about": _about(e.addon, "", f"From {e.shop}"), "source": addon_store.source_key(e.store), "shop": e.shop,
                   "theme": e.addon.data.get("theme") or {}} for group, e in offers]
         return {"title": "Patches And Themes", "items": items, "stores": len(urls), "rows": rows + [
             row("h-stores", "header", "Addons"),
@@ -333,6 +338,13 @@ def _open(folder: Path) -> None:
 
 def do(rest: str, rid: str, value=None) -> dict:
     try:
+        if rest == "pictures":
+            titles.fetch(value)
+            return {}
+        if rest == "source/igdb":
+            {"install": lambda: igdb.install(str(value or "")), "refresh": igdb.forget, "remove": igdb.remove}[rid]()
+            return {"message": ["Removed, with your key." if rid == "remove" else "IGDB is installed. Open Discover to see its games."
+                                if rid == "install" else "Up to date."], **({"back": "addons/source"} if rid == "remove" else {})}
         if rid == "open":
             _open(addons.folder())
             return {"message": ["The folder is open on the desktop, behind the menu."]}

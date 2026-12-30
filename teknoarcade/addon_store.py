@@ -11,8 +11,8 @@ file format the list is a store and a patch or theme is an addon, their first na
 A menu theme is an addon too: its entry has the colors of its addon.yaml under "theme", for the preview.
 `url` may be relative to the list. An entry of kind "source" is another list: {"kind": "source", "url": "https://...",
 "name": "...", "version": "...", "author": "...", "description": "...", "gives": ["Patches", "Themes"]}. The ones in an
-official list (data/official.yaml) are the menu's Community tab. Kinds this version doesn't know are skipped, so a list can hold more
-than addons later. Lists are read when the user asks and kept in <data>/cache/addon-stores; an addon is only
+official list (data/official.yaml) are the menu's Community tab. titles.py says how a list gives games and
+related lists. Kinds this version doesn't know are skipped. Lists are read when the user asks and kept in <data>/cache/addon-stores; an addon is only
 installed after its SHA-256 matches and addons.py has checked it."""
 from __future__ import annotations
 
@@ -158,7 +158,7 @@ def find(key: str) -> Entry | None:
     return next((e for u in urls() for e in entries(u) if e.key == key), None)
 
 
-GIVES = ["Patches", "Themes"]
+GIVES = ["Games", "Related Lists", "Patches", "Themes"]
 
 
 def source_key(url: str) -> str:
@@ -167,6 +167,7 @@ def source_key(url: str) -> str:
 
 def sources() -> list[dict]:
     """The addons for the menu's Addons page: the official ones, the ones those list, and the installed ones."""
+    from . import igdb, titles  # they use this
     mine, out = urls(), {}
 
     def add(url: str, tab: str, says: dict) -> None:
@@ -182,12 +183,13 @@ def sources() -> list[dict]:
         out[url] = {"key": source_key(url), "url": url, "tab": tab, "installed": url in mine,
                     "name": field("name")[:60] or shop_name(url), "version": field("version")[:20],
                     "author": field("author")[:60], "description": field("description"),
-                    "gives": [[g, n] for g, n in zip(GIVES, (len(held) - themed, themed)) if n] if own else
+                    "gives": [[g, n] for g, n in zip(GIVES, (*titles.count(url), len(held) - themed, themed)) if n] if own else
                              [[g, None] for g in GIVES if g in told]}
 
     official = load_data("official.yaml")
     for o in official:
         add(o["url"], "Official", o)
+    out["igdb"] = igdb.source()
     for o in official:
         for e in (cached(o["url"]) or {}).get("entries", []):
             if isinstance(e, dict) and e.get("kind") == "source" and isinstance(e.get("url"), str):

@@ -111,5 +111,31 @@ entries of kind `source` in an official list: `{"kind": "source", "url": "https:
 "author": "...", "description": "...", "gives": ["Patches", "Themes"]}`. The official lists are in
 [teknoarcade/data/official.yaml](../teknoarcade/data/official.yaml).
 
+### Games and related lists
+
+A list can also tell about games, for Discover and for the More page of a game. These are facts and pictures only:
+
+```json
+{"kind": "game", "id": "nes.robo-yard", "name": "Robo Yard", "system": "nes", "year": 2025, "players": "1-2",
+ "rating": 4.6, "genres": ["Puzzle"], "maker": "You", "description": "...", "cover": "robo.png",
+ "screenshots": ["1.png"], "trailers": [{"name": "Trailer", "url": "https://...", "picture": "t.png"}]},
+{"kind": "list", "name": "Newest", "games": ["nes.robo-yard"]},
+{"kind": "related", "name": "More Like This", "for": ["nes.robo-yard"], "games": ["nes.other-game"]},
+{"kind": "order", "name": "Play Order", "games": ["nes.robo-yard", "nes.robo-yard-2"]}
+```
+
+`system` is one of [systems.yaml](../teknoarcade/data/systems.yaml), `rating` goes to 5, and pictures are PNG, JPEG or WebP
+on `https://` (relative to the list if you like). A game's `id` is its system and name; games in the user's library are found
+by name. `related` shows on the More page of the games in `for`, `order` on that of every game in it, numbered. The games
+named there must be in this list or in another installed one. Trailers open in the browser. The address of a list isn't told
+which game someone looks at, but the pictures' addresses are asked for when they are shown.
+
+### IGDB
+
+IGDB on the Addons tab gives the same for most games. It needs a free key of your own: register an application at
+[dev.twitch.tv](https://dev.twitch.tv/console/apps/create) (client type Confidential) and type its Client ID and Client
+Secret when you choose Install. They are kept in TeknoArcade's settings.yaml on your computer. IGDB sees the systems and
+games you open on Discover and on More pages. It is free for non-commercial use.
+
 `id` uses small letters, digits, `.`, `_` and `-`. `url` may be relative to the list. Its `options` are not listed there. Entries of a `kind` this
 version doesn't know are skipped. Share only what you are allowed to share: no game content.

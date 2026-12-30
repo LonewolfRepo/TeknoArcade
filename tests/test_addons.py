@@ -287,13 +287,13 @@ def test_a_store_installs_only_what_its_list_names(home, monkeypatch):
     monkeypatch.setattr(addon_store, "load_data", lambda name: [{"url": official, "name": "Ours", "gives": ["Themes"]}])
     web[official] = json.dumps({"format": 1, "name": "Ours", "entries": [
         {"kind": "source", "url": "https://a.test/store.json", "name": "Pals"}, {"kind": "source", "url": "http://bad.test/s.json"}]}).encode()
-    seen = lambda: [(s["tab"], s["name"], s["installed"], s["gives"]) for s in ask("addons/sources")["sources"]]
+    seen = lambda: [(s["tab"], s["name"], s["installed"], s["gives"]) for s in ask("addons/sources")["sources"] if s["key"] != "igdb"]
     assert seen() == [("Official", "Ours", False, [["Themes", None]])]
     addon_store.refresh(official)  # it lists a community addon, and one whose address isn't safe
     assert seen()[1:] == [("Community", "Pals", False, [])]
     key = addon_store.source_key("https://a.test/store.json")
     assert "is installed" in ask(f"addons/source/{key}", do="install")["message"][0]
-    assert seen()[1:] == [("Community", "Friends", True, [["Patches", 3]])]
+    assert seen()[1:] == [("Community", "Friends", True, [["Games", 1], ["Patches", 3]])]
     assert "already" in ask("addons/sources", do="add", value="a.test/store.json")["message"][0]
     patches = ask("addons/game/nes-castlevania-usa")["patches"]
     assert [(p["name"], p["state"]) for p in patches["items"]] == [("Red", "get"), ("Wrong", "get")]
