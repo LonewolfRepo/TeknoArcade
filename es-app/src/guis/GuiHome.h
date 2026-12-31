@@ -69,7 +69,7 @@ private:
     float mScale;
     int mVersion;
     Zone mZone;
-    int mTab {0}, mButton, mGame; // the bar's item (GamePages::Nav), the hero's button and the row's game highlighted
+    int mTab, mButton, mGame; // the bar's item (GamePages::Nav), the hero's button and the row's game highlighted
     FileData* mHero; // nullptr without any games
     bool mPlayed; // the hero is the last one played, not just one to try
     std::string mName, mFacts;

@@ -362,7 +362,7 @@ void GuiPatches::render(const glm::mat4& parentTrans)
         roundRect(trans, x, 34 * s, 56 * s, 26 * s, 0x2FA56CFF, 0x2FA56CFF, false, 13 * s);
         text(trans, std::to_string(on) + " " + _("On"), 15 * s, FONT_BOLD, 0xFFFFFFFF, x + 28 * s, 36 * s, 0.5f);
     }
-    renderClockAndPlayer(trans, false, nullptr);
+    renderCorner(trans, -1, nullptr);
 
     const float left {48 * s}, w {788 * s}, top {LIST_TOP * s};
     if (mRows.empty())

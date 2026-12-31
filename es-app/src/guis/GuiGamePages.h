@@ -50,12 +50,13 @@ namespace GamePages
     void renderSystems(const glm::mat4& trans, SystemData* current, bool focused);
 
     // The bar at the top of Home, Favorites, Library and Addons (GuiHome.cpp)
-    enum Nav { NAV_HOME, NAV_DISCOVER, NAV_FAVORITES, NAV_LIBRARY, NAV_ADDONS, NAV_SEARCH, NAV_PLAYER };
+    enum Nav { NAV_DISCOVER, NAV_HOME, NAV_FAVORITES, NAV_LIBRARY, NAV_ADDONS, NAV_SEARCH, NAV_SETTINGS, NAV_PLAYER };
     int moveNav(int item, int dx); // the one beside it, round at the ends
     void openNav(int item); // from any of those pages, which is closed first
+    std::string navHint(int item); // what A does there
     // focused: the highlighted item, -1 for none
     void renderNav(const glm::mat4& trans, int current, int focused, const std::function<void(int)>& hover);
-    void renderClockAndPlayer(const glm::mat4& trans, bool on, const std::function<void()>& hover);
+    void renderCorner(const glm::mat4& trans, int focused, const std::function<void(int)>& hover); // clock, Settings (not without hover), player
 
     // What the pages are drawn with; sizes and places in pixels
     std::shared_ptr<ImageComponent> brandLogo(float s, float width);

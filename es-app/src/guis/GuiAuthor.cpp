@@ -226,7 +226,7 @@ void GuiAuthor::render(const glm::mat4& parentTrans)
     icon(trans, "chevron_right", x, 37 * s, 20 * s, DIM);
     x += 32 * s;
     text(trans, cutText(Font::get(20 * s, FONT_BOLD), mName, 1040 * s - x), 20 * s, FONT_BOLD, 0xFFFFFFFF, x, crumbY);
-    renderClockAndPlayer(trans, false, nullptr);
+    renderCorner(trans, -1, nullptr);
 
     // who it is
     const float left {LEFT * s}, right {RIGHT * s};

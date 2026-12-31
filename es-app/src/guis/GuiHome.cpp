@@ -189,6 +189,10 @@ void GamePages::openNav(int item)
         window->pushGui(new GuiWhosPlaying());
         return;
     }
+    if (item == NAV_SETTINGS) {
+        GuiTeknoArcade::open("");
+        return;
+    }
     // the pages over Home or the lists go first (Addons can be opened from a game's Patches)
     while (window->peekGui() != ViewController::getInstance() && window->peekGui() != GuiHome::page())
         delete window->peekGui(); // each takes itself off the window
@@ -218,8 +222,15 @@ void GamePages::openNav(int item)
     }
 }
 
-void GamePages::renderClockAndPlayer(const glm::mat4& trans, bool on, const std::function<void()>& hover)
+std::string GamePages::navHint(int item)
 {
+    return item == NAV_PLAYER ? Players::all().empty() ? _("add player") : _("who's playing?") :
+           item == NAV_SETTINGS ? _("settings") : _("open");
+}
+
+void GamePages::renderCorner(const glm::mat4& trans, int focused, const std::function<void(int)>& hover)
+{
+    const bool on {focused == NAV_PLAYER};
     const float s {Renderer::getScreenHeight() / 720.0f};
     const float size {46 * s}, x {Renderer::getScreenWidth() - 36 * s - size}, y {24 * s};
     float left {x - 24 * s};
@@ -230,15 +241,26 @@ void GamePages::renderClockAndPlayer(const glm::mat4& trans, bool on, const std:
         roundRect(trans, x, y, size, size, on ? GRAD_A : 0x2C2845FF, on ? GRAD_B : 0x2C2845FF, true,
                   size / 2);
         icon(trans, "person_add", x + 11 * s, y + 11 * s, 24 * s, 0xFFFFFFFF);
-        left -= text(trans, _("Add Player"), 17 * s, FONT_BOLD, 0xFFFFFFFF, left, y + 11 * s, 1.0f) + 20 * s;
     }
     else
         avatar(trans, Players::current(), x, y, size, on);
+
+    if (hover != nullptr) { // the pages with the bar
+        const float gear {left - size + 8 * s};
+        const bool gearOn {focused == NAV_SETTINGS};
+        if (gearOn)
+            roundRect(trans, gear - 4 * s, y - 4 * s, size + 8 * s, size + 8 * s, 0xFFFFFFFF, 0xFFFFFFFF, false, size / 2 + 4 * s);
+        roundRect(trans, gear, y, size, size, gearOn ? GRAD_A : 0x2C2845FF, gearOn ? GRAD_B : 0x2C2845FF, true, size / 2);
+        icon(trans, "settings", gear + 11 * s, y + 11 * s, 24 * s, 0xFFFFFFFF);
+        Window::getInstance()->addHit(trans, gear - 4 * s, y - 4 * s, size + 8 * s, size + 8 * s,
+                                      [] { openNav(NAV_SETTINGS); }, [hover] { hover(NAV_SETTINGS); });
+        left = gear - 16 * s;
+    }
     if (Settings::getInstance()->getBool("DisplayClock"))
         text(trans, Utils::Time::timeToString(Utils::Time::now(), "%H:%M"), 18 * s, FONT_BOLD,
              0xFFFFFFFF, left, y + 10 * s, 1.0f);
     Window::getInstance()->addHit(trans, x - 4 * s, y - 4 * s, size + 8 * s, size + 8 * s,
-                                  [] { openNav(NAV_PLAYER); }, hover);
+                                  [] { openNav(NAV_PLAYER); }, [hover] { if (hover) hover(NAV_PLAYER); });
 }
 
 void GamePages::renderNav(const glm::mat4& trans, int current, int focused,
@@ -256,17 +278,17 @@ void GamePages::renderNav(const glm::mat4& trans, int current, int focused,
         logo->setPosition(48 * s, 30 * s);
     }
     logo->render(trans);
-    renderClockAndPlayer(trans, focused == NAV_PLAYER, [hover] { hover(NAV_PLAYER); });
+    renderCorner(trans, focused, hover);
 
-    const std::pair<std::string, std::string> items[NAV_PLAYER] {{"home", _("Home")},
-                                                                 {"explore", _("Discover")},
+    const std::pair<std::string, std::string> items[NAV_SETTINGS] {{"explore", _("Discover")},
+                                                                 {"home", _("Home")},
                                                                  {"heart", _("Favorites")},
                                                                  {"apps", _("Library")},
                                                                  {"extension", _("Addons")},
                                                                  {"search", _("Search")}};
     const auto font = Font::get(18 * s, FONT_BOLD); // as wide as the chosen one, so that nothing moves
-    float widths[NAV_PLAYER], total {12 * s};
-    for (int i {0}; i < NAV_PLAYER; ++i) {
+    float widths[NAV_SETTINGS], total {12 * s};
+    for (int i {0}; i < NAV_SETTINGS; ++i) {
         widths[i] = font->sizeText(items[i].second).x + 63 * s;
         total += widths[i];
     }
@@ -275,8 +297,8 @@ void GamePages::renderNav(const glm::mat4& trans, int current, int focused,
     roundRect(trans, x - s, y - s, total + 2 * s, h + 2 * s, 0xFFFFFF30, 0xFFFFFF30, false, h / 2 + s);
     roundRect(trans, x, y, total, h, 0x2C2845E8, 0x2C2845E8, false, h / 2);
     x += 6 * s;
-    for (int i {0}; i < NAV_PLAYER; ++i) {
-        const bool lit {i == (focused >= 0 && focused < NAV_PLAYER ? focused : current)};
+    for (int i {0}; i < NAV_SETTINGS; ++i) {
+        const bool lit {i == (focused >= 0 && focused < NAV_SETTINGS ? focused : current)};
         if (lit || i == current)
             roundRect(trans, x, y + 6 * s, widths[i], h - 12 * s, lit ? 0xFFFFFFFF : 0xFFFFFF38,
                       lit ? 0xFFFFFFFF : 0xFFFFFF38, false, h / 2 - 6 * s);
@@ -350,6 +372,7 @@ GuiHome::GuiHome()
     : mScale {Renderer::getScreenHeight() / 720.0f}
     , mVersion {-1}
     , mZone {GamelistView::sFocus == GamelistView::Focus::NAV ? Zone::TABS : Zone::HERO}
+    , mTab {NAV_HOME}
     , mButton {0}
     , mGame {0}
     , mHero {nullptr}
@@ -679,7 +702,7 @@ std::vector<HelpPrompt> GuiHome::getHelpPrompts()
 {
     std::vector<HelpPrompt> prompts;
     if (mZone == Zone::TABS)
-        return {HelpPrompt("a", mTab == NAV_PLAYER ? _("who's playing?") : _("open")),
+        return {HelpPrompt("a", navHint(mTab)),
                 HelpPrompt("lr", _("system")), HelpPrompt("start", _("quick settings"))};
     if (!mHero || (mZone == Zone::HERO && mButton > 0))
         prompts.push_back(HelpPrompt("a", _("open")));

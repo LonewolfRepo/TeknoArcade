@@ -598,7 +598,7 @@ std::vector<HelpPrompt> GamelistView::getHelpPrompts()
 
     if (GamePages::active() && !CollectionSystemsManager::getInstance()->isEditing()) {
         if (sFocus == Focus::NAV)
-            return {HelpPrompt("a", sNavItem == GamePages::NAV_PLAYER ? _("who's playing?") : _("open")),
+            return {HelpPrompt("a", GamePages::navHint(sNavItem)),
                     HelpPrompt("b", _("back"))};
         if (sFocus == Focus::SYSTEMS)
             return {HelpPrompt("left/right", _("system")), HelpPrompt("a", _("ok")), HelpPrompt("b", _("back"))};

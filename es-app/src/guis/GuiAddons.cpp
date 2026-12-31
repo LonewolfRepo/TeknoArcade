@@ -82,6 +82,8 @@ void GuiAddons::take(const rapidjson::Document& reply)
     for (int i {0}; i < static_cast<int>(mShown.size()); ++i)
         if (mAll[mShown[i]].key == was)
             mCursor = i;
+    if (chosen() == nullptr || !chosen()->installed)
+        mButton = 0; // Install, the only one
     mFirst = std::clamp(mFirst, std::max(0, mCursor - SHOWN + 1), mCursor);
 }
 
@@ -322,8 +324,11 @@ void GuiAddons::update(int deltaTime)
     else {
         if (job != Job::LISTS || !got->ok)
             mMessage = got->message();
-        if (got->ok)
+        if (got->ok) {
+            if (job == Job::REMOVE && mZone == Zone::CARD)
+                mZone = Zone::LIST; // its buttons are gone
             start(Job::LOAD, "addons/sources", "");
+        }
     }
     updateHelpPrompts();
 }
@@ -540,7 +545,7 @@ std::vector<HelpPrompt> GuiAddons::getHelpPrompts()
     std::vector<HelpPrompt> prompts;
     const Source* source {chosen()};
     if (mZone == Zone::NAV)
-        prompts.push_back(HelpPrompt("a", mNav == NAV_PLAYER ? _("who's playing?") : _("open")));
+        prompts.push_back(HelpPrompt("a", navHint(mNav)));
     else if (mZone == Zone::BAR && (mBar >= BAR_GIVES || source != nullptr))
         prompts.push_back(HelpPrompt("a", mBar == BAR_GIVES ? _("change") : mBar == BAR_ADD ? _("add") : _("ok")));
     else if (source != nullptr && mZone != Zone::BAR)

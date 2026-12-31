@@ -887,7 +887,7 @@ void GuiDiscover::render(const glm::mat4& parentTrans)
         if (!mListName.empty())
             text(trans, mSource + DOT + std::to_string(mGames.size()) + " " + (mGames.size() == 1 ? _("Game") : _("Games")), 16 * s, FONT_REG, DIM, x,
                  47 * s - Font::get(16 * s, FONT_REG)->getHeight(1.5f) / 2);
-        renderClockAndPlayer(trans, false, nullptr);
+        renderCorner(trans, -1, nullptr);
     }
     renderBar(trans);
     if (count == 0) {
@@ -924,7 +924,7 @@ std::vector<HelpPrompt> GuiDiscover::getHelpPrompts()
     if (mZone == Zone::MENU)
         prompts.push_back(HelpPrompt("a", _("choose")));
     else if (mZone == Zone::NAV)
-        prompts.push_back(HelpPrompt("a", mNav == NAV_PLAYER ? _("who's playing?") : _("open")));
+        prompts.push_back(HelpPrompt("a", navHint(mNav)));
     else if (mZone == Zone::BAR)
         prompts.push_back(HelpPrompt("a", mBar < TYPES ? _("ok") : _("change")));
     else if (mShown.empty())
