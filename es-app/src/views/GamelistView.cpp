@@ -573,7 +573,7 @@ void GamelistView::render(const glm::mat4& parentTrans)
     if (GamePages::active())
         GamePages::renderSystems(trans, mRoot->getSystem(), sFocus == Focus::SYSTEMS);
     if (GamePages::active())
-        GamePages::renderNav(trans, navTab(), sFocus == Focus::NAV ? sNavItem : -1, [this](int item) {
+        GamePages::renderNav(trans, GamePages::NAV_LIBRARY, sFocus == Focus::NAV ? sNavItem : -1, [this](int item) {
             if (sFocus == Focus::NAV && sNavItem == item)
                 return;
             sFocus = Focus::NAV;

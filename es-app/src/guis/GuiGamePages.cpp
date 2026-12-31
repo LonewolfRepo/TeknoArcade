@@ -359,7 +359,7 @@ namespace GamePages
     {
         const std::string& name {system->getName()};
         if (name == "recent")
-            return _("Recent");
+            return _("Recents");
         if (name == "favorites")
             return _("Favorites");
         if (name == "all")
@@ -462,12 +462,12 @@ namespace GamePages
     std::vector<SystemData*> tabs()
     {
         std::vector<SystemData*> front, rest;
-        for (const std::string name : {"favorites", "all", "windows-arcade"})
+        for (const std::string name : {"all", "recent", "favorites", "windows-arcade"})
             for (SystemData* system : SystemData::sSystemVector)
                 if (system->getName() == name)
                     front.push_back(system);
         for (SystemData* system : SystemData::sSystemVector)
-            if (system->getName() != "teknoarcade" && system->getName() != "recent" && // Home has those
+            if (system->getName() != "teknoarcade" &&
                 std::find(front.cbegin(), front.cend(), system) == front.cend())
                 rest.push_back(system);
         front.insert(front.end(), rest.begin(), rest.end());
@@ -489,15 +489,6 @@ namespace GamePages
         const float s {Renderer::getScreenHeight() / 720.0f};
         const float y {92 * s}, h {38 * s}, left {48 * s}, right {824 * s};
         const auto font = Font::get(16 * s, FONT_BOLD);
-        const float textY {y + (h - font->getHeight(1.5f)) / 2};
-        if (current->getName() == "favorites") {
-            const int count {static_cast<int>(current->getRootFolder()->getFilesRecursive(GAME).size())};
-            const float w {text(trans, _("Favorites"), 26 * s, FONT_BLACK, 0xFFFFFFFF, left, y - s)};
-            text(trans, count == 1 ? _("1 Game") : std::to_string(count) + " " + _("Games"), 16 * s,
-                 FONT_REG, DIM, left + w + 16 * s, textY + 2 * s);
-            return;
-        }
-
         struct Chip {
             SystemData* system;
             std::shared_ptr<GuiComponent> face;
@@ -509,11 +500,12 @@ namespace GamePages
             faces.clear();
             builtFor = s;
         }
+        auto mark = [](SystemData* system) -> std::string {
+            return system->getName() == "recent" ? "schedule" : system->getName() == "favorites" ? "heart" : "";
+        };
         std::vector<Chip> chips;
         float x {left}, shift {0.0f};
         for (SystemData* system : tabs()) {
-            if (system->getName() == "favorites")
-                continue; // in the bar
             auto& face = faces[system->getName()];
             if (!face) {
                 if (auto logo = systemLogo(system, {92 * s, 22 * s}))
@@ -521,7 +513,7 @@ namespace GamePages
                 else
                     face = std::make_shared<TextComponent>(systemLabel(system), font, 0xFFFFFFFF);
             }
-            const float w {face->getSize().x + 30 * s};
+            const float w {face->getSize().x + (mark(system).empty() ? 30 : 54) * s};
             chips.push_back({system, face, x, w});
             if (system == current && x + w > right - 70 * s)
                 shift = x + w - (right - 70 * s); // keep it in view, and a bit of the next one
@@ -544,7 +536,10 @@ namespace GamePages
             const unsigned int to {on && focused ? GRAD_B : on ? 0x6E6890FF : 0xFFFFFF20};
             roundRect(trans, cx, y, chip.w, h, from, to, true, h / 2);
             chip.face->setOpacity(on ? 1.0f : 0.82f);
-            chip.face->setPosition(cx + (chip.w - chip.face->getSize().x) / 2,
+            const std::string icon {mark(chip.system)};
+            if (!icon.empty())
+                GamePages::icon(trans, icon, cx + 14 * s, y + 10 * s, 18 * s, on ? 0xFFFFFFFF : 0xFFFFFFD1);
+            chip.face->setPosition(icon.empty() ? cx + (chip.w - chip.face->getSize().x) / 2 : cx + 38 * s,
                                    y + (h - chip.face->getSize().y) / 2);
             chip.face->render(trans);
             Window::getInstance()->addHit(

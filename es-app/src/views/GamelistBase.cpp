@@ -537,11 +537,6 @@ bool GamelistBase::noFolders() const
            !CollectionSystemsManager::getInstance()->isEditing();
 }
 
-int GamelistBase::navTab() const
-{
-    return mRoot->getSystem()->getName() == "favorites" ? GamePages::NAV_FAVORITES : GamePages::NAV_LIBRARY;
-}
-
 bool GamelistBase::pagesInput(InputConfig* config, Input input)
 {
     if (input.value == 0)
@@ -558,18 +553,15 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
         sFocus = to;
         updateHelpPrompts();
     };
-    const int tab {navTab()};
-    const Focus below {tab == GamePages::NAV_LIBRARY ? Focus::SYSTEMS : Focus::GAMES}; // what the bar is over
+    const int tab {GamePages::NAV_LIBRARY};
     if (sFocus != Focus::GAMES && mWindow->isPointerPress())
         focus(Focus::GAMES); // the mouse and a finger go to the bar and the systems themselves
-    if (sFocus == Focus::SYSTEMS && tab != GamePages::NAV_LIBRARY)
-        sFocus = Focus::GAMES; // the favorites have none
     if (sFocus == Focus::GAMES) {
         if (!mWindow->isPointerPress() && config->isMappedLike("up", input) && mGrid != nullptr &&
             !mPrimary->isScrolling() && mPrimary->getCursor() < mGrid->getColumnCount()) {
             sNavItem = tab;
             GamePages::sound(SCROLLSOUND);
-            focus(below == Focus::GAMES ? Focus::NAV : below);
+            focus(Focus::SYSTEMS);
             return true;
         }
     }
@@ -589,12 +581,11 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
             return true;
         }
         if (sFocus == Focus::SYSTEMS && dx != 0) {
-            // to the system beside it, not round and not on to the favorites
+            // to the system beside it, not round
             const auto systems = GamePages::tabs();
             const auto here = std::find(systems.cbegin(), systems.cend(), mRoot->getSystem());
             const int place {static_cast<int>(here - systems.cbegin()) + dx};
-            if (place >= 0 && place < static_cast<int>(systems.size()) &&
-                systems[place]->getName() != "favorites") {
+            if (place >= 0 && place < static_cast<int>(systems.size())) {
                 leave();
                 GamePages::sound(QUICKSYSSELECTSOUND);
                 GamePages::openTab(systems[place]);
@@ -606,7 +597,7 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
                 return true;
             GamePages::sound(SCROLLSOUND);
             sNavItem = tab;
-            focus(dy < 0 ? Focus::NAV : dy > 0 && sFocus == Focus::NAV ? below : Focus::GAMES);
+            focus(dy < 0 ? Focus::NAV : dy > 0 && sFocus == Focus::NAV ? Focus::SYSTEMS : Focus::GAMES);
             return true;
         }
     }

@@ -33,6 +33,7 @@
 #include "utils/LocalizationUtil.h"
 #include "utils/StringUtil.h"
 #include "utils/TimeUtil.h"
+#include "guis/GuiHome.h"
 #include "views/GamelistView.h"
 
 #include <fstream>
@@ -787,6 +788,7 @@ const bool CollectionSystemsManager::toggleGameInCollection(FileData* file)
             if (mAutoCollectionSystemsData["favorites"].isEnabled)
                 ViewController::getInstance()->reloadGamelistView(
                     mAutoCollectionSystemsData["favorites"].system);
+            GuiHome::favoritesChanged();
         }
         std::string sysTemp {sysName};
         if (sysTemp == "Favorites")

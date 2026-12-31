@@ -42,6 +42,7 @@ public:
     static bool close(); // it and what lies over it; false when it wasn't open
     static void gameStarts();
     static void gameEnded();
+    static void favoritesChanged(); // their row is read again
 
     GuiHome();
     ~GuiHome();
@@ -53,14 +54,24 @@ public:
 
 private:
     enum class Zone { TABS, HERO, ROW };
+    struct Row {
+        std::string title, system; // View All opens this one's list; "" for none
+        std::vector<FileData*> games;
+        std::map<int, GameCover> covers; // of the games seen so far
+        int at {0}, first {0}; // the highlighted game (View All comes after the last) and the first in view
+        float scroll {0.0f}; // where the row is, in games, on its way to first
+    };
     void load(); // again whenever players or games changed
+    void loadFavorites();
     void move(int dx, int dy);
     void chooseInRow(int game);
     void accept();
     void openHomeTab();
     int buttons() const { return mHero ? 4 : 1; }
     void renderHero(const glm::mat4& trans);
-    void renderRow(const glm::mat4& trans);
+    void renderRow(const glm::mat4& trans, int r);
+    bool onViewAll() const { return mZone == Zone::ROW && mRows[mRow].at == static_cast<int>(mRows[mRow].games.size()); }
+    void viewAll(); // closes this
     FileData* chosen() const;
 
     static inline GuiHome* sHome {nullptr};
@@ -69,18 +80,16 @@ private:
     float mScale;
     int mVersion;
     Zone mZone;
-    int mTab, mButton, mGame; // the bar's item (GamePages::Nav), the hero's button and the row's game highlighted
+    int mTab, mButton, mRow; // the bar's item (GamePages::Nav), the hero's button and the row highlighted
     FileData* mHero; // nullptr without any games
     bool mPlayed; // the hero is the last one played, not just one to try
     std::string mName, mFacts;
     std::shared_ptr<ImageComponent> mPicture;
-    std::vector<FileData*> mRow;
-    std::map<int, GameCover> mCovers; // of the row's games seen so far
-    int mFirst; // the row's first game in view
-    float mScroll; // where the row is, in games, on its way to mFirst
+    std::vector<Row> mRows; // the games played last, then the favorites if there are any
+    bool mFavoritesOld {false};
+    float mDown {0.0f}; // how far the page has moved up for the favorites, 0..1
     float mGrow {0.0f}; // how far the highlighted cover has grown, 0..1
     int mHeld, mHeldTime; // left or right held down in the row
-    std::string mRowTitle;
 };
 
 class GuiWhosPlaying : public GuiComponent

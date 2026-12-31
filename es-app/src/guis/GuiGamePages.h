@@ -46,11 +46,11 @@ namespace GamePages
     // nullptr is Home, the first tab
     SystemData* nextTab(SystemData* from, int dir);
     void openTab(SystemData* system); // from any tab, closing Home (GuiHome.cpp)
-    // the library's systems as chips, or the favorites' title
+    // the library's systems as chips, with the games played last and the favorites
     void renderSystems(const glm::mat4& trans, SystemData* current, bool focused);
 
-    // The bar at the top of Home, Favorites, Library and Addons (GuiHome.cpp)
-    enum Nav { NAV_DISCOVER, NAV_HOME, NAV_FAVORITES, NAV_LIBRARY, NAV_ADDONS, NAV_SEARCH, NAV_SETTINGS, NAV_PLAYER };
+    // The bar at the top of Home, Library and Addons (GuiHome.cpp)
+    enum Nav { NAV_DISCOVER, NAV_HOME, NAV_LIBRARY, NAV_ADDONS, NAV_SEARCH, NAV_SETTINGS, NAV_PLAYER };
     int moveNav(int item, int dx); // the one beside it, round at the ends
     void openNav(int item); // from any of those pages, which is closed first
     std::string navHint(int item); // what A does there

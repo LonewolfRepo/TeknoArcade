@@ -177,7 +177,7 @@ void GameCover::render(const glm::mat4& trans, float x, float y, float width) co
     mSystem->render(own);
 }
 
-// ---- The bar at the top of Home, Library, Favorites and Addons -----------------------------
+// ---- The bar at the top of Home, Library and Addons ----------------------------------------
 
 int GamePages::moveNav(int item, int dx) { return (item + dx + NAV_PLAYER + 1) % (NAV_PLAYER + 1); }
 
@@ -208,15 +208,12 @@ void GamePages::openNav(int item)
     else {
         SystemData* to {nullptr};
         for (SystemData* system : tabs())
-            if (to == nullptr && (system->getName() == "favorites") == (item == NAV_FAVORITES))
-                to = system; // the library's first one is All Games
+            if (to == nullptr)
+                to = system; // All Games
         if (to != nullptr) {
             GamelistView::sFocus = GamelistView::Focus::GAMES;
             openTab(to); // closes Home
         }
-        else if (item == NAV_FAVORITES)
-            window->pushGui(new GuiMsgBox(
-                _("No favorites yet. Open a game's Details and choose Favorite."), _("OK")));
         else
             GuiTeknoArcade::open("library");
     }
@@ -282,7 +279,6 @@ void GamePages::renderNav(const glm::mat4& trans, int current, int focused,
 
     const std::pair<std::string, std::string> items[NAV_SETTINGS] {{"explore", _("Discover")},
                                                                  {"home", _("Home")},
-                                                                 {"heart", _("Favorites")},
                                                                  {"apps", _("Library")},
                                                                  {"extension", _("Addons")},
                                                                  {"search", _("Search")}};
@@ -374,11 +370,9 @@ GuiHome::GuiHome()
     , mZone {GamelistView::sFocus == GamelistView::Focus::NAV ? Zone::TABS : Zone::HERO}
     , mTab {NAV_HOME}
     , mButton {0}
-    , mGame {0}
+    , mRow {0}
     , mHero {nullptr}
     , mPlayed {false}
-    , mFirst {0}
-    , mScroll {0.0f}
     , mHeld {0}
     , mHeldTime {0}
 {
@@ -389,10 +383,41 @@ GuiHome::GuiHome()
 
 GuiHome::~GuiHome() { sHome = nullptr; }
 
+void GuiHome::favoritesChanged()
+{
+    if (sHome)
+        sHome->mFavoritesOld = true;
+}
+
+void GuiHome::loadFavorites()
+{
+    mFavoritesOld = false;
+    Row row {_("Favorites"), "favorites", {}, {}};
+    for (FileData* game : allGames())
+        if (game->getFavorite() && static_cast<int>(row.games.size()) < ROW_GAMES)
+            row.games.push_back(game);
+    if (mRows.size() > 1) { // stay about where it was
+        row.at = std::min(mRows[1].at, static_cast<int>(row.games.size()));
+        row.first = std::min(mRows[1].first, row.at);
+        row.scroll = static_cast<float>(row.first);
+        mRows.pop_back();
+    }
+    if (!row.games.empty())
+        mRows.push_back(row);
+    else if (mRow > 0) {
+        mRow = 0;
+        if (mZone == Zone::ROW)
+            mZone = Zone::HERO;
+    }
+}
+
 void GuiHome::load()
 {
-    if (mVersion == Players::version())
+    if (mVersion == Players::version()) {
+        if (mFavoritesOld)
+            loadFavorites();
         return;
+    }
     mVersion = Players::version();
     const float s {mScale};
     std::vector<FileData*> played, rest;
@@ -408,12 +433,12 @@ void GuiHome::load()
     if (mHero)
         first.erase(first.begin());
     std::vector<FileData*>& row {played.empty() ? rest : played};
-    mRowTitle = played.empty() ? _("Not Played Yet") : _("Recently Played");
-    mRow.assign(row.cbegin(), row.cbegin() + std::min(static_cast<int>(row.size()), ROW_GAMES));
-    mCovers.clear();
-    mGame = mFirst = 0;
-    mScroll = 0.0f;
-    if (mZone == Zone::ROW && mRow.empty())
+    mRows.clear();
+    mRow = 0;
+    mRows.push_back({played.empty() ? _("Not Played Yet") : _("Recently Played"), played.empty() ? "" : "recent",
+                     {row.cbegin(), row.cbegin() + std::min(static_cast<int>(row.size()), ROW_GAMES)}, {}});
+    loadFavorites();
+    if (mZone == Zone::ROW && mRows[0].games.empty())
         mZone = Zone::HERO;
     mPicture = nullptr;
     if (!mHero) {
@@ -444,7 +469,7 @@ void GuiHome::load()
 FileData* GuiHome::chosen() const
 {
     if (mZone == Zone::ROW)
-        return mRow[mGame];
+        return onViewAll() ? nullptr : mRows[mRow].games[mRows[mRow].at];
     return mZone == Zone::HERO ? mHero : nullptr;
 }
 
@@ -462,8 +487,9 @@ void GuiHome::move(int dx, int dy)
             mZone = Zone::TABS;
             mTab = NAV_HOME;
         }
-        else if (dy > 0 && !mRow.empty()) {
+        else if (dy > 0 && (!mRows[0].games.empty() || mRows.size() > 1)) {
             mZone = Zone::ROW;
+            mRow = mRows[0].games.empty() ? 1 : 0;
             mGrow = 0.0f;
         }
         else if (dx > 0 && mButton == buttons() - 1) {
@@ -473,20 +499,31 @@ void GuiHome::move(int dx, int dy)
         else
             mButton = std::clamp(mButton + dx, 0, buttons() - 1);
     }
-    else if (dy < 0)
-        mZone = Zone::HERO;
-    else if (dx != 0)
-        chooseInRow(mGame + dx);
+    else if (dy != 0) {
+        mGrow = 0.0f;
+        if (mRow + dy < 0 || (dy < 0 && mRows[0].games.empty()))
+            mZone = Zone::HERO;
+        else
+            mRow = std::min(mRow + dy, static_cast<int>(mRows.size()) - 1);
+    }
+    else if (dx != 0) { // round at the ends when View All is between them
+        const Row& row {mRows[mRow]};
+        const int count {static_cast<int>(row.games.size()) + (row.system.empty() ? 0 : 1)};
+        chooseInRow(row.system.empty() ? row.at + dx : (row.at + dx + count) % count);
+    }
     updateHelpPrompts();
 }
 
 void GuiHome::chooseInRow(int game)
 {
-    game = std::clamp(game, 0, static_cast<int>(mRow.size()) - 1);
-    if (game != mGame)
+    Row& row {mRows[mRow]};
+    const int last {static_cast<int>(row.games.size()) - 1};
+    game = std::clamp(game, 0, row.system.empty() ? last : last + 1);
+    if (game != row.at)
         mGrow = 0.0f;
-    mGame = game;
-    mFirst = std::clamp(mFirst, mGame - ROW_SHOWN + 1, mGame);
+    row.at = game;
+    if (game <= last)
+        row.first = std::clamp(row.first, std::max(0, game - ROW_SHOWN + 1), game);
 }
 
 void GuiHome::update(int deltaTime)
@@ -496,13 +533,19 @@ void GuiHome::update(int deltaTime)
         mHeldTime += deltaTime;
         if (mHeldTime > 400) {
             mHeldTime -= 100;
-            if (mGame + mHeld >= 0 && mGame + mHeld < static_cast<int>(mRow.size()))
+            const int next {mRows[mRow].at + mHeld};
+            if (next >= 0 && next < static_cast<int>(mRows[mRow].games.size()))
                 move(mHeld, 0);
         }
     }
-    mScroll += (mFirst - mScroll) * std::min(1.0f, deltaTime / 80.0f);
-    if (std::abs(mFirst - mScroll) < 0.005f)
-        mScroll = static_cast<float>(mFirst);
+    auto glide = [deltaTime](float& from, float to) {
+        from += (to - from) * std::min(1.0f, deltaTime / 80.0f);
+        if (std::abs(to - from) < 0.005f)
+            from = to;
+    };
+    for (Row& row : mRows)
+        glide(row.scroll, static_cast<float>(row.first));
+    glide(mDown, mZone == Zone::ROW && mRow == 1 ? 1.0f : 0.0f);
     mGrow = std::min(1.0f, mGrow + deltaTime / 120.0f);
 }
 
@@ -516,10 +559,23 @@ void GuiHome::openHomeTab()
     updateHelpPrompts();
 }
 
+void GuiHome::viewAll()
+{
+    for (SystemData* system : tabs())
+        if (system->getName() == mRows[mRow].system) {
+            sound(SELECTSOUND);
+            GamelistView::sFocus = GamelistView::Focus::GAMES;
+            openTab(system); // closes this
+            return;
+        }
+}
+
 void GuiHome::accept()
 {
     if (mZone == Zone::TABS)
         openHomeTab();
+    else if (onViewAll())
+        viewAll();
     else if (!mHero) {
         sound(SELECTSOUND);
         GuiTeknoArcade::open("library");
@@ -585,7 +641,6 @@ bool GuiHome::input(InputConfig* config, Input input)
 void GuiHome::render(const glm::mat4& parentTrans)
 {
     load();
-    const float s {mScale};
     const glm::mat4 trans {parentTrans * getTransform()};
     background(trans, mSize);
     renderHero(trans);
@@ -594,8 +649,9 @@ void GuiHome::render(const glm::mat4& parentTrans)
         mTab = item;
         updateHelpPrompts();
     });
-    if (!mRow.empty())
-        renderRow(trans);
+    for (int r {static_cast<int>(mRows.size()) - 1}; r >= 0; --r)
+        if (!mRows[r].games.empty())
+            renderRow(trans, r);
     mWindow->renderHelpPromptsEarly();
 }
 
@@ -603,29 +659,37 @@ void GuiHome::renderHero(const glm::mat4& trans)
 {
     const float s {mScale};
     Renderer* renderer {Renderer::getInstance()};
+    // the page moves up under the bar when the favorites are highlighted, and the picture fades away
+    const bool two {mRows.size() > 1};
+    const float stay {1.0f - mDown}, up {((two ? 36 : 0) + 236 * mDown) * s};
+    if (stay == 0.0f)
+        return;
+    const unsigned int shade {(BASE & 0xFFFFFF00) | static_cast<unsigned int>(255 * stay)};
     if (mPicture) {
         // the picture runs out to the left and downwards
         const float x {ART_X * s}, h {ART_H * s};
         renderer->setMatrix(trans);
-        renderer->drawRect(0.0f, 0.0f, mSize.x, mSize.y, BASE, BASE);
+        renderer->drawRect(0.0f, 0.0f, mSize.x, mSize.y, shade, shade);
+        mPicture->setOpacity(stay);
         mPicture->render(trans);
         renderer->setMatrix(trans);
         renderer->drawRect(x, 0.0f, mSize.x - x, h, BASE & 0xFFFFFF20, BASE & 0xFFFFFF20);
-        renderer->drawRect(x - s, 0.0f, 420 * s, h, BASE, BASE & 0xFFFFFF00, true);
-        renderer->drawRect(x, 250 * s, mSize.x - x, h - 249 * s, BASE & 0xFFFFFF00, BASE);
+        renderer->drawRect(x - s, 0.0f, 420 * s, h, shade, BASE & 0xFFFFFF00, true);
+        renderer->drawRect(x, 250 * s, mSize.x - x, h - 249 * s, BASE & 0xFFFFFF00, shade);
     }
     const float left {48 * s};
+    renderer->pushClipRect(glm::ivec2 {0, static_cast<int>(88 * s * mDown)}, glm::ivec2 {static_cast<int>(mSize.x), static_cast<int>(mSize.y)});
     text(trans, !mHero ? "TeknoArcade" : mPlayed ? _("Continue Playing") : _("Try This One"), 17 * s,
-         FONT_BOLD, 0xFFB9A3FF, left, 144 * s);
+         FONT_BOLD, 0xFFB9A3FF, left, 144 * s - up);
     const bool wide {Font::get(62 * s, FONT_BOLD)->sizeText(mName).x > 700 * s};
     const float size {(wide ? 38 : 62) * s};
     const auto big = Font::get(size, FONT_BOLD);
     text(trans, fitText(big, mName, 760 * s), size, FONT_BOLD, 0xFFFFFFFF, left,
-         214 * s - big->getHeight(1.5f) / 2);
-    text(trans, mFacts, 18 * s, FONT_REG, SOFT, left, 256 * s);
+         214 * s - up - big->getHeight(1.5f) / 2);
+    text(trans, mFacts, 18 * s, FONT_REG, SOFT, left, 256 * s - up);
 
     // Play is always the colored one; the highlighted one has the white ring
-    const float y {303 * s}, h {54 * s};
+    const float y {303 * s - up}, h {54 * s};
     float x {left};
     auto button = [&](int i, const std::string& mark, const std::string& label, bool round) {
         const auto font = Font::get(20 * s, FONT_BOLD);
@@ -662,39 +726,85 @@ void GuiHome::renderHero(const glm::mat4& trans)
     };
     if (!mHero) {
         button(0, "folder", _("Add Games"), false);
-        return;
     }
-    button(0, "play", _("Play"), false);
-    button(1, "", _("Details"), false);
-    button(2, "shuffle", _("Surprise Me"), true);
-    button(3, "people", _("Two-Player Pick"), true);
+    else {
+        button(0, "play", _("Play"), false);
+        button(1, "", _("Details"), false);
+        button(2, "shuffle", _("Surprise Me"), true);
+        button(3, "people", _("Two-Player Pick"), true);
+    }
+    renderer->popClipRect();
 }
 
-void GuiHome::renderRow(const glm::mat4& trans)
+void GuiHome::renderRow(const glm::mat4& trans, int r)
 {
-    const float s {mScale}, step {164 * s};
-    text(trans, mRowTitle, 19 * s, FONT_BOLD, 0xFFFFFFFF, 48 * s, 398 * s);
-    const bool here {mZone == Zone::ROW};
-    const float grown {here ? 20 * s * mGrow : 0.0f};
-    for (int i {std::max(0, static_cast<int>(mScroll) - 1)}; i < static_cast<int>(mRow.size()); ++i) {
-        const bool on {here && i == mGame};
-        const float x {48 * s + (i - mScroll) * step + (i > mGame ? grown : 0.0f)};
-        if (x > mSize.x)
-            break;
-        const float w {146 * s + (on ? grown : 0.0f)}, h {w * 4 / 3};
-        const float y {(on ? 450 * s - grown * 0.6f : 450 * s)};
+    const float s {mScale};
+    Row& row {mRows[r]};
+    const bool two {mRows.size() > 1}, here {mZone == Zone::ROW && mRow == r};
+    const float width {(two ? 124 + 22 * mDown : 146) * s}, step {width + 18 * s};
+    const float top {(!two ? 398 : r == 0 ? 340 - 236 * mDown : 574 - 198 * mDown) * s}, y0 {top + (two ? 40 : 52) * s};
+    const float end {two && mDown < 1.0f ? 655 * s : mSize.y}; // the favorites are cut off until they are gone to
+    const int count {static_cast<int>(row.games.size())};
+    float x {48 * s};
+    if (row.system == "favorites") {
+        icon(trans, "heart", x, top + 4 * s, 20 * s, 0xFFFFFFFF);
+        x += 29 * s;
+    }
+    text(trans, row.title, 19 * s, FONT_BOLD, 0xFFFFFFFF, x, top);
+    if (!row.system.empty()) {
+        const std::string all {_("View All")};
+        const auto font = Font::get(15 * s, FONT_BOLD);
+        const float w {font->sizeText(all).x + 48 * s}, left {mSize.x - 48 * s - w};
+        const bool on {here && row.at == count};
         if (on)
-            ring(trans, x, y, w, h, s);
-        mCovers.try_emplace(i, mRow[i]).first->second.render(trans, x, y, w);
-        mWindow->addHit(trans, x, y, w, h, [this, i] {
-            if (mZone == Zone::ROW && mGame == i) {
-                accept(); // the second tap plays it
-                return;
-            }
+            roundRect(trans, left - 3 * s, top - 5 * s, w + 6 * s, 38 * s, 0xFFFFFFFF, 0xFFFFFFFF, false, 19 * s);
+        roundRect(trans, left, top - 2 * s, w, 32 * s, on ? GRAD_A : 0x322E46FF, on ? GRAD_B : 0x322E46FF, true, 16 * s);
+        text(trans, all, 15 * s, FONT_BOLD, 0xFFFFFFFF, left + 17 * s, top + 14 * s - font->getHeight(1.5f) / 2);
+        icon(trans, "chevron_right", left + w - 29 * s, top + 5 * s, 18 * s, 0xFFFFFFFF);
+        mWindow->addHit(trans, left, top - 2 * s, w, 32 * s, [this, r, count] {
             mZone = Zone::ROW;
-            chooseInRow(i);
-            updateHelpPrompts();
+            mRow = r;
+            mRows[r].at = count;
+            viewAll();
         });
+    }
+
+    const float grown {here ? 20 * s * mGrow : 0.0f};
+    if (end < mSize.y)
+        Renderer::getInstance()->pushClipRect(glm::ivec2 {0, 0}, glm::ivec2 {static_cast<int>(mSize.x), static_cast<int>(end)});
+    for (int i {std::max(0, static_cast<int>(row.scroll) - 1)}; i < count; ++i) {
+        const bool on {here && i == row.at};
+        const float left {48 * s + (i - row.scroll) * step + (i > row.at ? grown : 0.0f)};
+        if (left > mSize.x)
+            break;
+        const float w {width + (on ? grown : 0.0f)}, h {w * 4 / 3};
+        const float y {on ? y0 - grown * (two ? 0.25f : 0.6f) : y0};
+        if (on)
+            ring(trans, left, y, w, h, s);
+        row.covers.try_emplace(i, row.games[i]).first->second.render(trans, left, y, w);
+        mWindow->addHit(
+            trans, left, y, w, h,
+            [this, r, i] {
+                if (mZone == Zone::ROW && mRow == r && mRows[r].at == i) {
+                    accept(); // the second tap plays it
+                    return;
+                }
+                if (mRow != r)
+                    mGrow = 0.0f;
+                mZone = Zone::ROW;
+                mRow = r;
+                chooseInRow(i);
+                updateHelpPrompts();
+            },
+            nullptr, {0.0f, 0.0f, mSize.x, end});
+    }
+    if (end < mSize.y) {
+        Renderer::getInstance()->popClipRect();
+        if (r == 1) {
+            Renderer::getInstance()->setMatrix(trans);
+            Renderer::getInstance()->drawRect(0.0f, 600 * s, mSize.x, 55 * s, BASE & 0xFFFFFF00,
+                                              (BASE & 0xFFFFFF00) | static_cast<unsigned int>(230 * (1.0f - mDown)));
+        }
     }
 }
 
@@ -704,7 +814,7 @@ std::vector<HelpPrompt> GuiHome::getHelpPrompts()
     if (mZone == Zone::TABS)
         return {HelpPrompt("a", navHint(mTab)),
                 HelpPrompt("lr", _("system")), HelpPrompt("start", _("quick settings"))};
-    if (!mHero || (mZone == Zone::HERO && mButton > 0))
+    if (!chosen() || (mZone == Zone::HERO && mButton > 0))
         prompts.push_back(HelpPrompt("a", _("open")));
     else
         prompts.push_back(HelpPrompt("a", _("play")));
