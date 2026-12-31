@@ -22,6 +22,7 @@
 #include "guis/GuiGamePages.h"
 #include "guis/GuiMsgBox.h"
 #include "guis/GuiPicturePicker.h"
+#include "guis/GuiProfile.h"
 #include "guis/GuiSettingsPages.h"
 #include "guis/GuiTeknoArcade.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
@@ -966,7 +967,7 @@ void GuiWhosPlaying::accept()
     const Place& place {mPlaces[mCursor]};
     sound(SELECTSOUND);
     if (mOnEdit) {
-        GuiTeknoArcade::open("players/" + place.player.id);
+        mWindow->pushGui(new GuiProfile(place.player.id));
         return;
     }
     if (place.add) {
@@ -1019,7 +1020,7 @@ bool GuiWhosPlaying::input(InputConfig* config, Input input)
     else if (config->isMappedTo("a", input))
         accept();
     else if (config->isMappedTo("x", input) && !mPlaces[mCursor].player.id.empty())
-        GuiTeknoArcade::open("players/" + mPlaces[mCursor].player.id);
+        mWindow->pushGui(new GuiProfile(mPlaces[mCursor].player.id));
     return true;
 }
 
@@ -1103,9 +1104,9 @@ void GuiWhosPlaying::render(const glm::mat4& parentTrans)
 
 std::vector<HelpPrompt> GuiWhosPlaying::getHelpPrompts()
 {
-    std::vector<HelpPrompt> prompts {HelpPrompt("a", mOnEdit ? _("edit profile") : mPlaces[mCursor].add ? _("add") : _("choose"))};
+    std::vector<HelpPrompt> prompts {HelpPrompt("a", mOnEdit ? _("profile") : mPlaces[mCursor].add ? _("add") : _("choose"))};
     if (canEdit() && !mOnEdit)
-        prompts.push_back(HelpPrompt("x", _("edit profile")));
+        prompts.push_back(HelpPrompt("x", _("profile")));
     prompts.push_back(HelpPrompt("b", _("back")));
     return prompts;
 }

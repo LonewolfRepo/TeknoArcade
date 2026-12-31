@@ -24,28 +24,26 @@ using namespace GamePages;
 namespace
 {
     const int SHOWN {5}; // downloads in the chooser
-
-    // The lists are read again, which closes every page, the asking one too (so these are copies); then the
-    // new game's own screen opens.
-    void openNew(const std::string system, const std::string path)
-    {
-        Window* window {Window::getInstance()};
-        while (window->peekGui() != ViewController::getInstance())
-            delete window->peekGui(); // each takes itself off the window
-        ViewController::getInstance()->rescanROMDirectory();
-        if (SystemData::sStartupExitSignal || SystemData::sSystemVector.empty())
-            return;
-        GuiHome::open();
-        const std::string file {Utils::FileSystem::getFileName(path)};
-        for (SystemData* data : SystemData::sSystemVector)
-            if (!data->isCollection() && data->getName() == system)
-                for (FileData* game : data->getRootFolder()->getFilesRecursive(GAME))
-                    if (Utils::FileSystem::getFileName(game->getPath()) == file) {
-                        window->pushGui(new GuiGameDetails(game));
-                        return;
-                    }
-    }
 } // namespace
+
+void GuiGetGame::openNew(const std::string system, const std::string path)
+{
+    Window* window {Window::getInstance()};
+    while (window->peekGui() != ViewController::getInstance())
+        delete window->peekGui(); // each takes itself off the window
+    ViewController::getInstance()->rescanROMDirectory();
+    if (SystemData::sStartupExitSignal || SystemData::sSystemVector.empty())
+        return;
+    GuiHome::open();
+    const std::string file {Utils::FileSystem::getFileName(path)};
+    for (SystemData* data : SystemData::sSystemVector)
+        if (!data->isCollection() && data->getName() == system)
+            for (FileData* game : data->getRootFolder()->getFilesRecursive(GAME))
+                if (Utils::FileSystem::getFileName(game->getPath()) == file) {
+                    window->pushGui(new GuiGameDetails(game));
+                    return;
+                }
+}
 
 GuiGetGame::GuiGetGame(const Titles::Title& title)
     : mScale {Renderer::getScreenHeight() / 720.0f}
@@ -77,7 +75,8 @@ void GuiGetGame::ask(Action job, const std::string& json)
 void GuiGetGame::get(int offer)
 {
     mChoosing = false;
-    mMessage = _("Checking the file and adding the game comes next.");
+    if (mTitle.store.empty())
+        mMessage = _("Checking the file and adding the game comes next.");
     ask(Action::GET, "\"do\":\"get\",\"value\":" + GuiTeknoArcade::quote(mOffers[offer].key));
 }
 
@@ -156,6 +155,8 @@ void GuiGetGame::update(int deltaTime)
                 for (auto& entry : more["downloads"].GetArray())
                     mOffers.push_back({Titles::text(entry, "key"), Titles::text(entry, "name"), Titles::text(entry, "from"),
                                        Titles::text(entry, "size")});
+            if (mTitle.system == "pc" && !mOffers.empty()) // PC games come only from the user's stores
+                mTitle.store = mOffers[0].from;
             if (!mOffers.empty() && mCursor > 0)
                 ++mCursor; // More moved
         }
@@ -220,7 +221,9 @@ void GuiGetGame::renderChooser(const glm::mat4& trans)
             },
             [this, i] { mPick = i; });
     }
-    text(trans, _("TeknoArcade checks the file and puts it in your library."), 14.5f * s, FONT_REG, DIM, x + 28 * s, y + h - 40 * s);
+    text(trans, mTitle.store.empty() ? _("TeknoArcade checks the file and puts it in your library.") :
+                                       _("The game is in your library once the store has it ready."),
+         14.5f * s, FONT_REG, DIM, x + 28 * s, y + h - 40 * s);
 }
 
 void GuiGetGame::render(const glm::mat4& parentTrans)
@@ -251,7 +254,7 @@ void GuiGetGame::render(const glm::mat4& parentTrans)
         const Action action {all[i]};
         const bool on {i == mCursor && !mChoosing}, busy {mDoing != nullptr && mJob == action};
         const std::string mark {busy ? "timer" : action == Action::GET ? "download" : action == Action::LOOK ? "search" : "folder"};
-        const std::string label {action == Action::GET ? _("Get This Game") : action == Action::LOOK ? _("Look For It") : _("Add My Copy")};
+        const std::string label {action == Action::GET ? (mTitle.store.empty() ? _("Get This Game") : _("Install It")) : action == Action::LOOK ? _("Look For It") : _("Add My Copy")};
         auto click = [this, i] {
             sound(SELECTSOUND);
             mCursor = i;
@@ -278,7 +281,7 @@ void GuiGetGame::render(const glm::mat4& parentTrans)
             const float left {56 * s}, y {466 * s}, w {250 * s}, h {70 * s};
             std::string under {mAsked != nullptr ? _("Asking Your Addons...") : _("Not In Your Library Yet")};
             if (busy)
-                under = action == Action::GET ? _("Downloading...") : _("One Moment...");
+                under = action == Action::GET ? (mTitle.store.empty() ? _("Downloading...") : _("Opening The Store...")) : _("One Moment...");
             else if (action == Action::LOOK)
                 under = _("Once It Is In The Folder");
             else if (mOffers.size() > 1)

@@ -51,6 +51,13 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
   on until the menu closes. Lists are chips in Library, after Favorites. B1 still switches Favorite.
 - Achievements (GuiAchievements): TeknoArcade's achievements.py answers for one game (page `romcheevos/<path>`); the
   button beside More only appears for a game that has them.
+- Layouts (Settings > Menu & Theme > Layout): Showcase, Big Wall, Arcade List and Carousel are the theme's variants, Cover
+  Size its font sizes and Corners its color schemes, so ES-DE keeps and applies them. Leaving Settings builds the lists again.
+- Discs (GuiDiscs): the discs of one copy are one version, and Play asks which disc to start with; TeknoArcade's discs.py
+  (`romdiscs/<path>`) writes where RetroArch starts.
+- Stores: owned games on Discover carry their store's badge and Install It opens the store's app (GuiGetGame).
+- Which Game Is It? (GuiWhichGame, page `library/match`): files TeknoArcade isn't sure about, from Library Check-Up.
+- A page row's icon must exist in resources/graphics/teknoarcade; an unknown one becomes the gear.
 - System logos (resources/graphics/teknoarcade/systems, from linear-es-de, MIT) are on the tabs, in the
   details and on tiles without a cover. A system without a logo keeps its name.
 - ES-DE's upper case labels are shown Every Word Capitalized: caseLabel() in LocalizationUtil.cpp.
@@ -71,6 +78,8 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
 - Menu themes (addons, TeknoArcade's themes.py): players/themes.json has the colors and picture of everyone's and
   each player's. GamePages::applyTheme turns the pages' own colors into them for all of Renderer::drawRect
   (Renderer::sColors); a new dark color on a page goes in its list. GamePages::background draws the picture.
+- Profile (GuiProfile, the pencil on Who's Playing?): hours in all and in each month (`players/history-<id>.json`, counted
+  when a game ends), games played, achievements (`profile/<id>`) and the most played games.
 - Two-Player Pick: each player picks a game on the same controls, the wheel chooses one.
 - Players (Players.cpp): each has their own favorites, play time and last played games, in the app data folder's
   players/<id>.json; the gamelist.xml files hold the current player's. Without players nothing is different, the

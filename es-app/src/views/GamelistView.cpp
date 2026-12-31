@@ -481,10 +481,13 @@ void GamelistView::render(const glm::mat4& parentTrans)
     };
 
     clipRectFunc();
+    // the Library's layouts (the theme's variants): covers over the whole width have no card
+    const bool wide {mGrid != nullptr && mGrid->getSize().x > mSize.x * 0.8f};
     if (GamePages::active()) {
         GamePages::background(trans, mSize);
         const float s {mSize.y / 720.0f};
-        GamePages::card(trans, 856 * s, 92 * s, 376 * s, 560 * s);
+        if (mCarousel == nullptr && !wide)
+            GamePages::card(trans, 856 * s, 92 * s, 376 * s, 560 * s);
     }
 
     const ViewController::State viewState {ViewController::getInstance()->getState()};
@@ -582,9 +585,11 @@ void GamelistView::render(const glm::mat4& parentTrans)
             sNavItem = item;
             updateHelpPrompts();
         });
-    if (GamePages::active() && getCursor() != nullptr && getCursor()->getType() == GAME)
-        GamePages::renderFacts(trans, getCursor(), mSize.x * 0.815625f, mSize.y * 0.329f,
-                               mSize.x * 0.264f);
+    if (GamePages::active() && !wide && getCursor() != nullptr && getCursor()->getType() == GAME) {
+        const bool under {mCarousel != nullptr};
+        GamePages::renderFacts(trans, getCursor(), mSize.x * (under ? 0.5f : 0.815625f),
+                               mSize.y * (under ? 0.793f : 0.329f), mSize.x * (under ? 0.5f : 0.264f));
+    }
 
     mRenderer->popClipRect();
 }
@@ -1224,7 +1229,7 @@ void GamelistView::updateView(const CursorState& state)
         if (GamePages::active() && file->getType() == GAME) {
             for (auto& text : mTextComponents) {
                 if (text->getThemeMetadata() == "name")
-                    text->setValue(file->getMarqueePath().empty() ? GamePages::title(file) : "");
+                    text->setValue(!mTheme->getElement("gamelist", "image_logo", "image") || file->getMarqueePath().empty() ? GamePages::title(file) : "");
                 else if (text->getThemeMetadata() == "sourceSystemFullname")
                     text->setValue(""); // drawn in render(), with the system's logo
             }

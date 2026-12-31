@@ -13,6 +13,7 @@
 #include "AudioManager.h"
 #include "CollectionSystemsManager.h"
 #include "FileFilterIndex.h"
+#include "Players.h"
 #include "FileSorts.h"
 #include "Log.h"
 #include "MameNames.h"
@@ -185,6 +186,7 @@ void FileData::setPlayMetadata(const bool writeMetadata)
 
             gameToUpdate->metadata.set(
                 "playtime", std::to_string(static_cast<long long>(prevPlayTime + playTime)));
+            Players::played(playTime);
         }
     }
     else {

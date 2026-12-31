@@ -18,6 +18,7 @@
 #include "guis/GuiGamePages.h"
 #include "utils/FileSystemUtil.h"
 #include "utils/StringUtil.h"
+#include "utils/TimeUtil.h"
 #include "views/ViewController.h"
 
 #include <rapidjson/document.h>
@@ -141,6 +142,8 @@ namespace
             p.AddMember("own_saves", player.ownSaves, alloc);
             if (player.picture == Players::OWN)
                 p.AddMember("file", str(player.file), alloc);
+            if (!player.about.empty())
+                p.AddMember("about", str(player.about), alloc);
             players.PushBack(p, alloc);
         }
         doc.AddMember("players", players, alloc);
@@ -166,7 +169,7 @@ namespace
                 sPlayers.push_back({id, text(p, "name"), picture,
                                     p.HasMember("own_saves") && p["own_saves"].IsBool() &&
                                         p["own_saves"].GetBool(),
-                                    file});
+                                    file, text(p, "about")});
             }
         sCurrent = text(doc, "current");
         sAsk = !doc.HasMember("ask") || !doc["ask"].IsBool() || doc["ask"].GetBool();
@@ -398,6 +401,21 @@ namespace Players
     bool readFile(const std::string& name, rapidjson::Document& doc) { return read(name, doc); }
 
     void writeFile(const std::string& name, const rapidjson::Document& doc) { write(name, doc); }
+
+    void played(long long seconds)
+    {
+        rapidjson::Document doc;
+        if (sCurrent.empty() || seconds <= 0 || !read("history-" + sCurrent, doc))
+            return;
+        // shortcut: a game played past midnight on a month's last day counts in the month it ended
+        const std::string month {Utils::Time::timeToString(Utils::Time::now(), "%Y-%m")};
+        auto& alloc = doc.GetAllocator();
+        if (doc.HasMember(month.c_str()) && doc[month.c_str()].IsInt64())
+            seconds += doc[month.c_str()].GetInt64();
+        doc.RemoveMember(month.c_str());
+        doc.AddMember(rapidjson::Value {month.c_str(), alloc}, rapidjson::Value {static_cast<int64_t>(seconds)}, alloc);
+        write("history-" + sCurrent, doc);
+    }
 
     long long playTime(const Player& player)
     {

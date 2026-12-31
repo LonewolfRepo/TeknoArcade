@@ -48,6 +48,7 @@ public:
 
     void addEntry(Entry& entry, const std::shared_ptr<ThemeData>& theme = nullptr);
 
+    Entry& getEntry(int index) { return mEntries.at(index); }
     bool input(InputConfig* config, Input input) override;
     void update(int deltaTime) override;
     void render(const glm::mat4& parentTrans) override;

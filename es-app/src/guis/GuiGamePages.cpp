@@ -19,6 +19,7 @@
 #include "Sound.h"
 #include "Window.h"
 #include "guis/GuiAchievements.h"
+#include "guis/GuiDiscs.h"
 #include "guis/GuiLists.h"
 #include "guis/GuiMore.h"
 #include "guis/GuiTeknoArcade.h"
@@ -438,7 +439,7 @@ namespace GamePages
             const std::string maker {developer == "unknown" ? "" : developer};
             const float room {width - (logo == nullptr ? 0.0f : logo->getSize().x + gap) -
                               (stars.empty() ? 0.0f : starsWidth + gap) -
-                              font->sizeText(line + (count.empty() ? "" : DOT + count) + DOT).x};
+                              font->sizeText(line + (count.empty() ? "" : DOT + count) + (line.empty() ? "" : DOT)).x};
             add(maker.empty() ? "" : fitText(font, maker, room));
             add(count);
             lineWidth = line.empty() ? 0.0f : font->sizeText(line).x;
@@ -709,6 +710,18 @@ namespace GamePages
         for (FileData* file : source->getSystem()->getRootFolder()->getFilesRecursive(GAME))
             if (file == source || nameKey(file) == key)
                 all.push_back(file);
+        // the discs of one copy are one version: its playlist, else the disc asked for, else the first
+        std::map<std::string, FileData*> copies;
+        for (FileData* file : all) {
+            FileData*& kept {copies[Discs::whole(file)]};
+            if (kept == nullptr || (Discs::isDisc(kept) && (!Discs::isDisc(file) || file == source)))
+                kept = file;
+        }
+        all.erase(std::remove_if(all.begin(), all.end(),
+                                 [&copies](FileData* file) {
+                                     return Discs::isDisc(file) && copies[Discs::whole(file)] != file;
+                                 }),
+                  all.end());
         return all;
     }
 
@@ -743,6 +756,8 @@ namespace GamePages
         std::vector<FileData*> out;
         std::map<std::string, size_t> places;
         auto better = [](FileData* a, FileData* b) {
+            if (const bool disc {Discs::isDisc(a)}; disc != Discs::isDisc(b)) // all of its discs before one of them
+                return !disc;
             if (a->getFavorite() != b->getFavorite())
                 return a->getFavorite();
             const std::string& lastA {a->getSourceFileData()->metadata.get("lastplayed")};
@@ -773,7 +788,7 @@ namespace GamePages
                 continue;
             }
             FileData* shown {out[place->second]};
-            const int count {counts[shown] + 1};
+            const int count {counts[shown] + (Discs::isDisc(file) || Discs::isDisc(shown) ? 0 : 1)};
             if (better(file, shown)) {
                 out[place->second] = file;
                 counts.erase(shown);
@@ -805,6 +820,10 @@ GuiGameDetails::GuiGameDetails(FileData* game)
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
     mVersion = std::find(mVersions.cbegin(), mVersions.cend(), game->getSourceFileData()) -
                mVersions.cbegin();
+    if (mVersion == mVersions.size()) // one of the discs of a playlist
+        for (mVersion = 0; mVersion + 1 < mVersions.size() &&
+                           Discs::whole(mVersions[mVersion]) != Discs::whole(game);)
+            ++mVersion;
     mButtons = {{Action::PLAY, "play", _("Play")}, {Action::LISTS, "label", _("My Lists")}};
     if (!Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
         mButtons.push_back({Action::SETTINGS, "tune", _("Settings")});

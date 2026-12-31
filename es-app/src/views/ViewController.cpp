@@ -28,6 +28,7 @@
 #include "animations/Animation.h"
 #include "animations/LambdaAnimation.h"
 #include "animations/MoveCameraAnimation.h"
+#include "guis/GuiDiscs.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiHome.h"
 #include "guis/GuiSettingsPages.h"
@@ -830,7 +831,7 @@ void ViewController::triggerGameLaunch(FileData* game, bool ready)
         GuiTeknoArcade::open("");
         return;
     }
-    if (!ready && GuiHowToPlay::before(game))
+    if (!ready && (GuiDiscs::before(game) || GuiHowToPlay::before(game)))
         return;
     mGameToLaunch = game;
     mWindow->setBlockInput(true);

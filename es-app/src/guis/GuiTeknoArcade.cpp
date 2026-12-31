@@ -32,8 +32,10 @@
 #include "guis/GuiMsgBox.h"
 #include "guis/GuiPicturePicker.h"
 #include "guis/GuiScraperMulti.h"
+#include "guis/GuiWhichGame.h"
 #include "guis/GuiSettingsPages.h"
 #include "guis/GuiTextEditKeyboardPopup.h"
+#include "resources/ResourceManager.h"
 #include "utils/FileSystemUtil.h"
 #include "utils/PlatformUtil.h"
 #include "utils/StringUtil.h"
@@ -290,7 +292,9 @@ namespace
             if (icon.substr(7) == Players::OWN)
                 return ":/graphics/teknoarcade/face.svg";
         }
-        return ":/graphics/teknoarcade/" + (icon.empty() ? std::string {"settings"} : icon) + ".svg";
+        // TeknoArcade may know a newer icon than this menu has, and a picture that isn't there ends the program
+        const std::string path {":/graphics/teknoarcade/" + icon + ".svg"};
+        return !icon.empty() && ResourceManager::getInstance().fileExists(path) ? path : ":/graphics/teknoarcade/settings.svg";
     }
 
     std::map<std::string, std::string> panelOf(const rapidjson::Value& obj)
@@ -306,12 +310,17 @@ namespace
     // The menu's own settings, kept in its es_settings.xml and not by TeknoArcade: rows whose id
     // is "menu:" and the setting's name, added to TeknoArcade's pages.
     const std::string OWN_ROW {"menu:"};
+    bool sNewLayout {false}; // the game lists are built again once Settings closes
 
     void saveOwnRow(const std::string& id, const std::string& value)
     {
         const std::string name {id.substr(OWN_ROW.size())};
         auto settings = Settings::getInstance();
-        if (name == "DisplayClock" || name == "NavigationSounds" ||
+        if (Utils::String::startsWith(name, "Theme")) { // the Library's layout
+            sNewLayout = sNewLayout || settings->getString(name) != value;
+            settings->setString(name, value);
+        }
+        else if (name == "DisplayClock" || name == "NavigationSounds" ||
             name == "ScraperUseAccountScreenScraper")
             settings->setBool(name, value == "true");
         else if (name == "ScreensaverType" || name == "HomePicture" || Utils::String::startsWith(name, "Scraper"))
@@ -319,6 +328,39 @@ namespace
         else
             settings->setInt(name, std::atoi(value.c_str()));
         settings->saveFile();
+    }
+
+    // a small drawing of the Library in one of its layouts, 168 by 94.5
+    void renderLayout(const glm::mat4& trans, const std::string& layout, float x, float y, float s)
+    {
+        roundRect(trans, x, y, 168 * s, 94.5f * s, 0x2B2145FF, 0x14121CFF, false, 8 * s);
+        auto box = [&](float bx, float by, float w, float h, bool lit) {
+            const unsigned int color {lit ? 0x8E44D9FF : 0xFFFFFF50};
+            roundRect(trans, x + bx * s, y + by * s, w * s, h * s, color, color, false, std::min(2.5f, h / 2) * s);
+        };
+        box(60, 5, 48, 4, false);
+        if (layout == "wall")
+            for (int i {0}; i < 27; ++i)
+                box(12 + (i % 9) * 16.2f, 15 + (i / 9) * 25.0f, 14, 22, i == 0);
+        else if (layout == "carousel")
+            for (int i {-2}; i <= 2; ++i) {
+                const float h {i == 0 ? 60.0f : i * i == 1 ? 46.0f : 34.0f}, w {h * 0.73f};
+                box(84 + i * (i * i == 1 ? 38.0f : 31.5f) - w / 2, 47 - h / 2, w, h, i == 0);
+            }
+        else {
+            if (layout == "list")
+                for (int i {0}; i < 7; ++i)
+                    box(12, 15 + i * 10.6f, 88, 7.5f, i == 1);
+            else
+                for (int i {0}; i < 15; ++i)
+                    box(12 + (i % 5) * 18.0f, 15 + (i / 5) * 25.0f, 15.5f, 22, i == 0);
+            box(108, 15, 48, 5, false);
+            box(108, 24, 48, 34, false);
+            box(108, 62, 48, 4, false);
+            box(108, 70, 34, 4, false);
+        }
+        if (layout == "carousel")
+            box(62, 84, 44, 4, false);
     }
 
     struct PanelButton {
@@ -360,13 +402,17 @@ std::string GuiTeknoArcade::ownRows(const std::string& page)
     };
     auto choice = [&](const char* name, const std::string& label, const std::string& help,
                       const char* icon, const std::string& value,
-                      std::vector<std::pair<std::string, std::string>> choices) {
+                      std::vector<std::pair<std::string, std::string>> choices, bool pictures = false) {
         if (std::none_of(choices.cbegin(), choices.cend(),
                          [&](auto& c) { return c.first == value; }))
             choices.push_back({value, value}); // typed into the settings file: shown, not lost
         start(OWN_ROW + name, "choice", label, help, icon);
         json.Key("value");
         json.String(value.c_str());
+        if (pictures) {
+            json.Key("pictures");
+            json.Bool(true);
+        }
         json.Key("choices");
         json.StartArray();
         for (auto& [id, shown] : choices) {
@@ -410,6 +456,22 @@ std::string GuiTeknoArcade::ownRows(const std::string& page)
                 {"black", _("A Black Screen")},
                 {"slideshow", _("Game Pictures")},
                 {"video", _("Game Videos")}});
+    }
+    else if (page == "menu/layout") {
+        // the theme's own names; one kept from another theme counts as the usual one
+        auto themed = [&](const char* name, const std::string& label, const std::string& help, const char* icon,
+                          const std::vector<std::pair<std::string, std::string>>& choices, size_t usual, bool pictures) {
+            const std::string kept {settings->getString(name)};
+            const bool known {std::any_of(choices.cbegin(), choices.cend(), [&](auto& c) { return c.first == kept; })};
+            choice(name, label, help, icon, known ? kept : choices[usual].first, choices, pictures);
+        };
+        themed("ThemeVariant", _("Library Layout"), _("How the Library shows your games"), "image",
+               {{"showcase", _("Showcase")}, {"wall", _("Big Wall")}, {"list", _("Arcade List")}, {"carousel", _("Carousel")}}, 0, true);
+        header("h-any", _("With Any Layout"));
+        themed("ThemeFontSize", _("Cover Size"), _("How large the Library's covers are, or the names in Arcade List"), "image",
+               {{"small", _("Small")}, {"medium", _("Medium")}, {"large", _("Large")}}, 1, false);
+        themed("ThemeColorScheme", _("Corners"), _("Of the Library's covers"), "image",
+               {{"round", _("Round")}, {"square", _("Square")}}, 0, false);
     }
     else if (page == "display") {
         header("h-screen", _("Screen"));
@@ -569,6 +631,8 @@ void GuiTeknoArcade::open(const std::string& page, const std::string& row)
         else if (page.rfind("romaddons/", 0) == 0 ||
                  (page.rfind("addons/game/", 0) == 0 && page.find('/', 12) == std::string::npos))
             own = new GuiPatches(page);
+        else if (page == "library/match")
+            own = new GuiWhichGame();
         if (own != nullptr) {
             sStale = true;
             window->pushGui(own);
@@ -666,6 +730,10 @@ void GuiTeknoArcade::leaveSection()
         Players::reload();
     if (Utils::String::startsWith(mPage, "library/checkup"))
         GamePages::readHidden();
+    if (sNewLayout) {
+        sNewLayout = false;
+        ViewController::getInstance()->reloadAll();
+    }
 }
 
 // ---- the sections ---------------------------------------------------------------------------
@@ -1892,7 +1960,10 @@ void GuiTeknoArcade::renderPictures(const glm::mat4& trans, Row& row, float x, f
             roundRect(trans, tx - edge, ty - edge, tw + 2 * edge, th + 2 * edge, color, color, false, 13 * s);
             roundRect(trans, tx - 3 * s, ty - 3 * s, tw + 6 * s, th + 6 * s, 0x1C1A26FF, 0x1C1A26FF, false, 10 * s);
         }
-        renderGame(trans, row.choices[i].first, tx, ty, tw, th);
+        if (row.id == "menu:ThemeVariant")
+            renderLayout(trans, row.choices[i].first, tx, ty, s);
+        else
+            renderGame(trans, row.choices[i].first, tx, ty, tw, th);
         GamePages::text(trans, row.choices[i].second, 17 * s, chosen ? FONT_BOLD : FONT_REG,
                         chosen ? 0xFFFFFFFF : DIM, tx + tw / 2, y + 150 * s, 0.5f);
         mWindow->addHit(trans, tx, ty, tw, th + 30 * s, [this, i, id = row.id] {

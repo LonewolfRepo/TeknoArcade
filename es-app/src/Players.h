@@ -25,6 +25,7 @@ namespace Players
         std::string id, name, picture; // id "": the guest
         bool ownSaves {false};
         std::string file; // the image, when picture is OWN
+        std::string about; // a line for their profile
     };
     const size_t MAX {8};
     const std::string OWN {"own"}; // the picture is an image on this computer
@@ -51,6 +52,7 @@ namespace Players
     // a file of theirs in players/: {} for one that isn't there, false for one that can't be read
     bool readFile(const std::string& name, rapidjson::Document& doc);
     void writeFile(const std::string& name, const rapidjson::Document& doc);
+    void played(long long seconds); // the current player's history, by month
     long long playTime(const Player& player); // in seconds
     unsigned int color(const Player& player);
 } // namespace Players

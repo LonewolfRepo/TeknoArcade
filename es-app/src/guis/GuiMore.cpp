@@ -184,6 +184,7 @@ namespace Titles
         t.rating = text(from, "rating");
         t.maker = text(from, "maker");
         t.about = text(from, "about");
+        t.store = text(from, "store");
         if (from.IsObject() && from.HasMember("genres") && from["genres"].IsArray())
             for (auto& genre : from["genres"].GetArray())
                 if (genre.IsString())
@@ -220,7 +221,9 @@ namespace Titles
         }
         if (!badges)
             return;
-        if (!title.rating.empty())
+        if (!title.store.empty() && title.own == nullptr)
+            label(trans, title.store, x + 7 * s, y + 7 * s, false);
+        else if (!title.rating.empty())
             label(trans, title.rating, x + 7 * s, y + 7 * s, false, 0x12111AE0, 0xFFFFFFFF, "star");
         if (title.own != nullptr) {
             roundRect(trans, x + w - 32 * s, y + h - 32 * s, 25 * s, 25 * s, 0x2FA56CFF, 0x2FA56CFF, false, 12.5f * s);

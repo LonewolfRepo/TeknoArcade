@@ -17,6 +17,9 @@ class GuiGetGame : public GuiComponent
 {
 public:
     explicit GuiGetGame(const Titles::Title& title);
+    // The lists are read again, which closes every page, the asking one too (so these are copies); then the
+    // new game's own screen opens.
+    static void openNew(const std::string system, const std::string path);
 
     bool input(InputConfig* config, Input input) override;
     void update(int deltaTime) override;

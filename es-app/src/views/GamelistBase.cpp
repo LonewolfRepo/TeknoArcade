@@ -535,7 +535,7 @@ bool GamelistBase::input(InputConfig* config, Input input)
 
 bool GamelistBase::noFolders() const
 {
-    return GamePages::active() && mGrid != nullptr && !mRoot->getSystem()->isCollection() &&
+    return GamePages::active() && !mRoot->getSystem()->isCollection() &&
            !CollectionSystemsManager::getInstance()->isEditing();
 }
 
@@ -560,8 +560,9 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
     if (sFocus != Focus::GAMES && mWindow->isPointerPress())
         focus(Focus::GAMES); // the mouse and a finger go to the bar and the systems themselves
     if (sFocus == Focus::GAMES) {
-        if (!mWindow->isPointerPress() && config->isMappedLike("up", input) && mGrid != nullptr &&
-            !mPrimary->isScrolling() && mPrimary->getCursor() < mGrid->getColumnCount()) {
+        if (!mWindow->isPointerPress() && config->isMappedLike("up", input) && !mPrimary->isScrolling() &&
+            (mCarousel != nullptr ||
+             mPrimary->getCursor() < (mGrid != nullptr ? mGrid->getColumnCount() : 1))) {
             sNavItem = tab;
             GamePages::sound(SCROLLSOUND);
             focus(Focus::SYSTEMS);
@@ -654,10 +655,12 @@ void GamelistBase::relist()
 std::vector<FileData*> GamelistBase::listed()
 {
     std::vector<FileData*> games;
-    if (mGrid != nullptr)
-        for (int i {0}; i < mPrimary->size(); ++i)
-            if (FileData* game {mGrid->getEntry(i).object}; game->getType() == GAME)
-                games.push_back(game);
+    for (int i {0}; i < mPrimary->size(); ++i)
+        if (FileData* game {mGrid != nullptr     ? mGrid->getEntry(i).object :
+                            mCarousel != nullptr ? mCarousel->getEntry(i).object :
+                                                   mTextList->getEntry(i).object};
+            game->getType() == GAME)
+            games.push_back(game);
     return games;
 }
 
@@ -901,7 +904,7 @@ void GamelistBase::removeMedia(FileData* game)
 void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData* firstEntry)
 {
     // TeknoArcade: one tile for each game, whatever its number of copies.
-    const bool pages {GamePages::active() && mGrid != nullptr &&
+    const bool pages {GamePages::active() &&
                       !CollectionSystemsManager::getInstance()->isEditing()};
     std::map<FileData*, int> copies;
     std::map<SystemData*, std::shared_ptr<GuiComponent>> marks;
@@ -1020,6 +1023,9 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                     carouselEntry.data.defaultImagePath = defaultImage;
                 }
 
+                if (pages && (*it)->getType() == GAME)
+                    carouselEntry.name = GamePages::title(*it);
+
                 mCarousel->addEntry(carouselEntry, theme);
             }
             else if (mGrid != nullptr) {
@@ -1055,12 +1061,14 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                 if (pages && (*it)->getType() == GAME) {
                     using namespace TeknoArcadeStyle;
                     const float s {Renderer::getScreenHeight() / 720.0f};
+                    // the labels on small covers
+                    const float fit {std::clamp(mGrid->getTileSize().x / (112.0f * s), 0.72f, 1.0f)};
                     auto& data = mGrid->lastEntry().data;
                     data.tileColor = GamePages::tileColor(gridEntry.name);
                     SystemData* system {(*it)->getSourceFileData()->getSystem()};
                     auto& mark = marks[system]; // one for all of a system's tiles
                     if (mark == nullptr)
-                        mark = GamePages::systemLogo(system, {72 * s, 22 * s});
+                        mark = GamePages::systemLogo(system, {72 * s * fit, 22 * s * fit});
                     if (mark == nullptr)
                         mark = std::make_shared<TextComponent>(GamePages::systemLabel(system),
                                                                Font::get(11 * s, FONT_REG),
@@ -1077,12 +1085,12 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                         auto heart = std::make_shared<ImageComponent>();
                         heart->setLinearInterpolation(true);
                         heart->setImage(":/graphics/teknoarcade/heart_badge.svg");
-                        heart->setResize(28 * s, 28 * s);
+                        heart->setResize(28 * s * fit, 28 * s * fit);
                         data.heart = heart;
                     }
                     if (const int status {Lists::status(*it)}; status != Lists::NOT_SET) {
                         auto label = std::make_shared<TextComponent>(
-                            "  " + Lists::statusName(status) + "  ", Font::get(11.5f * s, FONT_BOLD), 0xFFFFFFFF, ALIGN_CENTER);
+                            "  " + Lists::statusName(status) + "  ", Font::get(11.5f * s * fit, FONT_BOLD), 0xFFFFFFFF, ALIGN_CENTER);
                         label->setBackgroundColor(Lists::statusColor(status));
                         label->setBackgroundCornerRadius(label->getSize().y / 2.0f);
                         label->setRenderBackground(true);
@@ -1091,7 +1099,7 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                     if (copies[*it] > 1) {
                         auto badge = std::make_shared<TextComponent>(
                             " " + std::to_string(copies[*it]) + " " + _("Versions") + " ",
-                            Font::get(11 * s, FONT_REG), 0xFFFFFFFF, ALIGN_CENTER);
+                            Font::get(11 * s * fit, FONT_REG), 0xFFFFFFFF, ALIGN_CENTER);
                         badge->setBackgroundColor(0x0D0C12DD);
                         badge->setBackgroundCornerRadius(6 * s);
                         badge->setRenderBackground(true);
@@ -1160,6 +1168,10 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
 
                 if (isCollection && mSystemNameSuffix)
                     nameSuffixFunc(it, name);
+
+                if (pages && (*it)->getType() == GAME)
+                    name = GamePages::title(*it) + ((*it)->getFavorite() ? "  \uF004" : "") +
+                           (copies[*it] > 1 ? "  (" + std::to_string(copies[*it]) + " " + _("Versions") + ")" : "");
 
                 textListEntry.name = name;
                 textListEntry.object = *it;

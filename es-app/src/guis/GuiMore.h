@@ -28,6 +28,7 @@ namespace Titles
     };
     struct Title {
         std::string system, label, logo, name, key, year, players, rating, maker, about;
+        std::string store; // the user owns it there
         std::vector<std::string> genres;
         Picture cover;
         FileData* own {nullptr}; // the user's copy

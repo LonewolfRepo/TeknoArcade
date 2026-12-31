@@ -114,7 +114,7 @@ GuiSettingsSearch::GuiSettingsSearch()
     if (known->HasMember("search"))
         for (auto& row : (*known)["search"].GetArray())
             add(row, str(row, "page"), str(row, "where"));
-    for (const char* page : {"menu", "display", "sound", "controls", "library/logos"}) {
+    for (const char* page : {"menu", "menu/layout", "display", "sound", "controls", "library/logos"}) {
         rapidjson::Document rows;
         rows.Parse(GuiTeknoArcade::ownRows(page).c_str());
         std::string where {_("Logos And Descriptions")};

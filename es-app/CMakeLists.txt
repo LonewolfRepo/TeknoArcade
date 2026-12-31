@@ -44,11 +44,14 @@ set(ES_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddons.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPatches.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPicturePicker.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiProfile.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Players.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Lists.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiLists.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAchievements.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiDiscs.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiWhichGame.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/TeknoArcadeStyle.h
 
     # Scrapers
@@ -100,11 +103,14 @@ set(ES_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAddons.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPatches.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiPicturePicker.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiProfile.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Players.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Lists.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiLists.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiAchievements.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiDiscs.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTeknoArcade.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiWhichGame.cpp
 
     # Scrapers
     ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/GamesDBJSONScraper.cpp
