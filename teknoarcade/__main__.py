@@ -134,6 +134,14 @@ def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool, o
         print(f"{saved} new pictures")
 
 
+def fill_gaps(data: Path, roms: Path, names: dict) -> None:
+    """While the menu is open: logos, then what IGDB knows about games without a description or pictures."""
+    from . import igdb
+    library.fetch_art(roms, data / "downloaded_media", names, log=lambda m: None, art=library.LOGOS)
+    if igdb.on():
+        igdb.fill(data)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["settings-api"]:  # the menu's Settings pages (our ES-DE build): see settings_api
@@ -222,6 +230,10 @@ def main(argv: list[str] | None = None) -> int:
             esde.collections(esde_settings_file(exe), ("all", "favorites", "recent") if own_theme(exe) else ("all", "favorites"))
             esde.set_command(esde_settings_file(exe))
             esde.customize(esde.default_path(exe).parent.parent / "themes" / "elementerial-es-de")
+            import threading
+            threading.Thread(target=fill_gaps, daemon=True, args=(  # ends with the menu, goes on at the next start
+                esde.default_path(exe).parent.parent, Path(args.roms) if args.roms else library.settings()["roms"],
+                profile_names(profiles_dir))).start()
             return launcher.run(launcher.Launch(cmd=[str(exe)], cwd=str(exe.parent), env={}),
                                   log=launcher.log_path().with_name("menu.log"))  # keeps the last game's log
         elif args.cmd == "update":

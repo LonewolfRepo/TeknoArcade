@@ -71,6 +71,7 @@ LIBRETRO = {"nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo
                                    "taitoz", "taitoair", "namcofl", "gticlub", "plygonet", "iteagle", "crystal",
                                    "gaelco4", "vp101", "mediagx")}}
 ART = {"covers": "Named_Boxarts", "screenshots": "Named_Snaps", "titlescreens": "Named_Titles"}
+LOGOS = {"marquees": "Named_Logos"}  # fetched while the menu is open: a big library has thousands
 API = "https://api.github.com/repos/libretro-thumbnails"
 RAW = "https://raw.githubusercontent.com/libretro-thumbnails"
 _REGIONS = ["USA", "World", "Europe", "Japan"]
@@ -609,8 +610,8 @@ def mame_titles(names: list[str]) -> dict[str, str]:
     return {m.group(1): m.group(2) for m in re.finditer(r'^(\S+)\s+"(.*)"$', out, re.M)}
 
 
-def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=print, systems=None) -> int:
-    """Download missing covers, screenshots and title screens; how many images were saved.
+def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=print, systems=None, art=ART) -> int:
+    """Download missing covers, screenshots and title screens (or other `art`); how many images were saved.
     names: file stem -> game title where the file name is not the title (arcade sets)."""
     misses_file = data_home() / "art-misses.json"
     misses = set(json.loads(misses_file.read_text(encoding="utf-8"))) if misses_file.exists() else set()
@@ -625,7 +626,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
         for game in games:
             rel = game.relative_to(folder).with_suffix(".png")
             title = _clean((names or {}).get(game.stem, game.stem))
-            for media_kind, kind in ART.items():
+            for media_kind, kind in art.items():
                 target = media / sid / media_kind / rel
                 tag = f"{sid}/{media_kind}/{rel.as_posix()}"
                 if target.exists() or tag in misses:
@@ -656,7 +657,7 @@ def fetch_art(roms: Path, media: Path, names: dict[str, str] | None = None, log=
                 target.write_bytes(data)
                 saved += 1
             log(f"art: {sid}/{game.name}")
-    if systems is None or "windows-arcade" in systems:
+    if art is ART and (systems is None or "windows-arcade" in systems):
         saved += wal_art(roms, media, log)
     misses_file.parent.mkdir(parents=True, exist_ok=True)
     misses_file.write_text(json.dumps(sorted(misses)), encoding="utf-8")
