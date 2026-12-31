@@ -12,6 +12,8 @@
 #ifndef ES_APP_PLAYERS_H
 #define ES_APP_PLAYERS_H
 
+#include <rapidjson/document.h>
+
 #include <string>
 #include <vector>
 
@@ -46,6 +48,9 @@ namespace Players
     bool choose(const std::string& id); // false: their file can't be read, nothing changed
     std::string add(const std::string& name);
     void setPicture(const std::string& id, const std::string& picture, const std::string& file);
+    // a file of theirs in players/: {} for one that isn't there, false for one that can't be read
+    bool readFile(const std::string& name, rapidjson::Document& doc);
+    void writeFile(const std::string& name, const rapidjson::Document& doc);
     long long playTime(const Player& player); // in seconds
     unsigned int color(const Player& player);
 } // namespace Players

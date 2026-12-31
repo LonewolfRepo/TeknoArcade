@@ -215,7 +215,7 @@ void GamePages::openNav(int item)
                 to = system; // All Games
         if (to != nullptr) {
             GamelistView::sFocus = GamelistView::Focus::GAMES;
-            openTab(to); // closes Home
+            openTab(Tab {to, ""}); // closes Home
         }
         else
             GuiTeknoArcade::open("library");
@@ -331,9 +331,11 @@ void GamePages::openTab(SystemData* system)
     view->cancelViewTransitions();
     if (view->getState().viewing != ViewController::ViewMode::GAMELIST ||
         view->getState().getSystem() != system) {
+        view->getGamelistView(system)->relist();
         view->goToGamelist(system);
     }
     else {
+        relist();
         view->startViewVideos();
         view->updateHelpPrompts();
     }
@@ -618,7 +620,7 @@ void GuiHome::viewAll()
         if (system->getName() == mRows[mRow].system) {
             sound(SELECTSOUND);
             GamelistView::sFocus = GamelistView::Focus::GAMES;
-            openTab(system); // closes this
+            openTab(Tab {system, ""}); // closes this
             return;
         }
 }
@@ -658,10 +660,8 @@ bool GuiHome::input(InputConfig* config, Input input)
     const bool moves {direction(config, input, dx, dy)};
     const bool previous {config->isMappedLike("leftshoulder", input)};
     if (previous || config->isMappedLike("rightshoulder", input)) {
-        SystemData* to {nextTab(nullptr, previous ? -1 : 1)};
         sound(QUICKSYSSELECTSOUND);
-        if (to)
-            openTab(to); // closes this
+        stepTab(nullptr, previous ? -1 : 1); // closes this
         return true;
     }
     if (moves) {

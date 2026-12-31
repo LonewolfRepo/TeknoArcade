@@ -17,7 +17,7 @@ struct GridEntry {
     // TeknoArcade: a game without a cover gets its own color and its system's logo; copies of
     // one game share a tile with their count on it, and a favorite has a heart.
     unsigned int tileColor {0};
-    std::shared_ptr<GuiComponent> caption, badge, heart;
+    std::shared_ptr<GuiComponent> caption, badge, heart, status; // status: how far the player is
     std::shared_ptr<GuiComponent> item;
     std::string imagePath;
     std::string defaultImagePath;
@@ -60,6 +60,7 @@ public:
         mCursorChangedCallback = func;
     }
     int getCursor() override { return mCursor; }
+    const Entry& getEntry(int index) const { return mEntries.at(index); }
     Entry& lastEntry() { return mEntries.back(); }
     // The size of a game's tile, without the room for the selector around it.
     glm::vec2 getTileSize() const { return glm::round(mItemSize * mImageRelativeScale); }
@@ -1013,6 +1014,16 @@ template <typename T> void GridComponent<T>::render(const glm::mat4& parentTrans
                 // on a tile it is at the top, away from the name
                 data.heart->setPosition(corner.x, data.imagePath.empty() ? pad * 0.6f : corner.y);
                 data.heart->render(tileTrans);
+            }
+            if (data.status != nullptr) { // left of the heart, under it on a tile
+                const glm::vec2 shown {data.imagePath.empty() ? tileSize : data.item->getSize()};
+                const glm::vec2 corner {(tileSize + shown) / 2.0f - data.status->getSize() - pad * 0.6f};
+                const glm::vec2 heart {data.heart == nullptr ? glm::vec2 {0.0f, 0.0f} : data.heart->getSize() + pad * 0.5f};
+                if (data.imagePath.empty())
+                    data.status->setPosition(corner.x, pad * 0.6f + (data.heart == nullptr ? data.caption->getSize().y + pad : heart.y));
+                else
+                    data.status->setPosition(corner.x - heart.x, corner.y);
+                data.status->render(tileTrans);
             }
         }
         mEntries.at(*it).data.item->setScale(1.0f);

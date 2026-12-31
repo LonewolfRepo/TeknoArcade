@@ -932,7 +932,7 @@ void GuiTeknoArcade::showValue(Row& row)
     if (row.type == "choice" && !row.choices.empty())
         text = row.choices[row.choice].second;
     else if (row.type != "switch" && row.type != "choice" && row.type != "header")
-        text = row.id == "menu:ScraperPasswordScreenScraper" && !row.value.empty() ? "••••••" :
+        text = (row.id == "menu:ScraperPasswordScreenScraper" || row.id == "password" || row.id == "key") && !row.value.empty() ? "••••••" :
                                                                                      row.value;
     const bool isCursor {!mRows.empty() && &row == &mRows[mCursor]};
     if (isCursor && mMode == Mode::CAPTURE)

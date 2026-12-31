@@ -512,7 +512,7 @@ void ViewController::goToNextGamelist()
     NavigationSounds::getInstance().playThemeNavigationSound(QUICKSYSSELECTSOUND);
     mNextSystem = true;
     if (GamePages::active())
-        GamePages::openTab(GamePages::nextTab(system, 1));
+        GamePages::stepTab(system, 1);
     else
         goToGamelist(system->getNext());
 }
@@ -525,7 +525,7 @@ void ViewController::goToPrevGamelist()
     NavigationSounds::getInstance().playThemeNavigationSound(QUICKSYSSELECTSOUND);
     mNextSystem = false;
     if (GamePages::active())
-        GamePages::openTab(GamePages::nextTab(system, -1));
+        GamePages::stepTab(system, -1);
     else
         goToGamelist(system->getPrev());
 }

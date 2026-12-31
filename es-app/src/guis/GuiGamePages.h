@@ -43,11 +43,20 @@ namespace GamePages
     unsigned int tileColor(const std::string& name); // for a game without a cover
 
     std::vector<SystemData*> tabs();
-    // nullptr is Home, the first tab
-    SystemData* nextTab(SystemData* from, int dir);
+    // The Library's chips: the systems, with the player's lists after Favorites (they are All Games, narrowed)
+    struct Tab {
+        SystemData* system; // nullptr is Home
+        std::string list; // its id, "" for a system
+    };
+    std::vector<Tab> libraryTabs();
+    int tabPlace(const std::vector<Tab>& all, SystemData* system); // of what is shown now
+    void openTab(const Tab& tab);
+    void stepTab(SystemData* from, int dir); // to the one beside it, Home among them
+    void relist(); // the Library's games again, when a list, the filter or how far a game is has changed
+    std::vector<FileData*> listed(); // the games in it now
     void openTab(SystemData* system); // from any tab, closing Home (GuiHome.cpp)
     // the library's systems as chips, with the games played last and the favorites
-    void renderSystems(const glm::mat4& trans, SystemData* current, bool focused);
+    void renderSystems(const glm::mat4& trans, SystemData* current, bool focused, bool onFilter);
 
     // The bar at the top of Home, Library and Addons (GuiHome.cpp)
     enum Nav { NAV_DISCOVER, NAV_HOME, NAV_LIBRARY, NAV_ADDONS, NAV_SEARCH, NAV_SETTINGS, NAV_PLAYER };
@@ -122,7 +131,7 @@ public:
     std::vector<HelpPrompt> getHelpPrompts() override;
 
 private:
-    enum class Action { PLAY, FAVORITE, SETTINGS, CONTROLS, HOWTO, PATCHES, MORE, VERSION };
+    enum class Action { PLAY, LISTS, SETTINGS, CONTROLS, HOWTO, PATCHES, MORE, ACHIEVEMENTS, VERSION };
     struct Button {
         Action action;
         std::string icon, label;
@@ -131,6 +140,7 @@ private:
     void setVersion(int dir);
     void refresh();
     void accept();
+    int row() const; // how many buttons are in the row with Play
 
     float mScale;
     std::vector<FileData*> mVersions;
@@ -142,8 +152,9 @@ private:
     std::shared_ptr<ImageComponent> mBackdrop, mCover, mSystem;
     std::vector<std::string> mTags;
     // how many of its patches are on, asked for once the page stands still
-    std::shared_ptr<GuiTeknoArcade::Asked> mAsked;
+    std::shared_ptr<GuiTeknoArcade::Asked> mAsked, mAskedWon;
     int mAskIn, mPatchesOn;
+    std::shared_ptr<GuiTeknoArcade::Asked> mAchievements; // the answer, once the game has some
 };
 
 // A game's buttons on the panel, before it starts (until the player switches that off for the game)

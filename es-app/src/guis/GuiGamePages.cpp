@@ -13,10 +13,13 @@
 #include "guis/GuiGamePages.h"
 
 #include "CollectionSystemsManager.h"
+#include "Lists.h"
 #include "Players.h"
 #include "Settings.h"
 #include "Sound.h"
 #include "Window.h"
+#include "guis/GuiAchievements.h"
+#include "guis/GuiLists.h"
 #include "guis/GuiMore.h"
 #include "guis/GuiTeknoArcade.h"
 #include "guis/TeknoArcadeStyle.h"
@@ -24,6 +27,7 @@
 #include "utils/FileSystemUtil.h"
 #include "utils/LocalizationUtil.h"
 #include "utils/StringUtil.h"
+#include "views/GamelistView.h"
 #include "views/ViewController.h"
 
 #include <SDL2/SDL.h>
@@ -483,23 +487,89 @@ namespace GamePages
         return front;
     }
 
-    SystemData* nextTab(SystemData* from, int dir)
+    std::vector<Tab> libraryTabs()
     {
-        std::vector<SystemData*> all {tabs()};
-        all.insert(all.begin(), nullptr); // Home
-        const auto it = std::find(all.cbegin(), all.cend(), from);
-        const int count {static_cast<int>(all.size())};
-        const int place {it == all.cend() ? 0 : static_cast<int>(it - all.cbegin()) + dir};
-        return all[(place + count) % count];
+        std::vector<Tab> out;
+        SystemData* games {nullptr};
+        size_t after {0}; // the last of All Games, Recents and Favorites
+        for (SystemData* system : tabs()) {
+            out.push_back({system, ""});
+            if (system->getName() == "all")
+                games = system;
+            if (system->getName() == "all" || system->getName() == "recent" || system->getName() == "favorites")
+                after = out.size();
+        }
+        if (games != nullptr)
+            for (const auto& list : Lists::all())
+                out.insert(out.begin() + after++, {games, list.id});
+        return out;
     }
 
-    void renderSystems(const glm::mat4& trans, SystemData* current, bool focused)
+    int tabPlace(const std::vector<Tab>& all, SystemData* system)
+    {
+        const std::string& list {Lists::shown()};
+        for (size_t i {0}; i < all.size(); ++i)
+            if (all[i].system == system &&
+                all[i].list == (system != nullptr && system->getName() == "all" ? list : ""))
+                return static_cast<int>(i);
+        return -1;
+    }
+
+    void openTab(const Tab& tab)
+    {
+        if (tab.system != nullptr)
+            Lists::show(tab.list);
+        openTab(tab.system);
+    }
+
+    void stepTab(SystemData* from, int dir)
+    {
+        std::vector<Tab> all {libraryTabs()};
+        all.insert(all.begin(), {nullptr, ""}); // Home
+        const int count {static_cast<int>(all.size())};
+        openTab(all[(std::max(0, tabPlace(all, from)) + dir + count) % count]);
+    }
+
+    void relist()
+    {
+        ViewController* view {ViewController::getInstance()};
+        if (active() && view->getState().viewing == ViewController::ViewMode::GAMELIST)
+            view->getGamelistView(view->getState().getSystem())->relist();
+    }
+
+    std::vector<FileData*> listed()
+    {
+        ViewController* view {ViewController::getInstance()};
+        if (view->getState().viewing != ViewController::ViewMode::GAMELIST)
+            return {};
+        return view->getGamelistView(view->getState().getSystem())->listed();
+    }
+
+    void renderSystems(const glm::mat4& trans, SystemData* current, bool focused, bool onFilter)
     {
         const float s {Renderer::getScreenHeight() / 720.0f};
-        const float y {92 * s}, h {38 * s}, left {48 * s}, right {824 * s};
+        const float y {92 * s}, h {38 * s}, right {824 * s};
         const auto font = Font::get(16 * s, FONT_BOLD);
+        // Filter comes first and stays there
+        const int filters {Lists::filters()};
+        const std::string word {_("Filter") + (filters > 0 ? " " + std::to_string(filters) : "")};
+        const float filterW {font->sizeText(word).x + 56 * s}, left {48 * s + filterW + 9 * s};
+        {
+            const float x {48 * s};
+            const bool lit {onFilter || filters > 0};
+            if (onFilter)
+                roundRect(trans, x - 3 * s, y - 3 * s, filterW + 6 * s, h + 6 * s, 0xFFFFFFFF, 0xFFFFFFFF, false, h / 2 + 3 * s);
+            roundRect(trans, x, y, filterW, h, lit ? GRAD_A : 0xFFFFFF20, lit ? GRAD_B : 0xFFFFFF20, true, h / 2);
+            GamePages::icon(trans, "tune", x + 15 * s, y + 10 * s, 18 * s, 0xFFFFFFFF);
+            text(trans, word, 16 * s, FONT_BOLD, 0xFFFFFFFF, x + 40 * s, y + (h - font->getHeight(1.5f)) / 2);
+            Window::getInstance()->addHit(trans, x, y, filterW, h, [] {
+                GamePages::sound(SELECTSOUND);
+                Window::getInstance()->pushGui(new GuiLibraryFilter());
+            });
+        }
         struct Chip {
-            SystemData* system;
+            Tab tab;
+            bool on;
             std::shared_ptr<GuiComponent> face;
             float x, w;
         };
@@ -509,22 +579,28 @@ namespace GamePages
             faces.clear();
             builtFor = s;
         }
-        auto mark = [](SystemData* system) -> std::string {
-            return system->getName() == "recent" ? "schedule" : system->getName() == "favorites" ? "heart" : "";
+        auto mark = [](const Tab& tab) -> std::string {
+            const std::string& name {tab.system->getName()};
+            return !tab.list.empty() ? "label" : name == "recent" ? "schedule" : name == "favorites" ? "heart" : "";
         };
+        const std::vector<Tab> all {libraryTabs()};
+        const int here {tabPlace(all, current)};
         std::vector<Chip> chips;
         float x {left}, shift {0.0f};
-        for (SystemData* system : tabs()) {
-            auto& face = faces[system->getName()];
+        for (const Tab& tab : all) {
+            const std::string name {tab.list.empty() ? "" : Lists::find(tab.list)->name};
+            auto& face = faces[tab.list.empty() ? tab.system->getName() : "\n" + name];
             if (!face) {
-                if (auto logo = systemLogo(system, {92 * s, 22 * s}))
+                auto logo = tab.list.empty() ? systemLogo(tab.system, {92 * s, 22 * s}) : nullptr;
+                if (logo)
                     face = logo;
                 else
-                    face = std::make_shared<TextComponent>(systemLabel(system), font, 0xFFFFFFFF);
+                    face = std::make_shared<TextComponent>(tab.list.empty() ? systemLabel(tab.system) : name, font, 0xFFFFFFFF);
             }
-            const float w {face->getSize().x + (mark(system).empty() ? 30 : 54) * s};
-            chips.push_back({system, face, x, w});
-            if (system == current && x + w > right - 70 * s)
+            const float w {face->getSize().x + (mark(tab).empty() ? 30 : 54) * s};
+            const bool on {static_cast<int>(chips.size()) == here};
+            chips.push_back({tab, on, face, x, w});
+            if (on && x + w > right - 70 * s)
                 shift = x + w - (right - 70 * s); // keep it in view, and a bit of the next one
             x += w + 9 * s;
         }
@@ -537,7 +613,7 @@ namespace GamePages
             const float cx {chip.x - shift};
             if (cx + chip.w < clipLeft || cx > clipRight)
                 continue;
-            const bool on {chip.system == current};
+            const bool on {chip.on};
             if (on && focused)
                 roundRect(trans, cx - 3 * s, y - 3 * s, chip.w + 6 * s, h + 6 * s, 0xFFFFFFFF, 0xFFFFFFFF,
                           false, h / 2 + 3 * s);
@@ -545,7 +621,7 @@ namespace GamePages
             const unsigned int to {on && focused ? GRAD_B : on ? 0x6E6890FF : 0xFFFFFF20};
             roundRect(trans, cx, y, chip.w, h, from, to, true, h / 2);
             chip.face->setOpacity(on ? 1.0f : 0.82f);
-            const std::string icon {mark(chip.system)};
+            const std::string icon {mark(chip.tab)};
             if (!icon.empty())
                 GamePages::icon(trans, icon, cx + 14 * s, y + 10 * s, 18 * s, on ? 0xFFFFFFFF : 0xFFFFFFD1);
             chip.face->setPosition(icon.empty() ? cx + (chip.w - chip.face->getSize().x) / 2 : cx + 38 * s,
@@ -553,11 +629,11 @@ namespace GamePages
             chip.face->render(trans);
             Window::getInstance()->addHit(
                 trans, cx, y, chip.w, h,
-                [system = chip.system, current] {
-                    if (system == current)
+                [tab = chip.tab, on] {
+                    if (on)
                         return;
                     GamePages::sound(QUICKSYSSELECTSOUND);
-                    openTab(system);
+                    openTab(tab);
                 },
                 nullptr, {trans[3].x + clipLeft, trans[3].y, trans[3].x + clipRight, trans[3].y + y + h});
         }
@@ -729,7 +805,7 @@ GuiGameDetails::GuiGameDetails(FileData* game)
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
     mVersion = std::find(mVersions.cbegin(), mVersions.cend(), game->getSourceFileData()) -
                mVersions.cbegin();
-    mButtons = {{Action::PLAY, "play", _("Play")}, {Action::FAVORITE, "heart", _("Favorite")}};
+    mButtons = {{Action::PLAY, "play", _("Play")}, {Action::LISTS, "label", _("My Lists")}};
     if (!Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
         mButtons.push_back({Action::SETTINGS, "tune", _("Settings")});
         mButtons.push_back({Action::CONTROLS, "sports_esports", _("Controls")});
@@ -795,7 +871,13 @@ void GuiGameDetails::refresh()
                 std::find(mTags.cbegin(), mTags.cend(), tag) == mTags.cend())
                 mTags.push_back(tag);
         }
-    mAsked = nullptr;
+    mAsked = mAskedWon = nullptr;
+    if (mAchievements != nullptr) { // another copy may have others
+        const int at {row() + 1};
+        mCursor -= mCursor > at;
+        mButtons.erase(mButtons.begin() + at);
+        mAchievements = nullptr;
+    }
     mPatchesOn = 0;
     mAskIn = 400;
 }
@@ -804,8 +886,10 @@ void GuiGameDetails::update(int deltaTime)
 {
     GuiComponent::update(deltaTime);
     if (mAskIn > 0 && (mAskIn -= deltaTime) <= 0 &&
-        !Settings::getInstance()->getString("TeknoArcadeCommand").empty())
+        !Settings::getInstance()->getString("TeknoArcadeCommand").empty()) {
         mAsked = GuiTeknoArcade::askLater("romaddons/" + mVersions[mVersion]->getPath());
+        mAskedWon = GuiTeknoArcade::askLater("romcheevos/" + mVersions[mVersion]->getPath());
+    }
     if (mAsked != nullptr && mAsked->done) {
         mPatchesOn = 0;
         const auto& reply = mAsked->reply;
@@ -815,6 +899,25 @@ void GuiGameDetails::update(int deltaTime)
                               std::string {item["state"].GetString()} == "on";
         mAsked = nullptr;
     }
+    if (mAskedWon != nullptr && mAskedWon->done) {
+        const auto& reply = mAskedWon->reply;
+        if (mAskedWon->ok && Titles::text(reply, "state") == "ok" && mAchievements == nullptr) {
+            const int at {row() + 1};
+            mButtons.insert(mButtons.begin() + at, {Action::ACHIEVEMENTS, "", _("Achievements")});
+            mCursor += mCursor >= at;
+        }
+        if (mAskedWon->ok && Titles::text(reply, "state") == "ok")
+            mAchievements = mAskedWon;
+        mAskedWon = nullptr;
+    }
+}
+
+int GuiGameDetails::row() const
+{
+    int count {0};
+    while (mButtons[count].action != Action::MORE)
+        ++count;
+    return count;
 }
 
 void GuiGameDetails::setVersion(int dir)
@@ -849,9 +952,12 @@ void GuiGameDetails::accept()
             GuiTeknoArcade::open("romkeys/" + game->getPath());
             break;
         }
-        case Action::FAVORITE: {
-            CollectionSystemsManager::getInstance()->toggleGameInCollection(game);
-            ViewController::getInstance()->onFileChanged(game, true);
+        case Action::LISTS: {
+            mWindow->pushGui(new GuiMyLists(game, this));
+            break;
+        }
+        case Action::ACHIEVEMENTS: {
+            mWindow->pushGui(new GuiAchievements(game, mAchievements));
             break;
         }
         case Action::MORE: {
@@ -881,27 +987,25 @@ bool GuiGameDetails::input(InputConfig* config, Input input)
     }
     if (config->isMappedTo("y", input)) {
         sound(SELECTSOUND);
-        const int was {mCursor};
-        mCursor = 1; // Favorite
-        accept();
-        mCursor = was;
+        CollectionSystemsManager::getInstance()->toggleGameInCollection(mVersions[mVersion]);
+        ViewController::getInstance()->onFileChanged(mVersions[mVersion], true);
         return true;
     }
     int dx, dy;
     if (!direction(config, input, dx, dy))
         return true;
     sound(SCROLLSOUND);
-    const bool versions {mButtons.back().action == Action::VERSION};
-    const int row {static_cast<int>(mButtons.size()) - (versions ? 2 : 1)};
-    if (mCursor >= row) { // on More or Version
+    const int row {this->row()}, last {static_cast<int>(mButtons.size()) - 1};
+    if (mCursor >= row) { // on More, Achievements or Version
+        const bool version {mButtons[mCursor].action == Action::VERSION};
         if (dy < 0)
             mCursor = 0;
-        else if (mCursor > row && dy > 0)
-            mCursor = row;
-        else if (mCursor > row && dx != 0)
+        else if (version && dx != 0)
             setVersion(dx);
-        else if (versions && dx > 0)
-            mCursor = row + 1;
+        else if (version && dy > 0)
+            mCursor = row;
+        else
+            mCursor = std::clamp(mCursor + dx, row, last);
     }
     else if (dy > 0)
         mCursor = row;
@@ -976,6 +1080,7 @@ void GuiGameDetails::renderButtons(const glm::mat4& trans)
     const float s {mScale};
     FileData* game {mVersions[mVersion]};
     float x {356 * s}; // of the next round button's middle
+    float below {56 * s}; // where the next one under Play starts
     for (int i {0}; i < static_cast<int>(mButtons.size()); ++i) {
         const Button& button {mButtons[i]};
         const bool on {i == mCursor};
@@ -1004,16 +1109,37 @@ void GuiGameDetails::renderButtons(const glm::mat4& trans)
         }
         if (button.action == Action::MORE) {
             const float left {56 * s}, y {594 * s}, h {46 * s}, w {moreButton(trans, left, y, on)};
-            if (mVersions.size() == 1)
+            if (mVersions.size() == 1 && mAchievements == nullptr)
                 text(trans, _("Related Games, Trailers, Screenshots"), 16 * s, FONT_REG, DIM, left + w + 20 * s, y + 11 * s);
             mWindow->addHit(trans, left, y, w, h, click, hover);
+            below = left + w + 19 * s;
+            continue;
+        }
+        if (button.action == Action::ACHIEVEMENTS) {
+            const auto& reply = mAchievements->reply;
+            const int won {reply["won"].GetInt()}, total {std::max(1, reply["total"].GetInt())};
+            const auto font = Font::get(18 * s, FONT_BOLD), thin = Font::get(17 * s, FONT_REG);
+            const std::string count {std::to_string(won) + " " + _("Of") + " " + std::to_string(total)};
+            const float label {font->sizeText(button.label).x}, bar {mVersions.size() > 1 ? 60 * s : 130 * s};
+            const float y {594 * s}, h {46 * s}, w {label + bar + thin->sizeText(count).x + 72 * s}, line {(on ? 4 : 1.5f) * s};
+            const unsigned int edge {on ? 0xFFFFFFFFu : 0xFFFFFF90u};
+            roundRect(trans, below - line, y - line, w + 2 * line, h + 2 * line, edge, edge, false, h / 2 + line);
+            roundRect(trans, below, y, w, h, on ? GRAD_A : 0x171425FF, on ? GRAD_B : 0x171425FF, true, h / 2);
+            text(trans, button.label, 18 * s, FONT_BOLD, 0xFFFFFFFF, below + 23 * s, y + (h - font->getHeight(1.5f)) / 2);
+            const float left {below + label + 36 * s}, high {8 * s};
+            roundRect(trans, left, y + (h - high) / 2, bar, high, 0xFFFFFF38, 0xFFFFFF38, false, high / 2);
+            if (won > 0)
+                roundRect(trans, left, y + (h - high) / 2, std::max(high, bar * won / total), high, 0xFFC05CFF, 0xFFC05CFF, false, high / 2);
+            text(trans, count, 17 * s, FONT_REG, 0xFFFFFFFF, left + bar + 13 * s, y + (h - thin->getHeight(1.5f)) / 2);
+            mWindow->addHit(trans, below, y, w, h, click, hover);
+            below += w + 14 * s;
             continue;
         }
         if (button.action == Action::VERSION) {
             const auto font = Font::get(17 * s, FONT_BOLD);
-            const std::string value {fitText(font, game->getDisplayName(), 330 * s)};
+            const std::string value {fitText(font, game->getDisplayName(), (mAchievements == nullptr ? 330 : 170) * s)};
             const float label {font->sizeText(button.label).x};
-            const float left {190 * s}, y {594 * s}, h {46 * s};
+            const float left {below}, y {594 * s}, h {46 * s};
             const float w {label + font->sizeText(value).x + 118 * s};
             if (on)
                 roundRect(trans, left - 4 * s, y - 4 * s, w + 8 * s, h + 8 * s, 0xFFFFFFFF, 0xFFFFFFFF,
@@ -1027,8 +1153,6 @@ void GuiGameDetails::renderButtons(const glm::mat4& trans)
             mWindow->addHit(trans, left, y, w, h, click, hover);
             continue;
         }
-        const std::string mark {button.action == Action::FAVORITE && !game->getFavorite() ? "heart_outline" :
-                                                                                            button.icon};
         const float size {60 * s}, left {x - size / 2}, y {471 * s};
         if (on)
             roundRect(trans, left - 4 * s, y - 4 * s, size + 8 * s, size + 8 * s, 0xFFFFFFFF, 0xFFFFFFFF,
@@ -1037,7 +1161,7 @@ void GuiGameDetails::renderButtons(const glm::mat4& trans)
             roundRect(trans, left - s, y - s, size + 2 * s, size + 2 * s, 0xFFFFFF50, 0xFFFFFF50, false,
                       size / 2 + s);
         roundRect(trans, left, y, size, size, on ? GRAD_A : 0x26223AFF, on ? GRAD_B : 0x26223AFF, true, size / 2);
-        icon(trans, mark, x - 13 * s, y + (size - 26 * s) / 2, 26 * s, 0xFFFFFFFF);
+        icon(trans, button.icon, x - 13 * s, y + (size - 26 * s) / 2, 26 * s, 0xFFFFFFFF);
         text(trans, button.label, 15 * s, FONT_BOLD, 0xFFFFFFFF, x, y + 68 * s, 0.5f);
         if (button.action == Action::PATCHES && mPatchesOn > 0) {
             roundRect(trans, left + 42 * s, y - 4 * s, 22 * s, 22 * s, 0x2FA56CFF, 0x2FA56CFF, false, 11 * s);
@@ -1082,7 +1206,17 @@ void GuiGameDetails::render(const glm::mat4& parentTrans)
                   TEXT, x, top) + gap;
     if (const std::string stars {rating(game)}; !stars.empty()) {
         icon(trans, "star", x, middle - 9.5f * s, 18 * s, 0xFFC05CFF);
-        text(trans, stars, 18 * s, FONT_BOLD, 0xFFFFFFFF, x + 23 * s, top);
+        x += 23 * s + text(trans, stars, 18 * s, FONT_BOLD, 0xFFFFFFFF, x + 23 * s, top) + gap;
+    }
+    if (game->getFavorite()) {
+        icon(trans, "heart", x, middle - 11 * s, 22 * s, 0xFFFFFFFF);
+        x += 22 * s + gap;
+    }
+    if (const int status {Lists::status(game)}; status != Lists::NOT_SET) {
+        const float w {Font::get(14 * s, FONT_BOLD)->sizeText(Lists::statusName(status)).x + 28 * s};
+        roundRect(trans, x, middle - 14 * s, w, 28 * s, Lists::statusColor(status), Lists::statusColor(status), false, 14 * s);
+        text(trans, Lists::statusName(status), 14 * s, FONT_BOLD, 0xFFFFFFFF, x + 14 * s,
+             middle - Font::get(14 * s, FONT_BOLD)->getHeight(1.5f) / 2);
     }
 
     const std::string about {game->metadata.get("desc")};

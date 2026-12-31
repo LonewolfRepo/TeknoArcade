@@ -11,6 +11,7 @@
 #include "CollectionSystemsManager.h"
 #include "FileData.h"
 #include "FileFilterIndex.h"
+#include "Lists.h"
 #include "Log.h"
 #include "Settings.h"
 #include "SystemData.h"
@@ -234,7 +235,9 @@ namespace
     {
         const Players::Player& player {Players::current()};
         SDL_setenv("TEKNOARCADE_PLAYER", player.ownSaves ? player.id.c_str() : "", 1);
+        SDL_setenv("TEKNOARCADE_WHO", player.id.c_str(), 1); // whose achievements a game wins
         GamePages::applyTheme(sCurrent);
+        Lists::start();
         ++sVersion;
     }
 } // namespace
@@ -391,6 +394,10 @@ namespace Players
                    "SuperTuxKart" :
                    "Battle for Wesnoth";
     }
+
+    bool readFile(const std::string& name, rapidjson::Document& doc) { return read(name, doc); }
+
+    void writeFile(const std::string& name, const rapidjson::Document& doc) { write(name, doc); }
 
     long long playTime(const Player& player)
     {

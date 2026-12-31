@@ -15,9 +15,11 @@
 
 #include "CollectionSystemsManager.h"
 #include "FileFilterIndex.h"
+#include "Lists.h"
 #include "UIModeController.h"
 #include "guis/GuiGamePages.h"
 #include "guis/GuiGamelistOptions.h"
+#include "guis/GuiLists.h"
 #include "guis/TeknoArcadeStyle.h"
 #include "utils/LocalizationUtil.h"
 #include "views/ViewController.h"
@@ -551,6 +553,7 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
 
     auto focus = [this](Focus to) {
         sFocus = to;
+        sOnFilter = false;
         updateHelpPrompts();
     };
     const int tab {GamePages::NAV_LIBRARY};
@@ -580,12 +583,25 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
             updateHelpPrompts();
             return true;
         }
+        if (sFocus == Focus::SYSTEMS && sOnFilter && (ok || dx != 0)) {
+            GamePages::sound(ok ? SELECTSOUND : SCROLLSOUND);
+            if (ok)
+                mWindow->pushGui(new GuiLibraryFilter());
+            else if (dx > 0)
+                sOnFilter = false;
+            updateHelpPrompts();
+            return true;
+        }
         if (sFocus == Focus::SYSTEMS && dx != 0) {
             // to the system beside it, not round
-            const auto systems = GamePages::tabs();
-            const auto here = std::find(systems.cbegin(), systems.cend(), mRoot->getSystem());
-            const int place {static_cast<int>(here - systems.cbegin()) + dx};
-            if (place >= 0 && place < static_cast<int>(systems.size())) {
+            const auto systems = GamePages::libraryTabs();
+            const int place {GamePages::tabPlace(systems, mRoot->getSystem()) + dx};
+            if (place < 0) {
+                GamePages::sound(SCROLLSOUND);
+                sOnFilter = true;
+                updateHelpPrompts();
+            }
+            else if (place < static_cast<int>(systems.size())) {
                 leave();
                 GamePages::sound(QUICKSYSSELECTSOUND);
                 GamePages::openTab(systems[place]);
@@ -627,6 +643,22 @@ bool GamelistBase::pagesInput(InputConfig* config, Input input)
         return true;
     }
     return false;
+}
+
+void GamelistBase::relist()
+{
+    if (mListed != Lists::version())
+        onFileChanged(mRoot, false);
+}
+
+std::vector<FileData*> GamelistBase::listed()
+{
+    std::vector<FileData*> games;
+    if (mGrid != nullptr)
+        for (int i {0}; i < mPrimary->size(); ++i)
+            if (FileData* game {mGrid->getEntry(i).object}; game->getType() == GAME)
+                games.push_back(game);
+    return games;
 }
 
 void GamelistBase::enterDirectory(FileData* cursor)
@@ -874,10 +906,14 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
     std::map<FileData*, int> copies;
     std::map<SystemData*, std::shared_ptr<GuiComponent>> marks;
     mShownFor.clear();
-    const std::vector<FileData*> files {
+    std::vector<FileData*> files {
         !pages           ? allFiles :
         noFolders() ? GamePages::group(GamePages::openFolders(mRoot), copies, mShownFor) :
                            GamePages::group(allFiles, copies, mShownFor)};
+    if (pages) {
+        files = Lists::narrow(files, mRoot->getSystem());
+        mListed = Lists::version();
+    }
 
     mFirstGameEntry = nullptr;
     bool favoriteStar {true};
@@ -1043,6 +1079,14 @@ void GamelistBase::populateList(const std::vector<FileData*>& allFiles, FileData
                         heart->setImage(":/graphics/teknoarcade/heart_badge.svg");
                         heart->setResize(28 * s, 28 * s);
                         data.heart = heart;
+                    }
+                    if (const int status {Lists::status(*it)}; status != Lists::NOT_SET) {
+                        auto label = std::make_shared<TextComponent>(
+                            "  " + Lists::statusName(status) + "  ", Font::get(11.5f * s, FONT_BOLD), 0xFFFFFFFF, ALIGN_CENTER);
+                        label->setBackgroundColor(Lists::statusColor(status));
+                        label->setBackgroundCornerRadius(label->getSize().y / 2.0f);
+                        label->setRenderBackground(true);
+                        data.status = label;
                     }
                     if (copies[*it] > 1) {
                         auto badge = std::make_shared<TextComponent>(

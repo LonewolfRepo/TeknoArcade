@@ -36,6 +36,7 @@ public:
     // TeknoArcade: what has the highlight (kept while moving from system to system).
     enum class Focus { GAMES, SYSTEMS, NAV };
     static inline Focus sFocus {Focus::GAMES};
+    static inline bool sOnFilter {false}; // of the systems, on the Filter before them
     static inline int sNavItem {0}; // the bar's highlighted item (GamePages::Nav)
 
     FileData* getCursor() { return mPrimary->getSelected(); }
@@ -46,6 +47,8 @@ public:
     bool noFolders() const;
     bool pagesInput(InputConfig* config, Input input); // TeknoArcade's tabs, Details, Search
     void enterDirectory(FileData* cursor);
+    void relist(); // when a list or the filter has changed since the games were read
+    std::vector<FileData*> listed();
 
     FileData* getNextEntry() { return mPrimary->getNext(); }
     FileData* getPreviousEntry() { return mPrimary->getPrevious(); }
@@ -131,6 +134,7 @@ protected:
     std::map<FileData*, FileData*> mShownFor;
 
 private:
+    int mListed {0}; // Lists::version() of the games shown
 };
 
 #endif // ES_APP_VIEWS_GAMELIST_BASE_H

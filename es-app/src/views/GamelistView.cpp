@@ -11,6 +11,7 @@
 #include "CollectionSystemsManager.h"
 #include "Scripting.h"
 #include "UIModeController.h"
+#include "Lists.h"
 #include "guis/GuiGamePages.h"
 #include "animations/LambdaAnimation.h"
 #include "utils/LocalizationUtil.h"
@@ -571,7 +572,8 @@ void GamelistView::render(const glm::mat4& parentTrans)
     }
 
     if (GamePages::active())
-        GamePages::renderSystems(trans, mRoot->getSystem(), sFocus == Focus::SYSTEMS);
+        GamePages::renderSystems(trans, mRoot->getSystem(), sFocus == Focus::SYSTEMS && !sOnFilter,
+                                 sFocus == Focus::SYSTEMS && sOnFilter);
     if (GamePages::active())
         GamePages::renderNav(trans, GamePages::NAV_LIBRARY, sFocus == Focus::NAV ? sNavItem : -1, [this](int item) {
             if (sFocus == Focus::NAV && sNavItem == item)
@@ -600,6 +602,8 @@ std::vector<HelpPrompt> GamelistView::getHelpPrompts()
         if (sFocus == Focus::NAV)
             return {HelpPrompt("a", GamePages::navHint(sNavItem)),
                     HelpPrompt("b", _("back"))};
+        if (sFocus == Focus::SYSTEMS && sOnFilter)
+            return {HelpPrompt("a", _("sort and filter")), HelpPrompt("b", _("back"))};
         if (sFocus == Focus::SYSTEMS)
             return {HelpPrompt("left/right", _("system")), HelpPrompt("a", _("ok")), HelpPrompt("b", _("back"))};
         prompts.push_back(HelpPrompt("lr", _("system")));
@@ -1236,9 +1240,11 @@ void GamelistView::updateView(const CursorState& state)
             const std::string system {mRoot->getSystem()->getName()};
             for (auto& text : mTextComponents) {
                 if (text->getThemeMetadata() == "name")
-                    text->setValue(_("No Games Here Yet"));
+                    text->setValue(Lists::filters() > 0 ? _("No Games With This Filter") : _("No Games Here Yet"));
                 else if (text->getThemeMetadata() == "sourceSystemFullname")
-                    text->setValue(system == "favorites" ? _("Press B1 on a game to add it") :
+                    text->setValue(Lists::filters() > 0 ? _("Change it with Filter, above the games") :
+                                   !Lists::shown().empty() && system == "all" ? _("Add games to this list with My Lists, on their screen") :
+                                   system == "favorites" ? _("Press B1 on a game to add it") :
                                    system == "recent"    ? _("Games you play show up here") :
                                                            "");
             }

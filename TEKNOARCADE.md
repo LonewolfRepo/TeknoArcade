@@ -46,6 +46,11 @@ screenshot on the right (the mockup Satish approved). Any other theme behaves as
   cover is chosen by the first click and played by the next. The wheel, or dragging up and down, scrolls;
   the right button is Back. Screens call Window::addHit() for each place while they draw. The pointer hides
   after 3 seconds and when a key or button is pressed.
+- My Lists and how far a player is (Want To Play, Playing, Finished): Lists.cpp keeps both for each player in
+  `players/lists-<id>.json`. GuiLists.cpp has the popup on a game's page and Library's Sort And Filter, which stays
+  on until the menu closes. Lists are chips in Library, after Favorites. B1 still switches Favorite.
+- Achievements (GuiAchievements): TeknoArcade's achievements.py answers for one game (page `romcheevos/<path>`); the
+  button beside More only appears for a game that has them.
 - System logos (resources/graphics/teknoarcade/systems, from linear-es-de, MIT) are on the tabs, in the
   details and on tiles without a cover. A system without a logo keeps its name.
 - ES-DE's upper case labels are shown Every Word Capitalized: caseLabel() in LocalizationUtil.cpp.
