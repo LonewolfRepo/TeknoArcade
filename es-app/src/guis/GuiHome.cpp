@@ -857,16 +857,11 @@ GuiWhosPlaying::GuiWhosPlaying()
     : mScale {Renderer::getScreenHeight() / 720.0f}
     , mVersion {-1}
     , mCursor {0}
-    , mOnPicture {false}
+    , mOnEdit {false}
 {
     setSize(Renderer::getScreenWidth(), Renderer::getScreenHeight());
     mLogo = brandLogo(mScale, mSize.x);
     load();
-}
-
-void GuiWhosPlaying::openPicture()
-{
-    mWindow->pushGui(new GuiPicturePicker(mPlaces[mCursor].player));
 }
 
 void GuiWhosPlaying::load()
@@ -891,7 +886,7 @@ void GuiWhosPlaying::load()
     if (Players::all().size() < Players::MAX)
         mPlaces.push_back({{"", _("Add Player"), "guest"}, true, ""});
     mCursor = std::min(mCursor, static_cast<int>(mPlaces.size()) - 1);
-    mOnPicture = mOnPicture && canEdit();
+    mOnEdit = mOnEdit && canEdit();
     if (!first)
         updateHelpPrompts(); // what the highlighted place is may have changed
 }
@@ -900,8 +895,8 @@ void GuiWhosPlaying::accept()
 {
     const Place& place {mPlaces[mCursor]};
     sound(SELECTSOUND);
-    if (mOnPicture) {
-        openPicture();
+    if (mOnEdit) {
+        GuiTeknoArcade::open("players/" + place.player.id);
         return;
     }
     if (place.add) {
@@ -920,7 +915,7 @@ void GuiWhosPlaying::accept()
                 load();
                 mCursor = static_cast<int>(Players::all().size()) - 1;
                 updateHelpPrompts();
-                openPicture();
+                mWindow->pushGui(new GuiPicturePicker(mPlaces[mCursor].player));
             },
             false, _("ADD"), _("ADD THIS PLAYER?")));
         return;
@@ -940,10 +935,10 @@ bool GuiWhosPlaying::input(InputConfig* config, Input input)
     const int count {static_cast<int>(mPlaces.size())};
     int dx, dy;
     if (direction(config, input, dx, dy)) {
-        const bool onPicture {dy != 0 ? dy > 0 && canEdit() : mOnPicture && dx == 0};
-        if (dx != 0 || onPicture != mOnPicture)
+        const bool onEdit {dy != 0 ? dy > 0 && canEdit() : mOnEdit && dx == 0};
+        if (dx != 0 || onEdit != mOnEdit)
             sound(SCROLLSOUND);
-        mOnPicture = onPicture;
+        mOnEdit = onEdit;
         mCursor = (mCursor + dx + count) % count;
         updateHelpPrompts();
     }
@@ -984,14 +979,14 @@ void GuiWhosPlaying::render(const glm::mat4& parentTrans)
             icon(trans, "add", x + size * 0.3f, y + size * 0.3f, size * 0.4f, on ? 0xFFFFFFFF : SOFT);
         }
         else
-            avatar(trans, place.player, x, y, size, i == mCursor);
+            avatar(trans, place.player, x, y, size, i == mCursor && !mOnEdit);
         const auto font = Font::get(nameSize * s, FONT_BOLD);
         text(trans, fitText(font, place.player.name, step - 12 * s), nameSize * s, FONT_BOLD,
              0xFFFFFFFF, middle, y + size + 20 * s, 0.5f);
         // the note on lines as wide as its place
-        TextComponent note {place.note,
+        TextComponent note {i == mCursor && mOnEdit ? _("Edit Profile") : place.note,
                             Font::get(std::max(12.0f, nameSize * 0.64f) * s, FONT_REG),
-                            DIM,
+                            i == mCursor && mOnEdit ? 0xFFFFFFFF : DIM,
                             ALIGN_CENTER,
                             ALIGN_TOP,
                             glm::ivec2 {0, 1}};
@@ -1002,25 +997,29 @@ void GuiWhosPlaying::render(const glm::mat4& parentTrans)
             trans, middle - step / 2, y - 12 * s, step, size + 110 * s,
             [this, i] {
                 mCursor = i;
-                mOnPicture = false;
+                mOnEdit = false;
                 accept();
             },
             [this, i] {
                 mCursor = i;
-                mOnPicture = false;
+                mOnEdit = false;
                 updateHelpPrompts();
             });
-    }
-    if (canEdit()) {
-        const float w {210 * s};
-        const float middle {mSize.x / 2 + (mCursor - (count - 1) / 2.0f) * step};
-        auto point = [this] {
-            mOnPicture = true;
+        if (place.add || place.player.id.empty())
+            continue;
+        // the pencil, on the edge of the picture
+        const bool on {i == mCursor && mOnEdit};
+        const float d {std::max(36 * s, size * 0.3f)}, px {x + size - d * 0.86f}, py {y + size - d * 0.86f}, rim {3 * s};
+        roundRect(trans, px - rim, py - rim, d + 2 * rim, d + 2 * rim, 0x1C1A26FF, 0x1C1A26FF, false, d / 2 + rim);
+        roundRect(trans, px, py, d, d, on ? 0xFFFFFFFF : 0x4A4468FF, on ? 0xFFFFFFFF : 0x4A4468FF, false, d / 2);
+        icon(trans, "edit", px + d * 0.25f, py + d * 0.25f, d * 0.5f, on ? 0x1C1A26FF : 0xFFFFFFFF);
+        auto point = [this, i] {
+            mCursor = i;
+            mOnEdit = true;
             updateHelpPrompts();
         };
-        button(
-            trans, "face", _("Change Picture"), std::clamp(middle - w / 2, 20 * s, mSize.x - w - 20 * s),
-            502 * s, w, 44 * s, mOnPicture,
+        mWindow->addHit(
+            trans, px - rim, py - rim, d + 2 * rim, d + 2 * rim,
             [this, point] {
                 point();
                 accept();
@@ -1034,9 +1033,9 @@ void GuiWhosPlaying::render(const glm::mat4& parentTrans)
 
 std::vector<HelpPrompt> GuiWhosPlaying::getHelpPrompts()
 {
-    std::vector<HelpPrompt> prompts {HelpPrompt("a", mOnPicture ? _("change picture") : mPlaces[mCursor].add ? _("add") : _("choose"))};
-    if (canEdit())
-        prompts.push_back(HelpPrompt("x", _("edit player")));
+    std::vector<HelpPrompt> prompts {HelpPrompt("a", mOnEdit ? _("edit profile") : mPlaces[mCursor].add ? _("add") : _("choose"))};
+    if (canEdit() && !mOnEdit)
+        prompts.push_back(HelpPrompt("x", _("edit profile")));
     prompts.push_back(HelpPrompt("b", _("back")));
     return prompts;
 }

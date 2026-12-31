@@ -111,14 +111,13 @@ private:
     };
     void load();
     void accept();
-    void openPicture(); // choose the player's picture
     bool canEdit() const { return !mPlaces[mCursor].player.id.empty(); } // not the guest or Add Player
 
     float mScale;
     int mVersion;
     std::vector<Place> mPlaces;
     int mCursor;
-    bool mOnPicture; // on Change Picture, below the player
+    bool mOnEdit; // on the pencil of the player
     std::shared_ptr<ImageComponent> mLogo;
 };
 
