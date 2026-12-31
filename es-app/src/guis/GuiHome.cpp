@@ -698,7 +698,7 @@ void GuiHome::renderHero(const glm::mat4& trans)
         renderer->drawRect(x, 180 * s, mSize.x - x, h - 179 * s, BASE & 0xFFFFFF00, BASE);
     }
     const float left {48 * s};
-    text(trans, !mHero ? "TeknoArcade" : daysAgo(mHero) >= 0 ? _("Continue Playing") : _("Try This One"), 16 * s,
+    text(trans, !mHero ? "TeknoArcade" : mRow == 0 && mRows[0].system == "recent" ? _("Continue Playing") : "", 16 * s,
          FONT_BOLD, 0xFFB9A3FF, left, 92 * s);
     const bool wide {Font::get(48 * s, FONT_BOLD)->sizeText(mName).x > 640 * s};
     const float size {(wide ? 32 : 48) * s};
