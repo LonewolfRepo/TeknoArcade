@@ -26,7 +26,7 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import addon_store, igdb
+from . import addon_store, igdb, stores
 from .launcher import LaunchError, data_home, load_data
 
 MAX_PICTURE, KEPT = 10 << 20, 3000
@@ -121,8 +121,16 @@ def lists() -> list[tuple[str, str, str, list[dict], str, str]]:
     return out
 
 
+def _from_stores() -> list[dict]:
+    return [{**title("pc", g["name"], cover=g.get("cover") or "", about=f"You own this on {(shop := stores.NAMES[g['store']])}. It isn't installed on "
+                     f"this PC yet: {shop} downloads it, and it is in your Library the next time TeknoArcade starts."), "store": shop}
+            for g in stores.to_install()]
+
+
 def _lists() -> list[tuple]:
     found = [l[:4] for l in lists()]  # key, name, whose, its games (None: IGDB's)
+    if ready := _from_stores():
+        found.insert(0, ("stores", "Ready To Install", "Games you own in your stores", ready))
     return found + ([(k, name, "IGDB", None) for k, (name, _) in igdb.LISTS.items()] if igdb.on() else [])
 
 
@@ -237,6 +245,9 @@ def downloads(system: str, name: str) -> list[dict]:
     """Where the installed addons say this game can be downloaded.
     shortcut: a game is one file (a disc as .chd, not .cue and .bin); take a list of files if addons need it."""
     out, me = [], f"{system}.{key(name)}"
+    if system == "pc":
+        return [{"key": f"{g['store']}:{g['id']}", "name": f"Install With {stores.NAMES[g['store']]}", "from": stores.NAMES[g["store"]], "size": ""}
+                for g in stores.to_install() if key(g["name"]) == key(name)]
     for url in addon_store.urls() if system not in NO_GET else []:
         listed = _games(url).get(me, ({}, {}))[1].get("downloads")
         for d in (listed if isinstance(listed, list) else [])[:20]:
@@ -293,6 +304,10 @@ def get(system: str, name: str, which: str) -> dict:
     d = next((d for d in downloads(system, name) if d["key"] == which), None)
     if d is None:
         raise LaunchError("Your addons don't have this download any more.")
+    if system == "pc":
+        store, _, gid = which.partition(":")
+        stores.install(store, gid)
+        return {"message": [f"{stores.NAMES[store]} is open behind the menu. The game is in your library the next time TeknoArcade starts."]}
     folder = _folder(system)
     # MAME and FBNeo know a game by its file's name; elsewhere the name is how the menu finds the game again
     file = _file_name(d["file"]) if system in arcade() else \

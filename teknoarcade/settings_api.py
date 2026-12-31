@@ -75,7 +75,7 @@ SEARCHED = ["library", "addons", "controls", "controls/wheel", "controls/guns", 
 WORDS = {"shape": "aspect ratio stretch widescreen fill black bars 4:3", "pixels": "filter blur bilinear smooth sharp",
          "scanlines": "scan lines retro filter shader old tv", "fps": "fps speed performance", "volume": "loud quiet mute audio",
          "display/theme": "colors dark look skin background", "library/browse": "roms import new games", "refresh": "scan roms covers images box art",
-         "library/logos": "scraper screenscraper metadata pictures", "library/checkup": "duplicates broken missing damaged",
+         "library/logos": "scraper screenscraper metadata pictures", "library/stores": "steam epic gog itch battle.net ubisoft ea pc games", "library/checkup": "duplicates broken missing damaged",
          "controls/players": "player order swap", "reset": "default", "feedback": "rumble ffb force feedback shake",
          "wheel-cal": "steering driving racing pedals", "guns.crosshair": "aim cursor", "update": "version new upgrade",
          "troubleshooting": "error log crash problem fix", "lan": "network link multiplayer firewall", "install": "download setup",
@@ -241,6 +241,7 @@ def page(pid: str) -> dict:
             row("h-lib", "header", "Library"),
             row("library/browse", "page", "Add A Game Folder", "Your original game files are never changed"),
             row("library/folders", "page", "Your Game Folders", "Change a folder's system, or take it out of the library", value=str(n)),
+            row("library/stores", "page", "Your Stores", "Steam, Epic, GOG and other PC games, and PC games you add yourself", icon="storefront"),
             row("library/defaults", "page", "Default Game Folders",
                 "One folder per system that TeknoArcade reads by itself: put games straight in them, no setup"),
             row("refresh", "action", "Refresh Games And Art", "Find new games and download box art, screenshots and title screens",
@@ -254,6 +255,9 @@ def page(pid: str) -> dict:
             row("h-each", "header", "Each Game"),
             row("games", "page", "One Game's Settings", "One game's own options, test menu, and its own controls. "
                 "Anything set there is just for that game.", value="Choose A Game")]}
+    if pid.startswith("library/stores"):
+        from . import library, stores
+        return stores.page(library.settings()["roms"], rest.partition("/")[2])
     if pid.startswith("library/checkup"):
         from . import checkup
         return checkup.page(MENU, rest.partition("/")[2])
@@ -631,6 +635,9 @@ def apply(pid: str, changes: dict) -> None:
             else:
                 devices.pop(name, None)
         _save(settings)
+    elif pid.startswith("library/stores"):
+        from . import stores
+        stores.apply(rest.partition("/")[2], changes)
     elif head == "addons":
         addons_pages.apply(rest, changes)
     elif head == "players":
@@ -664,6 +671,9 @@ def do(pid: str, rid: str, value=None) -> dict:
         return players.do(MENU, rest, rid)
     if head == "backup":
         return backup.do(MENU, rest, rid)
+    if pid.startswith("library/stores"):
+        from . import library, stores
+        return stores.do(library.settings()["roms"], rest.partition("/")[2], rid)
     if head == "cheevos":
         return achievements.do(rest, rid)
     if pid == "display/theme":
