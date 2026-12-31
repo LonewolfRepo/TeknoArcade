@@ -63,6 +63,8 @@ private:
     };
     void load(); // again whenever players or games changed
     void loadFavorites();
+    void showHero(FileData* game); // the highlighted game, at the top
+    void loadPicture();
     void move(int dx, int dy);
     void chooseInRow(int game);
     void accept();
@@ -82,12 +84,13 @@ private:
     Zone mZone;
     int mTab, mButton, mRow; // the bar's item (GamePages::Nav), the hero's button and the row highlighted
     FileData* mHero; // nullptr without any games
-    bool mPlayed; // the hero is the last one played, not just one to try
-    std::string mName, mFacts;
-    std::shared_ptr<ImageComponent> mPicture;
+    std::string mName, mFacts, mStars, mAbout;
+    std::shared_ptr<ImageComponent> mPicture, mBefore; // the hero's, and the one it fades in over
+    int mWait {0}; // until its picture is read: not for games only passed by
+    float mFade {1.0f};
     std::vector<Row> mRows; // the games played last, then the favorites if there are any
     bool mFavoritesOld {false};
-    float mDown {0.0f}; // how far the page has moved up for the favorites, 0..1
+    float mDown {0.0f}; // how far the rows have moved up for the favorites, 0..1
     float mGrow {0.0f}; // how far the highlighted cover has grown, 0..1
     int mHeld, mHeldTime; // left or right held down in the row
 };

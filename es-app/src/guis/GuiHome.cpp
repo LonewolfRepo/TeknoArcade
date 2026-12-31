@@ -43,7 +43,7 @@ namespace
     const std::string DOT {"  \xC2\xB7  "};
     const float COVER {248.0f}; // the width covers are made at, in 1280x720 units
     const int ROW_GAMES {50}, ROW_SHOWN {7};
-    const float ART_X {420.0f}, ART_H {500.0f}; // the last game's picture: its left edge and height
+    const float ART_X {420.0f}, ART_H {470.0f}; // the hero's picture: its left edge and height
     const unsigned int BASE {0x0D0C12FF};       // what it fades into
 
     std::mt19937& dice()
@@ -372,7 +372,6 @@ GuiHome::GuiHome()
     , mButton {0}
     , mRow {0}
     , mHero {nullptr}
-    , mPlayed {false}
     , mHeld {0}
     , mHeldTime {0}
 {
@@ -419,7 +418,6 @@ void GuiHome::load()
         return;
     }
     mVersion = Players::version();
-    const float s {mScale};
     std::vector<FileData*> played, rest;
     for (FileData* game : allGames())
         (daysAgo(game) < 0 ? rest : played).push_back(game);
@@ -427,11 +425,6 @@ void GuiHome::load()
         return field(a, "lastplayed") > field(b, "lastplayed");
     });
     std::shuffle(rest.begin(), rest.end(), dice());
-    mPlayed = !played.empty();
-    std::vector<FileData*>& first {mPlayed ? played : rest};
-    mHero = first.empty() ? nullptr : first.front();
-    if (mHero)
-        first.erase(first.begin());
     std::vector<FileData*>& row {played.empty() ? rest : played};
     mRows.clear();
     mRow = 0;
@@ -440,7 +433,15 @@ void GuiHome::load()
     loadFavorites();
     if (mZone == Zone::ROW && mRows[0].games.empty())
         mZone = Zone::HERO;
-    mPicture = nullptr;
+    showHero(mRows[0].games.empty() ? nullptr : mRows[0].games.front());
+    loadPicture();
+}
+
+void GuiHome::showHero(FileData* game)
+{
+    mHero = game;
+    mWait = 180;
+    mStars = mAbout = "";
     if (!mHero) {
         mName = _("No Games Yet");
         mFacts = _("Add the folders your games are in.");
@@ -450,6 +451,18 @@ void GuiHome::load()
     const long long seconds {std::atoll(field(mHero, "playtime").c_str())};
     mFacts = systemLabel(mHero->getSourceFileData()->getSystem()) + DOT + lastPlayed(mHero) +
              (seconds > 0 ? DOT + duration(seconds) + _(" in all") : "");
+    mStars = rating(mHero);
+    mAbout = field(mHero, "desc");
+}
+
+void GuiHome::loadPicture()
+{
+    mWait = 0;
+    mFade = 0.0f;
+    mBefore = mPicture;
+    mPicture = nullptr;
+    if (!mHero)
+        return;
     FileData* source {mHero->getSourceFileData()};
     std::string picture {source->getFanArtPath()};
     if (picture.empty())
@@ -460,9 +473,9 @@ void GuiHome::load()
         mPicture = std::make_shared<ImageComponent>();
         mPicture->setLinearInterpolation(true);
         mPicture->setMipmapping(true);
-        mPicture->setCroppedSize({mSize.x - ART_X * s, ART_H * s});
+        mPicture->setCroppedSize({mSize.x - ART_X * mScale, ART_H * mScale});
         mPicture->setImage(picture);
-        mPicture->setPosition(ART_X * s, 0.0f);
+        mPicture->setPosition(ART_X * mScale, 0.0f);
     }
 }
 
@@ -545,7 +558,13 @@ void GuiHome::update(int deltaTime)
     };
     for (Row& row : mRows)
         glide(row.scroll, static_cast<float>(row.first));
-    glide(mDown, mZone == Zone::ROW && mRow == 1 ? 1.0f : 0.0f);
+    glide(mDown, static_cast<float>(mRow));
+    if (mZone == Zone::ROW && chosen() && chosen() != mHero)
+        showHero(chosen());
+    if (mWait > 0 && (mWait -= deltaTime) <= 0)
+        loadPicture();
+    if (mFade < 1.0f && (mFade = std::min(1.0f, mFade + deltaTime / 250.0f)) == 1.0f)
+        mBefore = nullptr;
     mGrow = std::min(1.0f, mGrow + deltaTime / 120.0f);
 }
 
@@ -659,37 +678,45 @@ void GuiHome::renderHero(const glm::mat4& trans)
 {
     const float s {mScale};
     Renderer* renderer {Renderer::getInstance()};
-    // the page moves up under the bar when the favorites are highlighted, and the picture fades away
-    const bool two {mRows.size() > 1};
-    const float stay {1.0f - mDown}, up {((two ? 36 : 0) + 236 * mDown) * s};
-    if (stay == 0.0f)
-        return;
-    const unsigned int shade {(BASE & 0xFFFFFF00) | static_cast<unsigned int>(255 * stay)};
-    if (mPicture) {
+    renderer->setMatrix(trans);
+    if (mHero)
+        renderer->drawRect(0.0f, 0.0f, mSize.x, mSize.y, BASE, BASE);
+    if (mPicture || mBefore) {
         // the picture runs out to the left and downwards
         const float x {ART_X * s}, h {ART_H * s};
-        renderer->setMatrix(trans);
-        renderer->drawRect(0.0f, 0.0f, mSize.x, mSize.y, shade, shade);
-        mPicture->setOpacity(stay);
-        mPicture->render(trans);
+        if (mBefore) {
+            mBefore->setOpacity(mPicture ? 1.0f : 1.0f - mFade);
+            mBefore->render(trans);
+        }
+        if (mPicture) {
+            mPicture->setOpacity(mFade);
+            mPicture->render(trans);
+        }
         renderer->setMatrix(trans);
         renderer->drawRect(x, 0.0f, mSize.x - x, h, BASE & 0xFFFFFF20, BASE & 0xFFFFFF20);
-        renderer->drawRect(x - s, 0.0f, 420 * s, h, shade, BASE & 0xFFFFFF00, true);
-        renderer->drawRect(x, 250 * s, mSize.x - x, h - 249 * s, BASE & 0xFFFFFF00, shade);
+        renderer->drawRect(x - s, 0.0f, 560 * s, h, BASE, BASE & 0xFFFFFF00, true);
+        renderer->drawRect(x, 180 * s, mSize.x - x, h - 179 * s, BASE & 0xFFFFFF00, BASE);
     }
     const float left {48 * s};
-    renderer->pushClipRect(glm::ivec2 {0, static_cast<int>(88 * s * mDown)}, glm::ivec2 {static_cast<int>(mSize.x), static_cast<int>(mSize.y)});
-    text(trans, !mHero ? "TeknoArcade" : mPlayed ? _("Continue Playing") : _("Try This One"), 17 * s,
-         FONT_BOLD, 0xFFB9A3FF, left, 144 * s - up);
-    const bool wide {Font::get(62 * s, FONT_BOLD)->sizeText(mName).x > 700 * s};
-    const float size {(wide ? 38 : 62) * s};
+    text(trans, !mHero ? "TeknoArcade" : daysAgo(mHero) >= 0 ? _("Continue Playing") : _("Try This One"), 16 * s,
+         FONT_BOLD, 0xFFB9A3FF, left, 92 * s);
+    const bool wide {Font::get(48 * s, FONT_BOLD)->sizeText(mName).x > 640 * s};
+    const float size {(wide ? 32 : 48) * s};
     const auto big = Font::get(size, FONT_BOLD);
-    text(trans, fitText(big, mName, 760 * s), size, FONT_BOLD, 0xFFFFFFFF, left,
-         214 * s - up - big->getHeight(1.5f) / 2);
-    text(trans, mFacts, 18 * s, FONT_REG, SOFT, left, 256 * s - up);
+    text(trans, fitText(big, mName, 700 * s), size, FONT_BOLD, 0xFFFFFFFF, left,
+         143 * s - big->getHeight(1.5f) / 2);
+    float end {left + text(trans, mFacts, 17 * s, FONT_REG, SOFT, left, 172 * s)};
+    if (!mStars.empty()) {
+        end += 16 * s;
+        icon(trans, "star", end, 175 * s, 17 * s, 0xFFC05CFF);
+        text(trans, mStars, 17 * s, FONT_BOLD, 0xFFFFFFFF, end + 22 * s, 172 * s);
+    }
+    if (mHero)
+        block(trans, mAbout.empty() ? _("No description yet. Settings > Games > Logos And Descriptions downloads them.") : mAbout,
+              16 * s, mAbout.empty() ? DIM : TEXT, left, 198 * s, 660 * s, 84 * s);
 
     // Play is always the colored one; the highlighted one has the white ring
-    const float y {303 * s - up}, h {54 * s};
+    const float y {287 * s}, h {48 * s};
     float x {left};
     auto button = [&](int i, const std::string& mark, const std::string& label, bool round) {
         const auto font = Font::get(20 * s, FONT_BOLD);
@@ -733,7 +760,6 @@ void GuiHome::renderHero(const glm::mat4& trans)
         button(2, "shuffle", _("Surprise Me"), true);
         button(3, "people", _("Two-Player Pick"), true);
     }
-    renderer->popClipRect();
 }
 
 void GuiHome::renderRow(const glm::mat4& trans, int r)
@@ -741,9 +767,12 @@ void GuiHome::renderRow(const glm::mat4& trans, int r)
     const float s {mScale};
     Row& row {mRows[r]};
     const bool two {mRows.size() > 1}, here {mZone == Zone::ROW && mRow == r};
-    const float width {(two ? 124 + 22 * mDown : 146) * s}, step {width + 18 * s};
-    const float top {(!two ? 398 : r == 0 ? 340 - 236 * mDown : 574 - 198 * mDown) * s}, y0 {top + (two ? 40 : 52) * s};
-    const float end {two && mDown < 1.0f ? 655 * s : mSize.y}; // the favorites are cut off until they are gone to
+    const float width {(two ? 124 : 146) * s}, step {width + 18 * s};
+    const float top {(354 + 232 * (r - mDown)) * s}, y0 {top + 40 * s};
+    if (top < 354 * s - 200 * s)
+        return; // gone under the hero
+    const float from {346 * s}, end {655 * s}; // the rows move between these, the next one is cut off
+    Renderer::getInstance()->pushClipRect(glm::ivec2 {0, static_cast<int>(from)}, glm::ivec2 {static_cast<int>(mSize.x), static_cast<int>(end - from)});
     const int count {static_cast<int>(row.games.size())};
     float x {48 * s};
     if (row.system == "favorites") {
@@ -770,15 +799,13 @@ void GuiHome::renderRow(const glm::mat4& trans, int r)
     }
 
     const float grown {here ? 20 * s * mGrow : 0.0f};
-    if (end < mSize.y)
-        Renderer::getInstance()->pushClipRect(glm::ivec2 {0, 0}, glm::ivec2 {static_cast<int>(mSize.x), static_cast<int>(end)});
     for (int i {std::max(0, static_cast<int>(row.scroll) - 1)}; i < count; ++i) {
         const bool on {here && i == row.at};
         const float left {48 * s + (i - row.scroll) * step + (i > row.at ? grown : 0.0f)};
         if (left > mSize.x)
             break;
         const float w {width + (on ? grown : 0.0f)}, h {w * 4 / 3};
-        const float y {on ? y0 - grown * (two ? 0.25f : 0.6f) : y0};
+        const float y {on ? y0 - grown * 0.25f : y0};
         if (on)
             ring(trans, left, y, w, h, s);
         row.covers.try_emplace(i, row.games[i]).first->second.render(trans, left, y, w);
@@ -796,15 +823,13 @@ void GuiHome::renderRow(const glm::mat4& trans, int r)
                 chooseInRow(i);
                 updateHelpPrompts();
             },
-            nullptr, {0.0f, 0.0f, mSize.x, end});
+            nullptr, {0.0f, from, mSize.x, end});
     }
-    if (end < mSize.y) {
-        Renderer::getInstance()->popClipRect();
-        if (r == 1) {
-            Renderer::getInstance()->setMatrix(trans);
-            Renderer::getInstance()->drawRect(0.0f, 600 * s, mSize.x, 55 * s, BASE & 0xFFFFFF00,
-                                              (BASE & 0xFFFFFF00) | static_cast<unsigned int>(230 * (1.0f - mDown)));
-        }
+    Renderer::getInstance()->popClipRect();
+    if (r == 1) { // it only shows there is more
+        Renderer::getInstance()->setMatrix(trans);
+        Renderer::getInstance()->drawRect(0.0f, 600 * s, mSize.x, 55 * s, BASE & 0xFFFFFF00,
+                                          (BASE & 0xFFFFFF00) | static_cast<unsigned int>(230 * std::max(0.0f, 1.0f - mDown)));
     }
 }
 
