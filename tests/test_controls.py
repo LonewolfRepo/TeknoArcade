@@ -43,6 +43,28 @@ def test_set_key_reserves_cabinet_switches():
 
 
 def test_flycast_with_pads():
-    settings = {"controls": {"pads": {"g1": {"name": "Pad A"}, "g2": {"name": "Pad A"}}}}
-    files = controls.flycast(controls.resolve("flycast", {}, settings))
-    assert "bind0 = 2:btn_a" in files["SDL_Pad A_arcade.cfg"] or "2:btn_a" in files["SDL_Pad A_arcade.cfg"]
+    xbox = {"b1": "b2", "up": "h0.1", "left": "h0.8", "b6": "+a5", "b8": "+a2"}
+    switch = {"b1": "b2", "b6": "b8", "b8": "b7", "left": "-a0"}  # its triggers are buttons; the stick as lever
+    pads = {"g1": {"name": "Xbox", "map": xbox}, "g2": {"name": "Switch", "map": switch}, "g3": {"name": "New"}}
+    files = controls.flycast(controls.resolve("flycast", {}, {"controls": {"pads": pads}}))
+    cfg = files["SDL_Xbox_arcade.cfg"]
+    assert "= 2:btn_a\n" in cfg and "= 256:btn_dpad1_up\n" in cfg and "= 258:btn_dpad1_left\n" in cfg
+    assert "= 0-:axis_left\n" in cfg and "= 5+:axis_trigger_right\n" in cfg and "= 2+:axis_trigger_left\n" in cfg
+    assert "triggers = 5,2\n" in cfg and "version = 3\n" in cfg
+    cfg = files["SDL_Switch_arcade.cfg"]
+    assert "= 8:btn_trigger_right\n" in cfg and "= 0-:axis_left\n" in cfg
+    assert "version = 4\n" in cfg and "[combo]\nbind0 = 0-:btn_dpad1_left\n" in cfg
+    assert "SDL_New_arcade.cfg" not in files  # not set up: Flycast's own layout
+
+
+def test_spice2x_racer_on_an_xinput_pad():
+    import xml.etree.ElementTree as ET
+    panel = controls.resolve("spice2x", {}, {})
+    ran = ('<games><game name="Road Fighters 3D"><analogs><analog name="Wheel" index="255" devid=""/></analogs>'
+           '</game></games>')  # as spice2x writes it on its first run
+    first = controls.spice2x(panel, ran, "Road Fighters 3D")
+    assert controls.spice2x(panel, first, "Road Fighters 3D") == first  # added once
+    root = ET.fromstring(first.split("\n", 1)[1])
+    assert {a.get("name"): (a.get("index"), a.get("devid")) for a in root.iter("analog")} == {
+        "Wheel": ("2", ";XINPUT;0"), "Accelerate": ("1", ";XINPUT;0"), "Brake": ("0", ";XINPUT;0")}
+    assert [b.get("vkey") for b in root.iter("button") if b.get("name") == "Auto Lever Up"] == ["164", "9"]

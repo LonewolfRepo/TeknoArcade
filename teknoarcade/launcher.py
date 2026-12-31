@@ -255,7 +255,9 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                    if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("cheats") else {}),
                 **(display.retroarch(shown, _crt(exe.parent)) if emu_id == "retroarch" else {}),
                 **(display.supermodel(shown) if emu_id == "supermodel" else {}),
-                **(wheels.supermodel(user_settings().get("wheels")) if emu_id == "supermodel" else {}),
+                **((wheels.supermodel(user_settings().get("wheels"))
+                    or (controls.supermodel_driving(panel, b"sdlgamepad" in exe.read_bytes()) if panel else {}))
+                   if emu_id == "supermodel" else {}),
                 **(controls.segatools(panel, _segatools_wheel(profile)) if panel and emu_id == "segatools" else {}),
                 **user_settings().get("emulator_settings", {}).get(emu_id, {}),
                 **profile.get("settings", {})}
@@ -380,7 +382,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
         cmd += ["-cfgpath", str(cfg)]
     if panel and emu_id == "mame":
         ctrlr = work_dir / "ctrlr"
-        launch.files[str(ctrlr / "teknoarcade.cfg")] = controls.mame_ctrlr(panel)
+        launch.files[str(ctrlr / "teknoarcade.cfg")] = controls.mame_ctrlr(panel, os_name == "windows")
         cmd += ["-ctrlrpath", str(ctrlr), "-ctrlr", "teknoarcade"]
     if emu.get("cwd"):
         launch.cwd = _render(emu["cwd"], ctx)

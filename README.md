@@ -76,6 +76,22 @@ change keys for all emulators, one emulator, or one game. Translated today for R
 windowsarcadeloader (`--profile` layer), MAME (a `-ctrlr` file, plus its own cfg folder so another frontend's remaps stay out),
 Supermodel, Flycast (NAOMI/Atomiswave), segatools (coin, service, test, card) and spice2x (player 1 keys); pads reach every SDL-based emulator.
 
+### Driving games on a pad
+
+Left stick steers, the right trigger is gas, the left trigger is brake; shifting is on RB / LB where the game has it.
+
+| | Xbox | PlayStation, Switch |
+|---|---|---|
+| windowsarcadeloader | yes | yes |
+| Supermodel | yes | yes (a build from March 2025 or later) |
+| Flycast (NAOMI) | yes | yes |
+| MAME on Windows | yes | yes; gas and brake are on/off |
+| segatools (Initial D Zero), spice2x (Road Fighters 3D) | yes | through Steam Input or DS4Windows |
+
+A Switch pad's own triggers are on/off, so its gas and brake are too. A wheel calibrated in Settings comes before
+the pad in Supermodel; a wheel set up only in Supermodel's own screen is replaced by the pad (put its lines under
+`emulator_settings: {supermodel: ...}` in settings.yaml to keep it).
+
 ## Force feedback, outputs and lightguns
 
 `feedback` in settings.yaml (the controls screen's "Force feedback & outputs" card) reaches
