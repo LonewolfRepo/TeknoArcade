@@ -104,6 +104,9 @@ def page(pid: str) -> dict:
         return backup.page(rest)
     if head == "cheevos":
         return achievements.page(rest)
+    if pid.startswith("library/match"):
+        from . import match
+        return match.page(MENU)
     if head == "romdiscs":
         return {"title": "", "rows": [], **discs.game(rest)}
     if head == "romcheevos":  # a game's, from its screen in the menu
@@ -667,6 +670,9 @@ def apply(pid: str, changes: dict) -> None:
 
 def do(pid: str, rid: str, value=None) -> dict:
     head, _, rest = pid.partition("/")
+    if pid.startswith("library/match/"):
+        from . import match
+        return match.do(MENU, pid.removeprefix("library/match/"), rid, str(value or ""))
     if head == "romdiscs":
         discs.start(rest, int(value))
         return {"message": []}

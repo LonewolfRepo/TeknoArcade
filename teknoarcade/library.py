@@ -74,6 +74,7 @@ ART = {"covers": "Named_Boxarts", "screenshots": "Named_Snaps", "titlescreens": 
 LOGOS = {"marquees": "Named_Logos"}  # fetched while the menu is open: a big library has thousands
 API = "https://api.github.com/repos/libretro-thumbnails"
 RAW = "https://raw.githubusercontent.com/libretro-thumbnails"
+DISCS = (".iso", ".chd", ".cue", ".cso")  # several systems have games in these files
 _REGIONS = ["USA", "World", "Europe", "Japan"]
 
 
@@ -147,9 +148,9 @@ def wal_game(root: Path, name: str, index: dict, loose: bool = False) -> dict | 
     return hits[0] if len(hits) == 1 or (hits and len({e["game"] for e in hits}) == 1) else None  # shortcut: no MD5 check (size + name + marker), add it if a false match shows up
 
 
-def find_games(folder: Path, skip=(), system: str | None = None) -> list[tuple[str, Path]]:
+def find_games(folder: Path, skip=(), system: str | None = None, unsure: list | None = None) -> list[tuple[str, Path]]:
     """(system, file or dump folder) for every game under folder; skip: folders not to enter (the menu's own);
-    system: the one the user chose for the folder, nothing detected."""
+    system: the one the user chose for the folder, nothing detected; unsure: gets the discs whose system can't be told."""
     systems = load_data("systems.yaml")
     if system:
         return _games_of(folder, system, systems, {Path(p).resolve() for p in skip})
@@ -184,6 +185,8 @@ def find_games(folder: Path, skip=(), system: str | None = None) -> list[tuple[s
                 sid = system_for(here / name, systems)
                 if sid:
                     found.append((sid, here / name))
+                elif unsure is not None and name.lower().endswith(DISCS):
+                    unsure.append(here / name)
     return found
 
 

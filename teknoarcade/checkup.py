@@ -42,6 +42,15 @@ def hidden(menu: Path) -> set[str]:
         return set()
 
 
+def hide(menu: Path, off: set[str]) -> None:
+    (menu / "hidden-copies.txt").write_bytes("".join(f"{i}\n" for i in sorted(off)).encode())
+
+
+def _apart(data: dict, menu: Path) -> list[str]:
+    """What the user hid as no game: hidden, and not a copy of another."""
+    return sorted(hidden(menu) - {c["id"] for copies in data["twice"] for c in copies})
+
+
 def _title(stem: str) -> str:
     """What copies of one game share; each disc or side of a game is its own."""
     part = re.search(r"\b(disc|disk|side|tape|part)[ _]*([0-9a-d]+)\b", stem, re.I)
@@ -148,6 +157,13 @@ def scan(menu: Path, now: datetime.datetime | None = None) -> dict:
             head = marker.read_text(encoding="utf-8", errors="replace").partition("\n")[0]
             if head.startswith(library._MIRROR) and not Path(source := head[len(library._MIRROR):]).is_dir():
                 found["gone"].append({"id": str(link), "name": link.name, "why": f"It was {source}"})
+    unsure: list[Path] = []
+    for folder in lib["folders"]:
+        if Path(folder).is_dir() and not lib["systems"].get(folder):
+            library.find_games(Path(folder), skip=[roms], unsure=unsure)
+    # one the user gave a system is in the menu: the same file, by its number on the disk
+    linked = {(st.st_dev, st.st_ino) for f in roms.glob("*/*") if f.suffix.lower() in library.DISCS and f.is_file() and (st := f.stat())}
+    found["unsure"] = [str(p) for p in dict.fromkeys(unsure) if (p.stat().st_dev, p.stat().st_ino) not in linked]
     result = {"when": (now or datetime.datetime.now()).isoformat(timespec="minutes"), "games": len(games), **found}
     _path().parent.mkdir(parents=True, exist_ok=True)
     _path().write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
@@ -199,9 +215,20 @@ def page(menu: Path, rest: str) -> dict:
             value = f"{n} {'File' if kind == 'damaged' else 'Game'}{'s' * (n != 1)}" if n else "None"
             more = {"card": _card(data["twice"][0], off)} if kind == "twice" and n else {}
             rows.append(row(f"library/checkup/{kind}" if n else kind, "page" if n else "info", label, help, icon=icon, value=value, **more))
+        if data:
+            from . import match
+            n = len(match.page(menu)["games"])
+            rows.append(row("library/match" if n else "match", "page" if n else "info", "Which Game Is It?", "Games that weren't found by their file's "
+                            "name: choose the right one, and they get their name, cover and description.", icon="search", value=f"{n} Game{'s' * (n != 1)}" if n else "None"))
+            if gone := _apart(data, menu):
+                rows.append(row("library/checkup/hidden", "page", "Hidden By You", "Files you said are no games. Show them again here.",
+                                icon="delete", value=str(len(gone))))
         return {"title": "Library Check-Up", "rows": [*([row("h-found", "header", f"Found In {data['games']} Game{'s' * (data['games'] != 1)}")] if data else []),
                                                       *rows, row("h-check", "header", "Check"), again]}
     kind, _, n = rest.partition("/")
+    if kind == "hidden":
+        return {"title": "Hidden By You", "rows": [row(f"unhide:{i}", "action", re.split(r"[/\\\\]", i)[-1], "Shows it in the menu again.",
+                                                       icon="videogame_asset") for i in _apart(data, menu)]}
     label, icon, help = KINDS[kind]
     if kind == "twice" and n:
         copies = data["twice"][int(n)]
@@ -227,10 +254,13 @@ def do(menu: Path, rest: str, rid: str) -> dict:
     if rid == "check":
         scan(menu)
         return {}
+    if rid.startswith("unhide:"):
+        hide(menu, hidden(menu) - {rid.removeprefix("unhide:")})
+        return {}
     copies = load()["twice"][int(rest.rpartition("/")[2])]
     ids = {c["id"] for c in copies}
     off = hidden(menu) - ids
     if rid != "show-all":
         off |= ids - {copies[int(rid.removeprefix("show:"))]["id"]}
-    (menu / "hidden-copies.txt").write_bytes("".join(f"{i}\n" for i in sorted(off)).encode())
+    hide(menu, off)
     return {}
