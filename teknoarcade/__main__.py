@@ -8,7 +8,7 @@ import zipfile
 import time
 from pathlib import Path
 
-from . import esde, launcher, library, scanner, stores
+from . import backup, discord, esde, launcher, library, scanner, stores
 
 
 def profile_names(profiles_dir: Path) -> dict[str, str]:
@@ -135,8 +135,9 @@ def sync_library(systems_file: Path, roms: str | None, names: dict, art: bool, o
 
 
 def fill_gaps(data: Path, roms: Path, names: dict) -> None:
-    """While the menu is open: logos, then what IGDB knows about games without a description or pictures."""
+    """While the menu is open: its weekly backup, logos, then what IGDB knows about games without a description or pictures."""
     from . import igdb
+    backup.menu_when_due(data)
     library.fetch_art(roms, data / "downloaded_media", names, log=lambda m: None, art=library.LOGOS)
     if igdb.on():
         igdb.fill(data)
@@ -218,6 +219,7 @@ def main(argv: list[str] | None = None) -> int:
                 exe = launcher.find_exe("es-de", launcher.load_data("emulators.yaml")["es-de"], launcher.host_os())
             except launcher.LaunchError as e:
                 raise launcher.LaunchError(f"{e}. Install it with: teknoarcade install es-de") from e
+            backup.bring_back(esde.default_path(exe).parent.parent)
             sync_library(esde.default_path(exe), args.roms, profile_names(profiles_dir), art=True)
             try:  # a fresh install: the tile theme comes from its own site (we may not ship it)
                 from .installer import install_theme
@@ -310,18 +312,10 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"--- {f}\n{content.decode('latin-1') if isinstance(content, bytes) else content}", end="")
                 return 0
             started = time.monotonic()
-            presence = None
-            client_id = (launcher.user_settings().get("discord") or {}).get("client_id")
-            if client_id:
-                from .discord import Presence
-                presence = Presence(client_id)
-                system = launcher.load_data("systems.yaml").get(profile["system"], {})
-                presence.set(profile["name"], system.get("name", profile["system"]))
-            try:
+            from .settings_api import _game_title
+            system = launcher.load_data("systems.yaml").get(profile["system"], {})
+            with backup.after(profile, launch), discord.playing(launcher.user_settings(), _game_title(profile["name"]), system.get("name", profile["system"])):
                 code = launcher.run(launch)
-            finally:
-                if presence:
-                    presence.close()
             if profile["system"] == "windows-arcade" and launcher.log_path().exists():
                 from . import runtimes
                 found = runtimes.from_log(launcher.log_path().read_text(encoding="utf-8", errors="replace"))

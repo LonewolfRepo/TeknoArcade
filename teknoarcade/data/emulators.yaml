@@ -7,6 +7,7 @@
 #                  its `extra_args` are appended.
 #   config:        file the launcher writes before starting. format: retroarch | kv | ini.
 #                  ini/kv files that already exist are merged into, after a one-time .orig backup.
+#   saves:         folders beside the program where it keeps saves, for Save Backup (backup.py).
 #   download:      official source per OS for `teknoarcade install` (see installer.py).
 #   verified:      false = args/config not yet checked against the tool's docs; launch prints a warning.
 
@@ -42,6 +43,7 @@ mame:
   license: GPL-2.0-or-later
   ship: bundle
   homepage: https://www.mamedev.org
+  saves: ["nvram/{rom_name}", "sta/{rom_name}", hi, hiscore]
   exe: {linux: mame, windows: mame.exe}
   # hiscore: high scores kept between plays (MAME's own plugin and hiscore.dat)
   # -mouse: a panel's trackball or spinner (USB mice) drives trackball, dial and paddle games
@@ -55,6 +57,7 @@ flycast:
   license: GPL-2.0
   ship: bundle
   homepage: https://github.com/flyinghead/flycast
+  saves: [data]
   exe: {linux: flycast, windows: flycast.exe}
   args: ["-config", "window:fullscreen=yes", "{rom}"]
   download:
@@ -66,6 +69,7 @@ supermodel:
   license: GPL-3.0
   ship: bundle
   homepage: https://www.supermodel3.com
+  saves: [Saves, NVRAM]
   exe: {linux: supermodel, windows: supermodel.exe}
   args: ["{rom}", "-fullscreen"]
   # Supermodel reads Config/Supermodel.ini from its working directory.
@@ -78,6 +82,7 @@ pcsx2:
   license: GPL-3.0
   ship: bundle
   homepage: https://pcsx2.net
+  saves: [memcards, sstates]
   exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
   args: ["-fullscreen", "-nogui", "--", "{rom}"]
   download:
@@ -89,6 +94,7 @@ pcsx2x6:
   license: GPL-3.0
   ship: bundle
   homepage: https://github.com/PS2Homebrew-arcade/pcsx2x6
+  saves: [memcards, sstates]
   exe: {linux: pcsx2-qt, windows: pcsx2-qt.exe}
   args: ["-fullscreen", "-nogui", "--", "{rom}"]
   download:
@@ -101,6 +107,7 @@ windowsarcadeloader:
   ship: bundle
   homepage: https://github.com/aderumier/windowsarcadeloader
   # Linux build runs Wine/GE-Proton itself, so it is not windows_only. Windows host build is WIP.
+  saves: [saves]
   exe: {linux: arcade-launcher, windows: arcade-launcher.exe}
   args: ["run", "{rom}", "--root", "{emu_dir}"]
   download:
@@ -132,6 +139,7 @@ dolphin:
   license: GPL-2.0-or-later
   ship: bundle
   homepage: https://dolphin-emu.org
+  saves: [User/GC, User/Wii, User/StateSaves]
   exe: {linux: dolphin-emu, windows: Dolphin.exe}
   args: ["-b", "-e", "{rom}"]
   download:  # beta: Dolphin's monthly releases; its "stable" feed is years old
@@ -242,6 +250,7 @@ cemu:
   license: MPL-2.0
   ship: bundle
   homepage: https://cemu.info
+  saves: [portable/mlc01/usr/save]
   exe: {linux: cemu, windows: Cemu.exe}
   args: ["-f", "-g", "{rom}"]
   download:
@@ -264,6 +273,7 @@ rpcs3:
   license: GPL-2.0
   ship: bundle
   homepage: https://rpcs3.net
+  saves: [dev_hdd0/home/00000001/savedata]
   exe: {linux: rpcs3, windows: rpcs3.exe}
   args: ["--no-gui", "--fullscreen", "{rom}"]
   download:
