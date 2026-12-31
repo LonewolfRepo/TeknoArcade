@@ -14,7 +14,7 @@ import time
 import uuid
 from contextlib import contextmanager
 
-CLIENT_ID = ""  # TeknoArcade's Discord application: its public id, never its secret
+CLIENT_ID = "1588288138818887885"  # TeknoArcade's Discord application: its public id, never its secret
 
 
 def client_id(settings: dict) -> str:

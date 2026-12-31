@@ -17,7 +17,7 @@ def test_player_pages(home, tmp_path):
     store.parent.mkdir()
     store.write_text(json.dumps({"current": "p2", "players": [{"id": "p1", "name": "Ana", "picture": "cat"},
                                                               {"id": "p2", "name": "Zoë", "picture": "owl"}]}), encoding="utf-8")
-    assert [r["label"] for r in ask(tmp_path, page="players")["rows"]] == ["Ana", "Zoë", "Everyone", "Save Backup"]
+    assert [r["label"] for r in ask(tmp_path, page="players")["rows"]] == ["Ana", "Zoë", "Everyone", "Save Backup", "Show My Game In Discord"]
     ask(tmp_path, page="players/p1", set={"name": "  A name that is far too long ", "own_saves": True, "ask": False})
     data = json.loads(store.read_text(encoding="utf-8"))
     assert data["players"][0] == {"id": "p1", "name": "A name that is f", "picture": "cat", "own_saves": True}
