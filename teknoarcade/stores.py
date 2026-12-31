@@ -536,12 +536,12 @@ def page(roms: Path, rest: str) -> dict:
     rows = [row("h-owned", "header", "All Your Games, Installed Or Not")]
     for s in OWNED:
         need = "" if has.get(s) or s == "steam" else {"epic": ". Sign in to the Epic Games app once", "gog": ". Sign in to GOG Galaxy once"}[s]
-        rows.append(row(s, "switch", NAMES[s], about(s) + need, value=s not in opts["off"], icon="storefront"))
+        rows.append(row(s, "switch", NAMES[s], about(s) + need, value=s not in opts["off"], icon="download"))
         if s == "steam":
             rows.append(row("library/stores/steam", "page", "Steam's List Of Your Games", "Steam only tells which games you own with a key",
-                            value="Connected" if opts["steam_key"] else "Not Connected", icon="key"))
+                            value="Connected" if opts["steam_key"] else "Not Connected", icon="badge"))
     rows += [row("h-installed", "header", "Installed Games Only"),
-             *[row(s, "switch", n, about(s), value=s not in opts["off"], icon="storefront") for s, n in NAMES.items() if s not in OWNED],
+             *[row(s, "switch", n, about(s), value=s not in opts["off"], icon="download") for s, n in NAMES.items() if s not in OWNED],
              row("h-mine", "header", "Your Own"),
              row("library/stores/add", "page", "Add A PC Game Yourself", "Choose the game's program", icon="add"),
              *[row(f"remove:{f.name}", "action", f.stem, "Takes it out of PC Games. The game stays on your disk", icon="delete",

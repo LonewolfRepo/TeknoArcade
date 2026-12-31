@@ -246,7 +246,7 @@ def page(pid: str) -> dict:
             row("h-lib", "header", "Library"),
             row("library/browse", "page", "Add A Game Folder", "Your original game files are never changed"),
             row("library/folders", "page", "Your Game Folders", "Change a folder's system, or take it out of the library", value=str(n)),
-            row("library/stores", "page", "Your Stores", "Steam, Epic, GOG and other PC games, and PC games you add yourself", icon="storefront"),
+            row("library/stores", "page", "Your Stores", "Steam, Epic, GOG and other PC games, and PC games you add yourself", icon="download"),
             row("library/defaults", "page", "Default Game Folders",
                 "One folder per system that TeknoArcade reads by itself: put games straight in them, no setup"),
             row("refresh", "action", "Refresh Games And Art", "Find new games and download box art, screenshots and title screens",
