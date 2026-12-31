@@ -121,6 +121,7 @@ through `teknoarcade launch <file> --system <id>`. A game that was scanned uses 
 - Settings shows "Update available!" when GitHub has a newer TeknoArcade.
 - NAOMI and Atomiswave games in Flycast get the same panel keys.
 - Discord status while playing: Settings > Players > Show My Game In Discord.
+- Achievements from RetroAchievements.org in RetroArch's games, with an account for each player (Settings > Players).
 - Save Backup (Settings > Players): saves are copied to a folder after each game; go back to an older one, or bring everything to a new PC.
 
 ## Installing emulators

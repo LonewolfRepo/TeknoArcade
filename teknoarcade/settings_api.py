@@ -51,7 +51,7 @@ def _save(settings: dict) -> None:
     save_yaml(settings_path(), settings)
 
 
-from . import addons_pages, backup, players, themes  # noqa: E402  (they use row and the settings functions above)
+from . import achievements, addons_pages, backup, players, themes  # noqa: E402  (they use row and the settings functions above)
 
 MENU = Path()  # the menu's data folder: its requests come from there
 
@@ -68,7 +68,7 @@ SECTIONS = [("library", "Games", "Where your games come from, and each game's ow
             ("menu", "Menu & Theme", "TeknoArcade's own look", "palette", "6E56CF", False),
             ("emulators", "Emulators", "What needs setting up first, then what's ready", "memory", "64748B", True),
             ("system", "Updates & Help", "New versions, linked cabinets, what went wrong", "support", "64748B", False)]
-NAMES = {i: n for i, n, *_ in SECTIONS} | {"players": "Players", "backup": "Save Backup"}
+NAMES = {i: n for i, n, *_ in SECTIONS} | {"players": "Players", "backup": "Save Backup", "cheevos": "Achievements"}
 SEARCHED = ["library", "addons", "controls", "controls/wheel", "controls/guns", "feedback", "display", "sound", "menu", "players", "backup",
             "emulators", "system", "lan"]
 # everyday words for a setting, besides those on its row
@@ -102,6 +102,10 @@ def page(pid: str) -> dict:
         return players.page(MENU, rest)
     if head == "backup":
         return backup.page(rest)
+    if head == "cheevos":
+        return achievements.page(rest)
+    if head == "romcheevos":  # a game's, from its screen in the menu
+        return {"title": "", "rows": [], **achievements.game(MENU, rest)}
     if pid == "controls":
         settings = _settings()
         fb = feedback.resolve({}, settings)
@@ -631,6 +635,8 @@ def apply(pid: str, changes: dict) -> None:
         addons_pages.apply(rest, changes)
     elif head == "players":
         players.apply(MENU, rest, changes)
+    elif head == "cheevos":
+        achievements.apply(rest, changes)
     elif pid == "backup":
         backup.apply(changes)
     elif head == "games":
@@ -658,6 +664,8 @@ def do(pid: str, rid: str, value=None) -> dict:
         return players.do(MENU, rest, rid)
     if head == "backup":
         return backup.do(MENU, rest, rid)
+    if head == "cheevos":
+        return achievements.do(rest, rid)
     if pid == "display/theme":
         return themes.do(MENU, "", rid)
     if head == "keys":
@@ -828,7 +836,7 @@ def _logo(sid: str | None) -> dict:
     return {"image": str(logo)} if logo.is_file() else {}
 
 
-ICONS = {"players": "people", "backup": "save", "discord": "groups", "addons": "download", "controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
+ICONS = {"players": "people", "backup": "save", "cheevos": "star", "discord": "groups", "addons": "download", "controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
          "display": "tv", "sound": "volume_up", "system": "settings", "about": "about", "library/folders": "folder",
          "library/defaults": "folder", "controls/wheel": "steering",
          "controls/guns": "my_location", "wheel-cal": "steering", "wheel-buttons": "radio_button_checked",

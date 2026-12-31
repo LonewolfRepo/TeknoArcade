@@ -57,7 +57,8 @@ def page(menu: Path, rest: str) -> dict:
         rows = [row(f"players/{p['id']}", "page", p["name"], "Name, picture and saves", icon=f"avatar_{p['picture']}")
                 for p in data["players"]]
         return {"title": "Players", "rows": (rows or [
-            row("none", "info", "No Players Yet", "Choose your name at the top right of Home, then Add Player", icon="person_add")]) + everyone}
+            row("none", "info", "No Players Yet", "Choose your name at the top right of Home, then Add Player", icon="person_add")]) + ([] if data["players"] else [
+            row("cheevos/", "page", "Achievements", "Goals to win in games, from RetroAchievements.org", icon="star")]) + everyone}
     p = _find(data, pid)
     if sub == "theme":
         return themes.page(menu, pid)
@@ -78,6 +79,7 @@ def page(menu: Path, rest: str) -> dict:
         row("own_saves", "switch", "Own Saves For This Player",
             "RetroArch games keep this player's saves apart, starting with none. Off: everyone shares a game's saves, "
             "as other emulators and PC Arcade games always do.", value=bool(p.get("own_saves")), icon="save"),
+        row(f"cheevos/{pid}", "page", "Achievements", "Goals to win in games, from RetroAchievements.org", icon="star"),
         row("remove", "action", "Remove Player", "They leave the menu. Their saves stay on your disk.",
             confirm=f"Remove {p['name']}?", icon="delete"), *everyone]}
 

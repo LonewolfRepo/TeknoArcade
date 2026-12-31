@@ -195,7 +195,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
     if os_name not in emu.get("platforms", ["linux", "windows"]):
         raise LaunchError(f"{emu_id} only runs on {', '.join(emu['platforms'])}")
 
-    from . import addons
+    from . import achievements, addons
     profile, notes = addons.apply(profile)
     addon = profile["addon"]
     exe = find_exe(emu_id, emu, os_name)
@@ -253,7 +253,7 @@ def prepare(profile: dict, os_name: str | None = None, test_menu: bool = False) 
                 **(_bezel(launch, profile, work_dir) if emu_id == "retroarch" and ((profile.get("retroarch") or {}).get("bezel") or addon.get("frame")) else {}),
                 **({"apply_cheats_after_load": "true", "cheat_database_path": str(data_home() / "cheats")}
                    if emu_id == "retroarch" and (profile.get("retroarch") or {}).get("cheats") else {}),
-                **(display.retroarch(shown, _crt(exe.parent)) if emu_id == "retroarch" else {}),
+                **({**display.retroarch(shown, _crt(exe.parent)), **achievements.retroarch()} if emu_id == "retroarch" else {}),
                 **(display.supermodel(shown) if emu_id == "supermodel" else {}),
                 **((wheels.supermodel(user_settings().get("wheels"))
                     or (controls.supermodel_driving(panel, b"sdlgamepad" in exe.read_bytes()) if panel else {}))
