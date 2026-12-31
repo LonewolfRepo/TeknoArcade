@@ -143,7 +143,7 @@ namespace
             else if (i == RATING) // in tenths of a star
                 ok = game->getSourceFileData()->metadata.getFloat("rating") * 50.0f + 0.5f >=
                      std::atoi(want.c_str());
-            else if (i == FAR)
+            else if (i == HOW_FAR)
                 ok = status(game) == std::atoi(want.c_str());
             else
                 ok = store(game) == want;
@@ -324,7 +324,7 @@ namespace Lists
             out.insert(out.end(), {{"1", _("1 Player")}, {"2", _("2 Or More")}, {"3", _("3 Or More")}, {"4", _("4 Or More")}});
         else if (field == RATING)
             out.insert(out.end(), {{"30", _("3 Or More")}, {"40", _("4 Or More")}, {"45", _("4.5 Or More")}});
-        else if (field == FAR)
+        else if (field == HOW_FAR)
             for (int status {NOT_SET}; status <= FINISHED; ++status)
                 out.push_back({std::to_string(status), statusName(status)});
         else {

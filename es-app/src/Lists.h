@@ -47,7 +47,7 @@ namespace Lists
     const std::string& shown(); // the list, "" for none
     void show(const std::string& id);
 
-    enum Field { SORT, GENRE, PLAYERS, YEAR, RATING, FAR, STORE, FIELDS };
+    enum Field { SORT, GENRE, PLAYERS, YEAR, RATING, HOW_FAR, STORE, FIELDS };
     std::string fieldName(int field);
     // the values a field can have with the games there are, the first one is no filter; value and name
     std::vector<std::pair<std::string, std::string>> choices(int field);
