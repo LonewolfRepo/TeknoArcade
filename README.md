@@ -120,7 +120,8 @@ through `teknoarcade launch <file> --system <id>`. A game that was scanned uses 
 - Linked cabinets: Settings > Updates & Help > Linked Cabinets (LAN) lets every installed emulator through the Windows firewall.
 - Settings shows "Update available!" when GitHub has a newer TeknoArcade.
 - NAOMI and Atomiswave games in Flycast get the same panel keys.
-- Discord status while playing: `discord: {client_id: <id of an app you make at discord.com/developers>}` in settings.yaml.
+- Discord status while playing: Settings > Players > Show My Game In Discord.
+- Save Backup (Settings > Players): saves are copied to a folder after each game; go back to an older one, or bring everything to a new PC.
 
 ## Installing emulators
 

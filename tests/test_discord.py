@@ -5,6 +5,7 @@ import threading
 
 import pytest
 
+from teknoarcade import discord
 from teknoarcade.discord import Presence
 
 
@@ -40,3 +41,12 @@ def test_no_discord_running_is_quiet(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     monkeypatch.setattr(Presence, "_open", lambda self: (_ for _ in ()).throw(FileNotFoundError()))
     assert Presence("123").set("Contra", "NES") is False
+
+
+def test_only_shown_when_switched_on(monkeypatch):
+    shown = []
+    monkeypatch.setattr(Presence, "set", lambda self, *what: shown.append((self.client_id, *what)))
+    for settings in ({}, {"discord": {"client_id": 5}}, {"discord": {"client_id": 5, "show": True}}):
+        with discord.playing(settings, "Contra", "NES"):
+            pass
+    assert shown == [("5", "Contra", "NES")]

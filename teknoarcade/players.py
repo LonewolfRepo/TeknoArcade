@@ -43,15 +43,21 @@ def _find(data: dict, pid: str) -> dict:
 
 
 def page(menu: Path, rest: str) -> dict:
-    from . import themes  # here: launcher imports this file, and themes needs launcher
+    from . import discord, launcher, themes  # here: launcher imports this file
     from .settings_api import row
     data = load(menu)
     pid, _, sub = rest.partition("/")
+    settings = launcher.user_settings()
+    everyone = [row("h-all", "header", "Everyone"),
+                row("backup", "page", "Save Backup", "Copies your game saves to a folder after each game", icon="save"),
+                *([row("discord", "switch", "Show My Game In Discord", "Friends see which game is being played, on the account Discord is "
+                       "signed in to on this PC. Discord has to be open", value=bool((settings.get("discord") or {}).get("show")), icon="groups")]
+                  if discord.client_id(settings) else [])]
     if not pid:
         rows = [row(f"players/{p['id']}", "page", p["name"], "Name, picture and saves", icon=f"avatar_{p['picture']}")
                 for p in data["players"]]
-        return {"title": "Players", "rows": rows or [
-            row("none", "info", "No Players Yet", "Choose your name at the top right of Home, then Add Player", icon="person_add")]}
+        return {"title": "Players", "rows": (rows or [
+            row("none", "info", "No Players Yet", "Choose your name at the top right of Home, then Add Player", icon="person_add")]) + everyone}
     p = _find(data, pid)
     if sub == "theme":
         return themes.page(menu, pid)
@@ -73,10 +79,17 @@ def page(menu: Path, rest: str) -> dict:
             "RetroArch games keep this player's saves apart, starting with none. Off: everyone shares a game's saves, "
             "as other emulators and PC Arcade games always do.", value=bool(p.get("own_saves")), icon="save"),
         row("remove", "action", "Remove Player", "They leave the menu. Their saves stay on your disk.",
-            confirm=f"Remove {p['name']}?", icon="delete")]}
+            confirm=f"Remove {p['name']}?", icon="delete"), *everyone]}
 
 
 def apply(menu: Path, rest: str, changes: dict) -> None:
+    if "discord" in changes:
+        from . import controls, launcher
+        settings = launcher.user_settings()
+        settings.setdefault("discord", {})["show"] = bool(changes.pop("discord"))
+        controls.save_yaml(controls.settings_path(), settings)
+    if not changes:
+        return
     data = load(menu)
     p = _find(data, rest.partition("/")[0])
     for rid, value in changes.items():

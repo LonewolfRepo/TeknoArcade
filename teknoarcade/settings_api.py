@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 from . import controls, feedback, launcher
@@ -50,7 +51,7 @@ def _save(settings: dict) -> None:
     save_yaml(settings_path(), settings)
 
 
-from . import addons_pages, players, themes  # noqa: E402  (they use row and the settings functions above)
+from . import addons_pages, backup, players, themes  # noqa: E402  (they use row and the settings functions above)
 
 MENU = Path()  # the menu's data folder: its requests come from there
 
@@ -67,8 +68,8 @@ SECTIONS = [("library", "Games", "Where your games come from, and each game's ow
             ("menu", "Menu & Theme", "TeknoArcade's own look", "palette", "6E56CF", False),
             ("emulators", "Emulators", "What needs setting up first, then what's ready", "memory", "64748B", True),
             ("system", "Updates & Help", "New versions, linked cabinets, what went wrong", "support", "64748B", False)]
-NAMES = {i: n for i, n, *_ in SECTIONS} | {"players": "Players"}
-SEARCHED = ["library", "addons", "controls", "controls/wheel", "controls/guns", "feedback", "display", "sound", "menu", "players",
+NAMES = {i: n for i, n, *_ in SECTIONS} | {"players": "Players", "backup": "Save Backup"}
+SEARCHED = ["library", "addons", "controls", "controls/wheel", "controls/guns", "feedback", "display", "sound", "menu", "players", "backup",
             "emulators", "system", "lan"]
 # everyday words for a setting, besides those on its row
 WORDS = {"shape": "aspect ratio stretch widescreen fill black bars 4:3", "pixels": "filter blur bilinear smooth sharp",
@@ -78,7 +79,7 @@ WORDS = {"shape": "aspect ratio stretch widescreen fill black bars 4:3", "pixels
          "controls/players": "player order swap", "reset": "default", "feedback": "rumble ffb force feedback shake",
          "wheel-cal": "steering driving racing pedals", "guns.crosshair": "aim cursor", "update": "version new upgrade",
          "troubleshooting": "error log crash problem fix", "lan": "network link multiplayer firewall", "install": "download setup",
-         "games": "per game options"}
+         "games": "per game options", "backup/browse": "cloud onedrive google drive dropbox sync", "discord": "friends status online playing"}
 
 
 def _update_row() -> dict:  # looks on GitHub when pressed, not when the page opens
@@ -99,6 +100,8 @@ def page(pid: str) -> dict:
         return {"title": "Settings", "rows": rows, "pages": pages, "search": found}
     if head == "players":
         return players.page(MENU, rest)
+    if head == "backup":
+        return backup.page(rest)
     if pid == "controls":
         settings = _settings()
         fb = feedback.resolve({}, settings)
@@ -628,6 +631,8 @@ def apply(pid: str, changes: dict) -> None:
         addons_pages.apply(rest, changes)
     elif head == "players":
         players.apply(MENU, rest, changes)
+    elif pid == "backup":
+        backup.apply(changes)
     elif head == "games":
         from . import game_settings
         _, path, profile, opts = _game(rest)
@@ -651,6 +656,8 @@ def do(pid: str, rid: str, value=None) -> dict:
         return addons_pages.do(rest, rid, value)
     if head == "players":
         return players.do(MENU, rest, rid)
+    if head == "backup":
+        return backup.do(MENU, rest, rid)
     if pid == "display/theme":
         return themes.do(MENU, "", rid)
     if head == "keys":
@@ -821,7 +828,7 @@ def _logo(sid: str | None) -> dict:
     return {"image": str(logo)} if logo.is_file() else {}
 
 
-ICONS = {"players": "people", "addons": "download", "controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
+ICONS = {"players": "people", "backup": "save", "discord": "groups", "addons": "download", "controls": "sports_esports", "feedback": "bolt", "library": "photo_library", "games": "tune",
          "display": "tv", "sound": "volume_up", "system": "settings", "about": "about", "library/folders": "folder",
          "library/defaults": "folder", "controls/wheel": "steering",
          "controls/guns": "my_location", "wheel-cal": "steering", "wheel-buttons": "radio_button_checked",
@@ -903,7 +910,7 @@ def handle(request: dict) -> dict:
         if request.get("set"):
             apply(pid, request["set"])
         return finish(pid, page(pid))
-    except (KeyError, launcher.LaunchError, OSError) as e:
+    except (KeyError, ValueError, zipfile.BadZipFile, launcher.LaunchError, OSError) as e:
         return {"title": "Settings", "message": [f"Something went wrong: {e}"], "rows": []}
 
 
