@@ -302,7 +302,16 @@ namespace GamePages
             whole.render(trans);
             return whole.getSize().y;
         }
-        TextComponent cut {value, font, color, ALIGN_LEFT, ALIGN_TOP, glm::ivec2 {0, 0},
+        // a text that is cut is one paragraph: the engine doesn't count line breaks against the height
+        std::string flat;
+        for (const char c : value) {
+            const bool gap {c == ' ' || c == '\n' || c == '\r' || c == '\t'};
+            if (!gap)
+                flat += c;
+            else if (!flat.empty() && flat.back() != ' ')
+                flat += ' ';
+        }
+        TextComponent cut {flat, font, color, ALIGN_LEFT, ALIGN_TOP, glm::ivec2 {0, 0},
                            glm::vec3 {x, y, 0.0f}, glm::vec2 {w, maxHeight}};
         cut.render(trans);
         return maxHeight;
