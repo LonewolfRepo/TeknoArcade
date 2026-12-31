@@ -51,7 +51,7 @@ def _save(settings: dict) -> None:
     save_yaml(settings_path(), settings)
 
 
-from . import achievements, addons_pages, backup, players, themes  # noqa: E402  (they use row and the settings functions above)
+from . import achievements, addons_pages, backup, discs, players, themes  # noqa: E402  (they use row and the settings functions above)
 
 MENU = Path()  # the menu's data folder: its requests come from there
 
@@ -104,6 +104,8 @@ def page(pid: str) -> dict:
         return backup.page(rest)
     if head == "cheevos":
         return achievements.page(rest)
+    if head == "romdiscs":
+        return {"title": "", "rows": [], **discs.game(rest)}
     if head == "romcheevos":  # a game's, from its screen in the menu
         return {"title": "", "rows": [], **achievements.game(MENU, rest)}
     if pid == "controls":
@@ -665,6 +667,9 @@ def apply(pid: str, changes: dict) -> None:
 
 def do(pid: str, rid: str, value=None) -> dict:
     head, _, rest = pid.partition("/")
+    if head == "romdiscs":
+        discs.start(rest, int(value))
+        return {"message": []}
     if head == "addons":
         return addons_pages.do(rest, rid, value)
     if head == "players":

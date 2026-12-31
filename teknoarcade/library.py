@@ -210,6 +210,16 @@ def _games_of(folder: Path, sid: str, systems: dict, skip: set) -> list[tuple[st
 def _link(src: Path, dst: Path) -> str:
     """Put src at dst without copying it. Returns how, or raises OSError."""
     dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.suffix.lower() == ".m3u" and src.is_file():  # the discs it lists are all in one folder here
+        lines = src.read_text(encoding="utf-8", errors="replace").splitlines()
+        dst.write_text("".join(re.split(r"[\\/]", ln.strip())[-1] + "\n" for ln in lines if ln.strip() and not ln.startswith("#")),
+                       encoding="utf-8", newline="\n")
+        return "list of discs"
+    if src.suffix.lower() == ".cue" and src.is_file():  # the emulator looks for the tracks beside it
+        for name in re.findall(r'^\s*FILE\s+"([^"]+)"', src.read_text(encoding="utf-8", errors="replace"), re.M | re.I):
+            track = src.parent / name
+            if track.is_file() and "/" not in name and "\\" not in name and not (dst.parent / name).exists():
+                _link(track, dst.parent / name)
     if src.is_dir():
         if sys.platform.startswith("win"):
             import _winapi
@@ -360,6 +370,8 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
                 continue
             added.append((sid, dst))
             log(f"added {sid}/{src.name} ({how})")
+    from . import discs
+    added += discs.sync(roms, log=log)
     if not only:
         from . import stores
         added += stores.sync(roms, log=log)
@@ -416,6 +428,8 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
                 log(f"could not remove {name}: {e}")
         if not hard:
             break
+    from . import discs
+    discs.clean(roms)
     path = data_home() / "settings.yaml"
     data = user_settings()
     folders = data.setdefault("library", {}).setdefault("folders", [])
