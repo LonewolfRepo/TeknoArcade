@@ -314,7 +314,7 @@ namespace
         if (name == "DisplayClock" || name == "NavigationSounds" ||
             name == "ScraperUseAccountScreenScraper")
             settings->setBool(name, value == "true");
-        else if (name == "ScreensaverType" || Utils::String::startsWith(name, "Scraper"))
+        else if (name == "ScreensaverType" || name == "HomePicture" || Utils::String::startsWith(name, "Scraper"))
             settings->setString(name, value);
         else
             settings->setInt(name, std::atoi(value.c_str()));
@@ -391,6 +391,9 @@ std::string GuiTeknoArcade::ownRows(const std::string& page)
     json.StartArray();
     if (page == "menu") {
         toggle("DisplayClock", _("Show Clock"), _("The time, at the top of Home"), "timer");
+        choice("HomePicture", _("Home Picture"), _("How the top of Home shows the highlighted game's picture"),
+               "image", settings->getString("HomePicture"),
+               {{"card", _("Card On The Right")}, {"blend", _("Blended Into The Background")}});
         header("h-screensaver", _("Screensaver"));
         choice("ScreensaverTimer", _("Start After"),
                _("Rests the screen when nobody touches the controls"), "timer",

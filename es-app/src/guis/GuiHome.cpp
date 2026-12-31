@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <random>
+#include <set>
 
 using namespace TeknoArcadeStyle;
 using namespace GamePages;
@@ -43,7 +44,9 @@ namespace
     const std::string DOT {"  \xC2\xB7  "};
     const float COVER {248.0f}; // the width covers are made at, in 1280x720 units
     const int ROW_GAMES {50}, ROW_SHOWN {7};
-    const float ART_X {420.0f}, ART_H {470.0f}; // the hero's picture: its left edge and height
+    const float ART_H {488.0f}; // the hero's background: the picture, blurred
+    const float SHOT_RIGHT {1232.0f}, SHOT_Y {84.0f}, SHOT_W {496.0f}, SHOT_H {262.0f}; // the picture as a card
+    const float BLEND_W {660.0f}, BLEND_H {352.0f}; // the most of the corner it takes blended
     const unsigned int BASE {0x0D0C12FF};       // what it fades into
 
     std::mt19937& dice()
@@ -460,7 +463,12 @@ void GuiHome::loadPicture()
     mWait = 0;
     mFade = 0.0f;
     mBefore = mPicture;
-    mPicture = nullptr;
+    mGlowBefore = mGlow;
+    mPicture = mGlow = nullptr;
+    const bool blend {Settings::getInstance()->getString("HomePicture") == "blend"};
+    if (blend != mBlend)
+        mBefore = mGlowBefore = nullptr;
+    mBlend = blend;
     if (!mHero)
         return;
     FileData* source {mHero->getSourceFileData()};
@@ -470,12 +478,36 @@ void GuiHome::loadPicture()
     if (picture.empty())
         picture = source->getCoverPath();
     if (!picture.empty()) {
-        mPicture = std::make_shared<ImageComponent>();
-        mPicture->setLinearInterpolation(true);
-        mPicture->setMipmapping(true);
-        mPicture->setCroppedSize({mSize.x - ART_X * mScale, ART_H * mScale});
+        auto smooth = [] {
+            auto image = std::make_shared<ImageComponent>();
+            image->setLinearInterpolation(true);
+            image->setMipmapping(true);
+            return image;
+        };
+        // all of it, whatever its shape, against the right edge
+        mPicture = smooth();
+        mPicture->setMaxSize(glm::vec2 {mBlend ? BLEND_W : SHOT_W, mBlend ? BLEND_H : SHOT_H} * mScale);
+        mPicture->setCornerRadius(mBlend ? 0.0f : 14 * mScale);
         mPicture->setImage(picture);
-        mPicture->setPosition(ART_X * mScale, 0.0f);
+        if (picture == source->getScreenshotPath() && mPicture->getSize().y > 0.0f) {
+            // a TV or arcade monitor made the pixels of these wider or higher: 4:3, or 3:4 upright
+            const std::set<std::string> own {"3ds", "gamegear", "gb", "gba", "gbc", "lynx", "nds", "ngp", "ngpc",
+                                             "psp", "psvita", "virtualboy", "wswan", "wswanc"};
+            const float shape {mPicture->getSize().x / mPicture->getSize().y};
+            const float tube {shape >= 1.0f && shape < 1.5f ? 4 / 3.0f : shape > 0.7f && shape < 1.0f ? 0.75f : 0.0f};
+            if (tube > 0.0f && own.find(source->getSystem()->getName()) == own.cend()) {
+                const float high {std::min(mBlend ? BLEND_H : SHOT_H, (mBlend ? BLEND_W : SHOT_W) / tube) * mScale};
+                mPicture->setResize(high * tube, high);
+            }
+        }
+        const glm::vec2 size {mPicture->getSize()};
+        if (mBlend)
+            mPicture->setPosition(mSize.x - size.x, 0.0f);
+        else
+            mPicture->setPosition(SHOT_RIGHT * mScale - size.x, SHOT_Y * mScale + (SHOT_H * mScale - size.y) / 2);
+        mGlow = smooth();
+        mGlow->setCroppedSize({mSize.x, ART_H * mScale});
+        mGlow->setImage(picture);
     }
 }
 
@@ -563,8 +595,10 @@ void GuiHome::update(int deltaTime)
         showHero(chosen());
     if (mWait > 0 && (mWait -= deltaTime) <= 0)
         loadPicture();
+    if (mBlend != (Settings::getInstance()->getString("HomePicture") == "blend"))
+        loadPicture(); // changed in Settings
     if (mFade < 1.0f && (mFade = std::min(1.0f, mFade + deltaTime / 250.0f)) == 1.0f)
-        mBefore = nullptr;
+        mBefore = mGlowBefore = nullptr;
     mGrow = std::min(1.0f, mGrow + deltaTime / 120.0f);
 }
 
@@ -682,20 +716,56 @@ void GuiHome::renderHero(const glm::mat4& trans)
     if (mHero)
         renderer->drawRect(0.0f, 0.0f, mSize.x, mSize.y, BASE, BASE);
     if (mPicture || mBefore) {
-        // the picture runs out to the left and downwards
-        const float x {ART_X * s}, h {ART_H * s};
-        if (mBefore) {
-            mBefore->setOpacity(mPicture ? 1.0f : 1.0f - mFade);
-            mBefore->render(trans);
+        if (mGlow || mGlowBefore) {
+            // blurred behind everything, darker to the left and downwards
+            const float h {ART_H * s};
+            if (mGlowBefore) {
+                mGlowBefore->setOpacity(mGlow ? 1.0f : 1.0f - mFade);
+                if (mGlow)
+                    mGlowBefore->render(trans);
+            }
+            if (mGlow)
+                mGlow->setOpacity(mFade);
+            blurred(trans, mGlow ? mGlow : mGlowBefore, BASE & (mBlend ? 0xFFFFFFB2 : 0xFFFFFF94));
+            if (mBlend)
+                renderer->drawRect(0.0f, 0.0f, 232 * s, h, BASE, BASE);
+            renderer->drawRect(mBlend ? 232 * s : 0.0f, 0.0f, (mBlend ? 680 : 900) * s, h, BASE & (mBlend ? 0xFFFFFFFF : 0xFFFFFFC8),
+                               BASE & 0xFFFFFF00, true);
+            renderer->drawRect(0.0f, 235 * s, mSize.x, h - 234 * s, BASE & 0xFFFFFF00, BASE);
+            renderer->drawRect(0.0f, h, mSize.x, mSize.y - h, BASE, BASE); // the blur runs over its edge
         }
-        if (mPicture) {
-            mPicture->setOpacity(mFade);
-            mPicture->render(trans);
-        }
+        auto draw = [&](const std::shared_ptr<ImageComponent>& picture, float opacity) {
+            if (!picture)
+                return;
+            if (!mBlend) {
+                picture->setOpacity(opacity);
+                picture->render(trans);
+                return;
+            }
+            // its left and bottom edges fade into what is behind it
+            const auto texture = picture->getTexture();
+            if (!texture || !texture->bind(0))
+                return;
+            const glm::vec2 at {picture->getPosition()}, size {picture->getSize()};
+            const float xs[] {0.0f, 0.22f, 1.0f}, ys[] {0.0f, 0.78f, 1.0f};
+            renderer->setMatrix(trans);
+            for (int i {0}; i < 4; ++i) {
+                Renderer::Vertex corners[4];
+                for (int c {0}; c < 4; ++c) {
+                    const int col {i % 2 + c / 2}, line {i / 2 + c % 2};
+                    const float seen {(col == 0 || line == 2 ? 0.0f : 255.0f) * opacity};
+                    corners[c] = {glm::round(at + glm::vec2 {xs[col], ys[line]} * size), {xs[col], 1.0f - ys[line]},
+                                  0xFFFFFF00u | static_cast<unsigned int>(seen)};
+                }
+                corners[0].shaderFlags = Renderer::ShaderFlags::PREMULTIPLIED;
+                renderer->drawTriangleStrips(corners, 4);
+            }
+            // and its top is darker, so that the clock can be read on it
+            renderer->drawRect(0.0f, 0.0f, mSize.x, 84 * s, BASE & 0xFFFFFF80, BASE & 0xFFFFFF00, false, opacity);
+        };
+        draw(mBefore, 1.0f - mFade);
+        draw(mPicture, mFade);
         renderer->setMatrix(trans);
-        renderer->drawRect(x, 0.0f, mSize.x - x, h, BASE & 0xFFFFFF20, BASE & 0xFFFFFF20);
-        renderer->drawRect(x - s, 0.0f, 560 * s, h, BASE, BASE & 0xFFFFFF00, true);
-        renderer->drawRect(x, 180 * s, mSize.x - x, h - 179 * s, BASE & 0xFFFFFF00, BASE);
     }
     const float left {48 * s};
     text(trans, !mHero ? "TeknoArcade" : mRow == 0 && mRows[0].system == "recent" ? _("Continue Playing") : "", 16 * s,

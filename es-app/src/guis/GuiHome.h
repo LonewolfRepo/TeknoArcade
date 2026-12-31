@@ -86,6 +86,8 @@ private:
     FileData* mHero; // nullptr without any games
     std::string mName, mFacts, mStars, mAbout;
     std::shared_ptr<ImageComponent> mPicture, mBefore; // the hero's, and the one it fades in over
+    std::shared_ptr<ImageComponent> mGlow, mGlowBefore; // the same, blurred behind the page
+    bool mBlend {false}; // the picture fades into the background; else it is a card
     int mWait {0}; // until its picture is read: not for games only passed by
     float mFade {1.0f};
     std::vector<Row> mRows; // the games played last, then the favorites if there are any
