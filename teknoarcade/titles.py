@@ -333,21 +333,36 @@ def _tell(system: str, name: str, file: Path) -> None:
     if game is None:
         game = ET.SubElement(root, "game")
         ET.SubElement(game, "path").text = rel
-    for tag, text in (("name", plain(t["name"])), ("desc", t["about"]), ("rating", str(round(float(t["rating"]) / 5, 2)) if t["rating"] else ""),
-                      ("releasedate", f"{t['year']}0101T000000" if t["year"] else ""), ("developer", t["maker"]),
-                      ("genre", ", ".join(t["genres"])), ("players", "".join(re.findall(r"^[\d-]+", t["players"])))):
-        if text and not game.findtext(tag):
-            (game.find(tag) if game.find(tag) is not None else ET.SubElement(game, tag)).text = text
+    esde.fill(game, {"name": plain(t["name"]), **tags(t)})
     path.parent.mkdir(parents=True, exist_ok=True)
     ET.indent(root)
     path.write_text('<?xml version="1.0"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
-    covers = data / "downloaded_media" / system / "covers"
-    if t["cover"] and not any((covers / f"{file.stem}{e}").exists() for e in (".png", ".jpg", ".webp")):
-        fetch([t["cover"]["url"]])
-        kept = Path(t["cover"]["file"])
-        if kept.exists():
-            covers.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(kept, covers / (file.stem + kept.suffix.replace("jpeg", "jpg")))
+    keep(t["cover"], data / "downloaded_media" / system / "covers" / file.stem)
+
+
+def tags(t: dict) -> dict:
+    """What a title() says about its game, as the menu's game lists have it."""
+    return {"desc": t["about"], "rating": str(round(float(t["rating"]) / 5, 2)) if t["rating"] else "",
+            "releasedate": f"{t['year']}0101T000000" if t["year"] else "", "developer": t["maker"],
+            "genre": ", ".join(t["genres"]), "players": "".join(re.findall(r"^[\d-]+", t["players"]))}
+
+
+def has(to: Path) -> bool:
+    """Is there a picture of this name (without its ending)?"""
+    return any(to.with_name(to.name + e).exists() for e in (".png", ".jpg", ".webp"))
+
+
+def keep(p: dict | None, to: Path) -> bool:
+    """Download a picture() into the menu's own pictures, as this name (without its ending); one that is there stays."""
+    if not p or has(to):
+        return False
+    fetch([p["url"]])
+    kept = Path(p["file"])
+    if not kept.exists():
+        return False
+    to.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(kept, to.with_name(to.name + kept.suffix.replace("jpeg", "jpg")))
+    return True
 
 
 def fetch(urls) -> None:

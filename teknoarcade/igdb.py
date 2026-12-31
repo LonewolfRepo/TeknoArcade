@@ -5,7 +5,8 @@ user types one of their own: the Client ID and Secret of an app they registered 
 `igdb: {id, secret}`. Free for non-commercial use, 4 requests a second. With the server it is on until the user removes
 it (`igdb: {off: true}`).
 IGDB (or the server) sees which systems and games are asked about, so it is only asked when the user opens Discover or a game's
-More page. Its answers are kept in <data>/cache/igdb."""
+More page, and once for each of their games that has no description, rating or picture (fill). Its answers are kept in
+<data>/cache/igdb, what fill found in <data>/igdb-games.json and the menu's own pictures."""
 from __future__ import annotations
 
 import hashlib
@@ -15,6 +16,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from . import launcher
 from .launcher import LaunchError
@@ -37,6 +40,7 @@ _FACTS = _CARD + ",summary,genres.name,game_modes.name,involved_companies.develo
 _MORE = ",".join([_FACTS, "alternative_names.name,total_rating_count,screenshots.image_id,videos.name,videos.video_id"] +
                  [f"{many}.{f}" for many in ("similar_games", "collections.games", "franchises.games") for f in _CARD.split(",")] +
                  ["collections.name", "franchises.name"])
+_FILL = _FACTS + ",alternative_names.name,total_rating_count,screenshots.image_id,artworks.image_id,artworks.image_type.name"
 _WHOLE = {None, 0, 4, 8, 9}  # game_type: games, standalone expansions, remakes, remasters; not mods, bundles, ports...
 
 
@@ -151,7 +155,7 @@ def forget() -> None:
 
 def source() -> dict:
     return {"key": "igdb", "url": "https://www.igdb.com", "tab": "Official", "installed": on(), "name": "IGDB", "version": "",
-            "author": "igdb.com", "description": "Related games, ratings, trailers and popular lists. " + (
+            "author": "igdb.com", "description": "Missing descriptions and pictures, related games, ratings, trailers and popular lists. " + (
                 "TeknoArcade's server asks for you, so IGDB doesn't see who looks at what." if SERVER else
                 "Needs your own free key from dev.twitch.tv. IGDB sees which games you look at."), "needs_key": not SERVER,
             "gives": [["Games", None], ["Related Lists", None]]}
@@ -186,20 +190,26 @@ def games(which: str, sids: list[str]) -> list[dict]:
     return [t for g in got if (t := _title(g, sids))]
 
 
-def more(sid: str, name: str) -> dict | None:
-    """Everything about one game, None when IGDB has none of exactly this name on this system."""
+def _find(sid: str, name: str, fields: str) -> dict | None:
+    """One game, None when IGDB has none of exactly this name on this system."""
     from . import titles
     ids = PLATFORMS.get(sid, [ARCADE])
-    words = titles.plain(name).replace("\\", " ").replace('"', " ").strip()
+    words = titles.plain(name).replace("\\", " ").replace('"', " ").strip()[:120]
     if not words:
         return None
     key = titles.key(name)
-    found = _ask(f'search "{words}"; fields {_MORE}; where platforms = ({",".join(map(str, ids))}); limit 20;')
+    found = _ask(f'search "{words}"; fields {fields}; where platforms = ({",".join(map(str, ids))}); limit 20;')
     same = [g for g in found if titles.key(g.get("name", "")) == key] or \
            [g for g in found if any(titles.key(a.get("name", "")) == key for a in g.get("alternative_names") or [])]
-    if not same:
+    return max(same, key=lambda g: g.get("total_rating_count") or 0, default=None)
+
+
+def more(sid: str, name: str) -> dict | None:
+    """Everything about one game."""
+    from . import titles
+    g = _find(sid, name, _MORE)
+    if not g:
         return None
-    g = max(same, key=lambda g: g.get("total_rating_count") or 0)
     order = [sid] + [s for s in PLATFORMS if s != sid]
     rows = []
     alike = [t for x in g.get("similar_games") or [] if (t := _title(x, order))]
@@ -219,3 +229,67 @@ def more(sid: str, name: str) -> dict | None:
                           "url": "https://www.youtube.com/watch?v=" + urllib.parse.quote(v["video_id"]),
                           "picture": titles.picture(f"https://i.ytimg.com/vi/{urllib.parse.quote(v['video_id'])}/hqdefault.jpg")}
                          for v in g.get("videos") or [] if v.get("video_id")]}
+
+
+def _facts_file() -> Path:
+    return launcher.data_home() / "igdb-games.json"
+
+
+def facts() -> dict:
+    """What fill() found: "system/file" -> {"for": the name it asked, "tags": for the menu's list}. {} tags: IGDB doesn't have it."""
+    try:
+        got = json.loads(_facts_file().read_text(encoding="utf-8"))
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def fill(data: Path, log=print) -> int:
+    """Ask once about each game in the menu's lists without a description, rating or picture; how many were found.
+    Pictures go to the menu's own; the texts into its lists at the next start (esde.write_gamelists), as the open menu writes those."""
+    from . import library, titles
+    known, found, failed = facts(), 0, 0
+    for path in sorted((data / "gamelists").glob("*/gamelist.xml")):
+        sid, media = path.parent.name, data / "downloaded_media" / path.parent.name
+        if sid == "teknoarcade":
+            continue
+        try:
+            games = [g for g in ET.parse(path).getroot().iter("game") if g.findtext("path")]
+        except (OSError, ET.ParseError):
+            continue
+        named = library.mame_titles([Path(g.findtext("path")).stem for g in games]) if library.LIBRETRO.get(sid) == "MAME" else {}
+        for g in games:
+            rel = g.findtext("path").removeprefix("./")
+            stem = Path(rel).with_suffix("").as_posix()
+            name = g.findtext("name") or Path(rel).stem
+            name = named.get(Path(rel).stem, name) if name == Path(rel).stem else name
+            key = f"{sid}/{rel}"
+            if known.get(key, {}).get("for") == name or g.findtext("desc") and g.findtext("rating") and all(
+                    titles.has(media / kind / stem) for kind in ("covers", "screenshots", "marquees")):
+                continue
+            if not on():  # removed while this ran
+                return found
+            try:  # MAME gives both names of some games: Puzzle Bobble / Bust-A-Move
+                got = next((x for n in titles.plain(name).split(" / ") if (x := _find(sid, n, _FILL))), None)
+            except LaunchError as e:
+                failed += 1
+                if failed == 3:
+                    log(f"igdb: {e}")
+                    return found  # offline: the rest next time
+                continue
+            failed = 0
+            t = _title({**got, "game_type": None}, [sid]) if got else None
+            if t:
+                titles.keep(t["cover"], media / "covers" / stem)
+                shot = next((s["image_id"] for s in got.get("screenshots") or [] if s.get("image_id")), None)
+                titles.keep(shot and titles.picture(PICTURE.format("720p", shot)), media / "screenshots" / stem)
+                logo = next((a["image_id"] for a in got.get("artworks") or [] if a.get("image_id") and
+                             (a.get("image_type") or {}).get("name") in ("Game logo (color)", "Game logo (white)")), None)
+                titles.keep(logo and titles.picture(PICTURE.format("720p", logo).replace(".jpg", ".png")), media / "marquees" / stem)
+                found += 1
+            known[key] = {"for": name, "tags": titles.tags(t) if t else {}}
+            tmp = _facts_file().with_suffix(".part")
+            tmp.write_text(json.dumps(known), encoding="utf-8")
+            tmp.replace(_facts_file())
+            time.sleep(0.5)  # one key serves everybody, at 4 requests a second
+    return found

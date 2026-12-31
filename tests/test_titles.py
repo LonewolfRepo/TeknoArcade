@@ -136,3 +136,26 @@ def test_an_authors_page_and_following(home):
     assert ask("addons/store")["following"] == ["Mia"] and ask("addons/author/mia")["author"]["followed"]
     ask("addons/author/mia", do="follow", value=False)
     assert ask("addons/store")["following"] == []
+
+
+def test_igdb_fills_the_gaps_once(home, tmp_path, monkeypatch):
+    from teknoarcade import esde
+    lists, roms, asked = tmp_path / "gamelists" / "nes", tmp_path / "roms", []
+    (roms / "nes").mkdir(parents=True)
+    lists.mkdir(parents=True)
+    for n in ("One (USA)", "Mine", "Gone"):
+        (roms / "nes" / f"{n}.nes").write_text("x")
+    (lists / "gamelist.xml").write_text("<gameList>" + "".join(
+        f"<game><path>./{n}.nes</path><name>{n}</name>{d}</game>" for n, d in
+        (("One (USA)", ""), ("Mine", "<desc>My words</desc>"), ("Gone", ""))) + "</gameList>")
+    monkeypatch.setattr(igdb, "SERVER", "https://server.test/")
+    monkeypatch.setattr(igdb.time, "sleep", lambda s: None)
+    monkeypatch.setattr(igdb, "_post", lambda url, body, headers: asked.append(body) or [
+        {"name": n, "platforms": [18], "summary": "Theirs", "total_rating": 80, "cover": {"image_id": "c"}} for n in ("One", "Mine")])
+    monkeypatch.setattr(addon_store, "_fetch", lambda url, f, most: f.write(b"\xff\xd8\xff"))
+    assert igdb.fill(tmp_path) == 2 and len(asked) == 3
+    assert igdb.fill(tmp_path) == 0 and len(asked) == 3  # what IGDB doesn't have isn't asked again either
+    assert (tmp_path / "downloaded_media" / "nes" / "covers" / "One (USA).jpg").exists()
+    esde.write_gamelists(tmp_path, roms, {})
+    text = (lists / "gamelist.xml").read_text()
+    assert text.count("Theirs") == 1 and "My words" in text and text.count("<rating>0.8</rating>") == 2
