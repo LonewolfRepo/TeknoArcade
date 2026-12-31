@@ -389,7 +389,7 @@ def do(rest: str, rid: str, value=None) -> dict:
                 return titles.look(system, name) if rid == "look" else titles.get(system, name, str(value or ""))
         if rest == "source/igdb":
             {"install": lambda: igdb.install(str(value or "")), "refresh": igdb.forget, "remove": igdb.remove}[rid]()
-            return {"message": ["Removed, with your key." if rid == "remove" else "IGDB is installed. Open Discover to see its games."
+            return {"message": ["Removed." if rid == "remove" else "IGDB is installed. Open Discover to see its games."
                                 if rid == "install" else "Up to date."], **({"back": "addons/source"} if rid == "remove" else {})}
         if rest.startswith("author/") and rid == "follow":
             name = rest[len("author/"):]
