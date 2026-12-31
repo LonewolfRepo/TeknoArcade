@@ -199,8 +199,7 @@ def page(player: str) -> dict:
                 "RetroArch signs in with it. It stays on this PC, and is never in a backup", value="", icon="edit"),
             row("key", "text", "Web API Key", ("Saved. Type a new one to change it. " if mine.get("key") else "") +
                 "For the list on a game's page. It is on the site's settings page, under Keys", value="", icon="edit")]
-    if mine.get("user") and mine.get("key"):
-        rows.append(row("check", "action", "Check It", "Asks the site for your points", icon="fact_check", busy="Asking RetroAchievements..."))
+    rows.append(row("check", "action", "Check It", "Asks the site for your points", icon="fact_check", busy="Asking RetroAchievements..."))
     return {"title": "Achievements", "about": "Goals to win in console and arcade games that RetroArch plays.", "rows": [
         *([row("on", "switch", "Win Achievements", "RetroArch shows a message when you win one. The site sees which games you play",
                value=mine.get("on", True), icon="star"),
@@ -221,6 +220,8 @@ def do(player: str, rid: str) -> dict:
     if rid != "check":
         raise KeyError(rid)
     mine = account(player)
+    if not (mine.get("user") and mine.get("key")):
+        return {"message": ["Fill in your user name and web API key first."]}
     try:
         got = _ask("GetUserProfile", mine["key"], u=mine["user"])
     except Problem as e:

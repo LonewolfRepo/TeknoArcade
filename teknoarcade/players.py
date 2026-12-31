@@ -81,7 +81,7 @@ def page(menu: Path, rest: str) -> dict:
             "as other emulators and PC Arcade games always do.", value=bool(p.get("own_saves")), icon="save"),
         row(f"cheevos/{pid}", "page", "Achievements", "Goals to win in games, from RetroAchievements.org", icon="star"),
         row("remove", "action", "Remove Player", "They leave the menu. Their saves stay on your disk.",
-            confirm=f"Remove {p['name']}?", icon="delete"), *everyone]}
+            confirm=f"Remove {p['name']}?", icon="delete")]}
 
 
 def apply(menu: Path, rest: str, changes: dict) -> None:
