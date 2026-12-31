@@ -109,6 +109,8 @@ def page(pid: str) -> dict:
         return match.page(MENU)
     if head == "romdiscs":
         return {"title": "", "rows": [], **discs.game(rest)}
+    if head == "profile":  # what a player's profile in the menu doesn't know itself
+        return {"title": "", "rows": [], **achievements.total(rest)}
     if head == "romcheevos":  # a game's, from its screen in the menu
         return {"title": "", "rows": [], **achievements.game(MENU, rest)}
     if pid == "controls":

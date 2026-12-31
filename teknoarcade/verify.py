@@ -15,6 +15,11 @@ from . import library
 from .launcher import LaunchError, find_exe, host_os, load_data, load_profile, data_home
 
 
+def discs_listed(files: list[Path]) -> set[Path]:
+    from .discs import _lines
+    return {m.parent / ln for m in files if m.suffix.lower() == ".m3u" for ln in _lines(m)}
+
+
 def games_in(roms: Path, systems: dict) -> list[tuple[str, Path]]:
     """(system, file) for every game file in the ROM folder, by its system folder's extensions."""
     found = []
@@ -23,8 +28,9 @@ def games_in(roms: Path, systems: dict) -> list[tuple[str, Path]]:
         folder = roms / sid
         if not exts or not folder.is_dir():
             continue
-        files = folder.rglob("*")  # as scanner.scan: games in subfolders too
-        found += [(sid, f) for f in sorted(files) if f.is_file() and f.suffix.lower() in exts]
+        files = [f for f in sorted(folder.rglob("*")) if f.is_file() and f.suffix.lower() in exts]  # as scanner.scan: in subfolders too
+        discs = discs_listed(files)
+        found += [(sid, f) for f in files if f not in discs]  # the playlist stands for its discs
     return found
 
 

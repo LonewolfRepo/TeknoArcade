@@ -13,6 +13,7 @@ from pathlib import Path
 
 PICTURES = ["alien", "robot", "ninja", "cat", "dog", "ghost", "rocket", "crown", "penguin", "owl", "turtle", "wizard"]
 MAX_NAME = 16
+MAX_ABOUT = 60
 
 
 def saves(data_home: Path) -> Path | None:
@@ -68,6 +69,7 @@ def page(menu: Path, rest: str) -> dict:
                 icon=f"avatar_{x}", value="Now" if x == p["picture"] else "") for x in PICTURES]}
     return {"title": p["name"], "rows": [
         row("name", "text", "Name", f"Up to {MAX_NAME} letters", value=p["name"], icon="badge"),
+        row("about", "text", "A Line About You", f"Shown on your profile, up to {MAX_ABOUT} letters", value=p.get("about") or "", icon="edit"),
         row(f"players/{pid}/picture", "page", "Picture", "The picture on Home and in Who's Playing?",
             value=p["picture"].capitalize(), icon=f"avatar_{p['picture']}"),
         row(f"players/{pid}/theme", "page", "Theme", "The menu's colors while this player plays",
@@ -101,6 +103,8 @@ def apply(menu: Path, rest: str, changes: dict) -> None:
             p["own_saves"] = bool(value)
         elif rid == "name" and str(value).strip():
             p["name"] = str(value).strip()[:MAX_NAME]
+        elif rid == "about":
+            p["about"] = str(value).strip()[:MAX_ABOUT]
     _save(menu, data)
 
 
