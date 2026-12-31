@@ -51,12 +51,21 @@ def nice_name(stem: str) -> str:
     return stem if any(c.isupper() for c in stem) or " " in stem else stem.replace("-", " ").replace("_", " ").title()
 
 
+def fill(game: ET.Element, tags: dict) -> None:
+    """What a game's entry doesn't say yet; what it says stays."""
+    for tag, text in tags.items():
+        if text and not game.findtext(tag):
+            (game.find(tag) if game.find(tag) is not None else ET.SubElement(game, tag)).text = text
+
+
 def write_gamelists(appdata: Path, roms: Path, names: dict[str, str]) -> None:
     """Readable names in ES-DE's gamelists for game files whose entry has none (or only the file
     name). Names, art and descriptions from ES-DE's scraper are left as they are."""
     systems = load_data("systems.yaml")
     exts = {sid: {e.lower() for e in sy.get("extensions") or []} for sid, sy in systems.items()}
     exts["teknoarcade"] = {".teknoarcade"}
+    from . import igdb
+    facts = igdb.facts()
     for system_dir in sorted(p for p in roms.iterdir() if p.is_dir() and p.name in exts):
         ok = exts[system_dir.name]
         path = appdata / "gamelists" / system_dir.name / "gamelist.xml"
@@ -83,6 +92,7 @@ def write_gamelists(appdata: Path, roms: Path, names: dict[str, str]) -> None:
                 (game.find("name") if game.find("name") is not None else ET.SubElement(game, "name")).text = name
             if desc and game.find("desc") is None:
                 ET.SubElement(game, "desc").text = desc
+            fill(game, facts.get(f"{system_dir.name}/{rel[2:]}", {}).get("tags", {}))
             if system_dir.name == "teknoarcade" and game.find("nogamecount") is None:
                 ET.SubElement(game, "nogamecount").text = "true"  # a screen, not a game: out of counts and All games
         path.parent.mkdir(parents=True, exist_ok=True)

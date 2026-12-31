@@ -1,0 +1,8 @@
+{
+  "name": "igdb",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": false }, // no log of what is asked
+  "kv_namespaces": [{ "binding": "CACHE" }] // made by the first deploy
+}

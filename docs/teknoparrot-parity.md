@@ -93,7 +93,7 @@ Legend: ✅ have, tested on this PC · 🟡 have but untested on real hardware/f
 | Feature | TeknoArcade | Notes |
 |---|---|---|
 | LAN link play (cabinet count and ID, main cabinet address) | 🟡 | **New:** Game settings has "Cabinet number" and "Main cabinet's address", plus split screen where WAL supports it. Untested: one PC. |
-| Windows firewall prompt for LAN games (OfferFirewallAsync) **(newly found)** | 🟡 | Settings > Linked cabinets adds the rules (one administrator prompt). No undo yet. |
+| Windows firewall prompt for LAN games (OfferFirewallAsync) **(newly found)** | 🟡 | Settings > Updates & Help > Linked Cabinets adds the rules (one administrator prompt). No undo yet. |
 | TeknoParrot Online lobbies, party codes, matchmaking | ⛔ | Closed TeknoParrot service. |
 | Account, sign-in, Patreon subscription, activation | ⛔ | TeknoArcade is free. |
 | Score submission and YouTube upload | ❌ | **Partial:** MAME's hiscore plugin now keeps high scores locally, untested. No online leaderboard (⛔ if it needs TeknoParrot's server). |

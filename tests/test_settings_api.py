@@ -51,18 +51,19 @@ def test_groups_display_sound_guns_and_wheel(tmp_path, monkeypatch):
     monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path))
     from teknoarcade import display, wheels
     assert [r["label"] for r in settings_api.handle({"page": ""})["rows"]] == \
-        ["Games", "Controllers", "Players", "Display", "Sound", "Emulators", "System"]
-    for pid in ["library", "library/logos", "library/folders", "controls/panel", "controls/wheel", "controls/shifter", "controls/guns",
+        ["Games", "Patches", "Controllers", "Wheel & Pedals", "Light Guns", "Display", "Sound", "Menu & Theme", "Emulators", "Updates & Help"]
+    for pid in ["library", "library/logos", "library/folders", "controls", "controls/buttons", "controls/setup/p2", "controls/wheel", "controls/guns",
+                "menu", "feedback", "feedback/lights",
                 "display", "sound", "emulators", "system"]:
         assert settings_api.handle({"page": pid})["rows"], pid
-    settings_api.handle({"page": "display", "set": {"shape": "stretch", "pixels": "smooth", "scanlines": True}})
+    settings_api.handle({"page": "display", "set": {"shape": "stretch", "smooth": True, "scanlines": True}})
     settings_api.handle({"page": "sound", "set": {"volume": "50"}})
     settings_api.handle({"page": "controls/guns", "set": {"guns.enabled": True, "guns.mouse": False, "guns.crosshair": True}})
     rest = {"name": "G29", "rest": 0}
     settings_api.handle({"page": "controls/wheel", "do": "wheel-cal", "value": {
         "left": {**rest, "axis": 0, "value": -32768}, "right": {**rest, "axis": 0, "value": 32767},
         "gas": {"name": "G29", "axis": 2, "rest": 32767, "value": -32768}}})
-    settings_api.handle({"page": "controls/shifter", "do": "shift",
+    settings_api.handle({"page": "controls/wheel", "do": "shift",
                          "value": {"r1": {"guid": "x", "name": "G29", "raw": "b4"}, "l1": {"guid": "x", "name": "G29", "raw": "h0.4"}}})
     saved = yaml.safe_load((tmp_path / "settings.yaml").read_text())
     assert saved["display"] == {"shape": "stretch", "pixels": "smooth", "scanlines": True} and saved["sound"] == {"volume": 50}
@@ -127,3 +128,16 @@ def test_a_games_pages_open_by_its_file(tmp_path, monkeypatch):
     assert keys["title"] == "Contra"
     assert [r["label"] for r in keys["rows"]] == [f"Player {n}" for n in range(1, 5)]
     assert "went wrong" in settings_api.handle({"page": "rom/nothing"})["message"][0]
+
+
+def test_all_sections_come_at_once_with_what_search_finds(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path))
+    monkeypatch.setattr(settings_api, "_pads", lambda: ["Pad A", "Pad B", "Pad C"])
+    reply = settings_api.handle({"page": ""})
+    assert all(r["id"] in reply["pages"] for r in reply["rows"]) and "players" in reply["pages"]
+    crt = next(r for r in reply["search"] if r["id"] == "scanlines")
+    assert crt["page"] == "display" and crt["type"] == "switch" and crt["where"] == "Display" and "retro" in crt["words"]
+    # a pad given to a player sits there; the others follow in connection order
+    settings_api.handle({"page": "controls/players", "set": {"Pad C": "1"}})
+    cards = settings_api.handle({"page": "controls"})["cards"]
+    assert [c["name"] for c in cards] == ["Pad C", "Pad A", "Pad B", "Empty"]
