@@ -74,7 +74,7 @@ SEARCHED = ["library", "addons", "controls", "controls/wheel", "controls/guns", 
 # everyday words for a setting, besides those on its row
 WORDS = {"shape": "aspect ratio stretch widescreen fill black bars 4:3", "pixels": "filter blur bilinear smooth sharp",
          "scanlines": "scan lines retro filter shader old tv", "fps": "fps speed performance", "volume": "loud quiet mute audio",
-         "display/theme": "colors dark look skin background", "library/browse": "roms import new games", "refresh": "scan roms covers images box art",
+         "display/theme": "colors dark look skin background", "menu/layout": "covers grid wall carousel list size corners", "library/browse": "roms import new games", "refresh": "scan roms covers images box art",
          "library/logos": "scraper screenscraper metadata pictures", "library/stores": "steam epic gog itch battle.net ubisoft ea pc games", "library/checkup": "duplicates broken missing damaged",
          "controls/players": "player order swap", "reset": "default", "feedback": "rumble ffb force feedback shake",
          "wheel-cal": "steering driving racing pedals", "guns.crosshair": "aim cursor", "update": "version new upgrade",
@@ -409,7 +409,10 @@ def page(pid: str) -> dict:
     if pid == "menu":  # the menu adds its own: clock, screensaver
         return {"title": "Menu & Theme", "rows": [
             row("display/theme", "page", "Theme", "The menu's colors. A player can have their own: Players, then their name",
-                value=themes.name(MENU, "") or "TeknoArcade")]}
+                value=themes.name(MENU, "") or "TeknoArcade"),
+            row("menu/layout", "page", "Layout", "Covers, a list or one game at a time in the Library, and how large")]}
+    if pid == "menu/layout":  # the menu's own rows
+        return {"title": "Layout", "rows": []}
     if pid == "sound":
         from . import display
         d = display.resolve(_settings())
