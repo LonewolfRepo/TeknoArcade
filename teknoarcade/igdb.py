@@ -190,15 +190,18 @@ def games(which: str, sids: list[str]) -> list[dict]:
     return [t for g in got if (t := _title(g, sids))]
 
 
-def _find(sid: str, name: str, fields: str) -> dict | None:
-    """One game, None when IGDB has none of exactly this name on this system."""
+def _search(sid: str, name: str, fields: str) -> list[dict]:
     from . import titles
     ids = PLATFORMS.get(sid, [ARCADE])
     words = titles.plain(name).replace("\\", " ").replace('"', " ").strip()[:120]
-    if not words:
-        return None
+    return _ask(f'search "{words}"; fields {fields}; where platforms = ({",".join(map(str, ids))}); limit 20;') if words else []
+
+
+def _find(sid: str, name: str, fields: str) -> dict | None:
+    """One game, None when IGDB has none of exactly this name on this system."""
+    from . import titles
     key = titles.key(name)
-    found = _ask(f'search "{words}"; fields {fields}; where platforms = ({",".join(map(str, ids))}); limit 20;')
+    found = _search(sid, name, fields)
     same = [g for g in found if titles.key(g.get("name", "")) == key] or \
            [g for g in found if any(titles.key(a.get("name", "")) == key for a in g.get("alternative_names") or [])]
     return max(same, key=lambda g: g.get("total_rating_count") or 0, default=None)
@@ -244,6 +247,31 @@ def facts() -> dict:
         return {}
 
 
+def _remember(key: str, fact: dict) -> dict:
+    """Read again first: fill and the user's own choice (match.py) can write at the same time."""
+    known = {**facts(), key: fact}
+    tmp = _facts_file().with_suffix(".part")
+    tmp.write_text(json.dumps(known), encoding="utf-8")
+    tmp.replace(_facts_file())
+    return known
+
+
+def _pictures(g: dict, t: dict, media: Path, stem: str) -> None:
+    """The game's cover, a screenshot and its logo, into the menu's own pictures."""
+    from . import titles
+    titles.keep(t["cover"], media / "covers" / stem)
+    shot = next((s["image_id"] for s in g.get("screenshots") or [] if s.get("image_id")), None)
+    titles.keep(shot and titles.picture(PICTURE.format("720p", shot)), media / "screenshots" / stem)
+    logo = next((a["image_id"] for a in g.get("artworks") or [] if a.get("image_id") and
+                 (a.get("image_type") or {}).get("name") in ("Game logo (color)", "Game logo (white)")), None)
+    titles.keep(logo and titles.picture(PICTURE.format("720p", logo).replace(".jpg", ".png")), media / "marquees" / stem)
+
+
+def candidates(sid: str, name: str) -> list[tuple[dict, dict]]:
+    """(IGDB's game, ours as titles.title()) for the user to choose from."""
+    return [(g, t) for g in _search(sid, name, _FILL) if g.get("id") and (t := _title(g, [sid]))][:8]
+
+
 def fill(data: Path, log=print) -> int:
     """Ask once about each game in the menu's lists without a description, rating or picture; how many were found.
     Pictures go to the menu's own; the texts into its lists at the next start (esde.write_gamelists), as the open menu writes those."""
@@ -280,16 +308,8 @@ def fill(data: Path, log=print) -> int:
             failed = 0
             t = _title({**got, "game_type": None}, [sid]) if got else None
             if t:
-                titles.keep(t["cover"], media / "covers" / stem)
-                shot = next((s["image_id"] for s in got.get("screenshots") or [] if s.get("image_id")), None)
-                titles.keep(shot and titles.picture(PICTURE.format("720p", shot)), media / "screenshots" / stem)
-                logo = next((a["image_id"] for a in got.get("artworks") or [] if a.get("image_id") and
-                             (a.get("image_type") or {}).get("name") in ("Game logo (color)", "Game logo (white)")), None)
-                titles.keep(logo and titles.picture(PICTURE.format("720p", logo).replace(".jpg", ".png")), media / "marquees" / stem)
+                _pictures(got, t, media, stem)
                 found += 1
-            known[key] = {"for": name, "tags": titles.tags(t) if t else {}}
-            tmp = _facts_file().with_suffix(".part")
-            tmp.write_text(json.dumps(known), encoding="utf-8")
-            tmp.replace(_facts_file())
+            known = _remember(key, {"for": name, "tags": titles.tags(t) if t else {}})
             time.sleep(0.5)  # one key serves everybody, at 4 requests a second
     return found

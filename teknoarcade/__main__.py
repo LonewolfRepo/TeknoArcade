@@ -275,8 +275,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {esde.write(args.out, args.roms, profile_names(profiles_dir))}")
         elif args.cmd == "launch":
             path = Path(args.profile)
-            if path.suffix.lower() == stores.EXT:  # a Steam, GOG or itch.io game: its store starts it
-                return stores.launch(path)
+            if path.suffix.lower() == stores.EXT:  # a PC game, from a store or the user's own
+                with discord.playing(launcher.user_settings(), path.stem, "PC"):
+                    return stores.launch(path)
             if path.suffix.lower() in (".yaml", ".yml") or not path.exists():
                 if not path.exists():
                     path = profiles_dir / f"{args.profile}.yaml"

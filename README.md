@@ -147,6 +147,14 @@ name (`NES ROMS`, `Genesis`, `MAME`...); a folder holding a `.windowsloader` fil
 Box art, screenshots and title screens come from [libretro-thumbnails](https://github.com/libretro-thumbnails)
 by game name into ES-DE's `downloaded_media`. `teknoarcade menu` refreshes both before it opens.
 
+- Games of several discs (`... (Disc 1).chd`) become one game with a playlist; it starts with the disc you stopped at, or
+  another. In RetroArch, change the disc with Coin + Up, Coin + Right, Coin + Up (keyboard: Home, End, Home).
+- Files it can't name for sure wait in Settings > Games > Library Check-Up > Which Game Is It?: choose the game, its
+  system, or hide the file. Files are never renamed or moved.
+- Settings > Games > Your Stores finds installed games of Steam, Epic, GOG, Battle.net, Ubisoft, EA and others. Games you own
+  but haven't installed are on Discover (Steam's need your own free Steam key).
+- Settings > Menu & Theme > Layout: covers beside the game's details, a wall of covers, a list of names, or one game at a time.
+
 ## windowsarcadeloader on Windows (tested on TMNT)
 
 - Keep the release's `payloads` folder where `arcade-launcher.exe` expects it (`dist\payloads`).

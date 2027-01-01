@@ -51,7 +51,7 @@ def _save(settings: dict) -> None:
     save_yaml(settings_path(), settings)
 
 
-from . import achievements, addons_pages, backup, players, themes  # noqa: E402  (they use row and the settings functions above)
+from . import achievements, addons_pages, backup, discs, players, themes  # noqa: E402  (they use row and the settings functions above)
 
 MENU = Path()  # the menu's data folder: its requests come from there
 
@@ -74,8 +74,8 @@ SEARCHED = ["library", "addons", "controls", "controls/wheel", "controls/guns", 
 # everyday words for a setting, besides those on its row
 WORDS = {"shape": "aspect ratio stretch widescreen fill black bars 4:3", "pixels": "filter blur bilinear smooth sharp",
          "scanlines": "scan lines retro filter shader old tv", "fps": "fps speed performance", "volume": "loud quiet mute audio",
-         "display/theme": "colors dark look skin background", "library/browse": "roms import new games", "refresh": "scan roms covers images box art",
-         "library/logos": "scraper screenscraper metadata pictures", "library/checkup": "duplicates broken missing damaged",
+         "display/theme": "colors dark look skin background", "menu/layout": "covers grid wall carousel list size corners", "library/browse": "roms import new games", "refresh": "scan roms covers images box art",
+         "library/logos": "scraper screenscraper metadata pictures", "library/stores": "steam epic gog itch battle.net ubisoft ea pc games", "library/checkup": "duplicates broken missing damaged",
          "controls/players": "player order swap", "reset": "default", "feedback": "rumble ffb force feedback shake",
          "wheel-cal": "steering driving racing pedals", "guns.crosshair": "aim cursor", "update": "version new upgrade",
          "troubleshooting": "error log crash problem fix", "lan": "network link multiplayer firewall", "install": "download setup",
@@ -104,6 +104,13 @@ def page(pid: str) -> dict:
         return backup.page(rest)
     if head == "cheevos":
         return achievements.page(rest)
+    if pid.startswith("library/match"):
+        from . import match
+        return match.page(MENU)
+    if head == "romdiscs":
+        return {"title": "", "rows": [], **discs.game(rest)}
+    if head == "profile":  # what a player's profile in the menu doesn't know itself
+        return {"title": "", "rows": [], **achievements.total(rest)}
     if head == "romcheevos":  # a game's, from its screen in the menu
         return {"title": "", "rows": [], **achievements.game(MENU, rest)}
     if pid == "controls":
@@ -241,6 +248,7 @@ def page(pid: str) -> dict:
             row("h-lib", "header", "Library"),
             row("library/browse", "page", "Add A Game Folder", "Your original game files are never changed"),
             row("library/folders", "page", "Your Game Folders", "Change a folder's system, or take it out of the library", value=str(n)),
+            row("library/stores", "page", "Your Stores", "Steam, Epic, GOG and other PC games, and PC games you add yourself", icon="download"),
             row("library/defaults", "page", "Default Game Folders",
                 "One folder per system that TeknoArcade reads by itself: put games straight in them, no setup"),
             row("refresh", "action", "Refresh Games And Art", "Find new games and download box art, screenshots and title screens",
@@ -254,6 +262,9 @@ def page(pid: str) -> dict:
             row("h-each", "header", "Each Game"),
             row("games", "page", "One Game's Settings", "One game's own options, test menu, and its own controls. "
                 "Anything set there is just for that game.", value="Choose A Game")]}
+    if pid.startswith("library/stores"):
+        from . import library, stores
+        return stores.page(library.settings()["roms"], rest.partition("/")[2])
     if pid.startswith("library/checkup"):
         from . import checkup
         return checkup.page(MENU, rest.partition("/")[2])
@@ -398,7 +409,10 @@ def page(pid: str) -> dict:
     if pid == "menu":  # the menu adds its own: clock, screensaver
         return {"title": "Menu & Theme", "rows": [
             row("display/theme", "page", "Theme", "The menu's colors. A player can have their own: Players, then their name",
-                value=themes.name(MENU, "") or "TeknoArcade")]}
+                value=themes.name(MENU, "") or "TeknoArcade"),
+            row("menu/layout", "page", "Layout", "Covers, a list or one game at a time in the Library, and how large")]}
+    if pid == "menu/layout":  # the menu's own rows
+        return {"title": "Layout", "rows": []}
     if pid == "sound":
         from . import display
         d = display.resolve(_settings())
@@ -631,6 +645,9 @@ def apply(pid: str, changes: dict) -> None:
             else:
                 devices.pop(name, None)
         _save(settings)
+    elif pid.startswith("library/stores"):
+        from . import stores
+        stores.apply(rest.partition("/")[2], changes)
     elif head == "addons":
         addons_pages.apply(rest, changes)
     elif head == "players":
@@ -658,12 +675,21 @@ def apply(pid: str, changes: dict) -> None:
 
 def do(pid: str, rid: str, value=None) -> dict:
     head, _, rest = pid.partition("/")
+    if pid.startswith("library/match/"):
+        from . import match
+        return match.do(MENU, pid.removeprefix("library/match/"), rid, str(value or ""))
+    if head == "romdiscs":
+        discs.start(rest, int(value))
+        return {"message": []}
     if head == "addons":
         return addons_pages.do(rest, rid, value)
     if head == "players":
         return players.do(MENU, rest, rid)
     if head == "backup":
         return backup.do(MENU, rest, rid)
+    if pid.startswith("library/stores"):
+        from . import library, stores
+        return stores.do(library.settings()["roms"], rest.partition("/")[2], rid)
     if head == "cheevos":
         return achievements.do(rest, rid)
     if pid == "display/theme":

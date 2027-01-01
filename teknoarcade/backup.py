@@ -305,8 +305,8 @@ def page(rest: str) -> dict:
     from .checkup import _when
     problem = [row("problem", "info", "The Last Backup Didn't Work", _problem().read_text(encoding="utf-8"), icon="file_alert")] \
         if _problem().is_file() else []
-    rows = [row("games", "switch", "Back Up After Every Game", "Copies the saves a game changed when you leave it. Steam, GOG and itch.io games "
-                "aren't copied: their stores do that", value=bool(opts["games"]), icon="save"),
+    rows = [row("games", "switch", "Back Up After Every Game", "Copies the saves a game changed when you leave it. PC games "
+                "aren't copied: most stores do that", value=bool(opts["games"]), icon="save"),
             row("backup/browse", "page", "Backup Folder", f"{opts['folder']}\nA OneDrive, Google Drive or Dropbox folder keeps your saves online "
                 "and on your other PCs", value=opts["folder"].name if opts["folder"].parent != launcher.data_home() else "On This PC", icon="folder"),
             row("keep", "choice", "Copies To Keep For Each Game", "The oldest goes when there are more", value=str(opts["keep"]),

@@ -74,6 +74,7 @@ ART = {"covers": "Named_Boxarts", "screenshots": "Named_Snaps", "titlescreens": 
 LOGOS = {"marquees": "Named_Logos"}  # fetched while the menu is open: a big library has thousands
 API = "https://api.github.com/repos/libretro-thumbnails"
 RAW = "https://raw.githubusercontent.com/libretro-thumbnails"
+DISCS = (".iso", ".chd", ".cue", ".cso")  # several systems have games in these files
 _REGIONS = ["USA", "World", "Europe", "Japan"]
 
 
@@ -147,9 +148,9 @@ def wal_game(root: Path, name: str, index: dict, loose: bool = False) -> dict | 
     return hits[0] if len(hits) == 1 or (hits and len({e["game"] for e in hits}) == 1) else None  # shortcut: no MD5 check (size + name + marker), add it if a false match shows up
 
 
-def find_games(folder: Path, skip=(), system: str | None = None) -> list[tuple[str, Path]]:
+def find_games(folder: Path, skip=(), system: str | None = None, unsure: list | None = None) -> list[tuple[str, Path]]:
     """(system, file or dump folder) for every game under folder; skip: folders not to enter (the menu's own);
-    system: the one the user chose for the folder, nothing detected."""
+    system: the one the user chose for the folder, nothing detected; unsure: gets the discs whose system can't be told."""
     systems = load_data("systems.yaml")
     if system:
         return _games_of(folder, system, systems, {Path(p).resolve() for p in skip})
@@ -184,6 +185,8 @@ def find_games(folder: Path, skip=(), system: str | None = None) -> list[tuple[s
                 sid = system_for(here / name, systems)
                 if sid:
                     found.append((sid, here / name))
+                elif unsure is not None and name.lower().endswith(DISCS):
+                    unsure.append(here / name)
     return found
 
 
@@ -210,6 +213,16 @@ def _games_of(folder: Path, sid: str, systems: dict, skip: set) -> list[tuple[st
 def _link(src: Path, dst: Path) -> str:
     """Put src at dst without copying it. Returns how, or raises OSError."""
     dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.suffix.lower() == ".m3u" and src.is_file():  # the discs it lists are all in one folder here
+        lines = src.read_text(encoding="utf-8", errors="replace").splitlines()
+        dst.write_text("".join(re.split(r"[\\/]", ln.strip())[-1] + "\n" for ln in lines if ln.strip() and not ln.startswith("#")),
+                       encoding="utf-8", newline="\n")
+        return "list of discs"
+    if src.suffix.lower() == ".cue" and src.is_file():  # the emulator looks for the tracks beside it
+        for name in re.findall(r'^\s*FILE\s+"([^"]+)"', src.read_text(encoding="utf-8", errors="replace"), re.M | re.I):
+            track = src.parent / name
+            if track.is_file() and "/" not in name and "\\" not in name and not (dst.parent / name).exists():
+                _link(track, dst.parent / name)
     if src.is_dir():
         if sys.platform.startswith("win"):
             import _winapi
@@ -360,6 +373,8 @@ def sync(roms: Path | None = None, log=print, only: str | None = None) -> list[t
                 continue
             added.append((sid, dst))
             log(f"added {sid}/{src.name} ({how})")
+    from . import discs
+    added += discs.sync(roms, log=log)
     if not only:
         from . import stores
         added += stores.sync(roms, log=log)
@@ -416,6 +431,8 @@ def remove_folder(folder: str, roms: Path | None = None, log=print) -> int:
                 log(f"could not remove {name}: {e}")
         if not hard:
             break
+    from . import discs
+    discs.clean(roms)
     path = data_home() / "settings.yaml"
     data = user_settings()
     folders = data.setdefault("library", {}).setdefault("folders", [])

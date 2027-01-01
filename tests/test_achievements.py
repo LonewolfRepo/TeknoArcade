@@ -54,3 +54,11 @@ def test_n64_byte_orders_have_one_hash(tmp_path):
         (tmp_path / f"g{ending}").write_bytes(data)
         found.add(achievements._md5(tmp_path / f"g{ending}", 2))
     assert found == {hashlib.md5(big).hexdigest()}
+
+
+def test_total_for_a_profile(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEKNOARCADE_HOME", str(tmp_path))
+    assert achievements.total("p1") == {}
+    achievements._keep("p1", user="Ana", key="k")
+    monkeypatch.setattr(achievements, "_ask", lambda *a, **k: {"Results": [{"NumAwarded": 5, "NumAwardedHardcore": 1}, {"NumAwarded": 7}]})
+    assert achievements.total("p1") == {"won": 12}

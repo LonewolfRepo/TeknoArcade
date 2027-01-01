@@ -122,6 +122,9 @@ def retroarch(controls: dict) -> dict:
         out["input_enable_hotkey_btn"] = "4"  # SDL back (Coin) + start = exit, as on Batocera
         out["input_exit_emulator_btn"] = "6"
         out["input_pause_toggle_btn"] = "2"  # Coin + B1 (SDL X) pauses, as MAME
+        out["input_disk_eject_toggle_btn"] = "11"  # Coin + Up opens and closes the disc drive, Coin + Right is the next disc
+        out["input_disk_next_btn"] = "14"
+    out["input_disk_eject_toggle"], out["input_disk_next"] = "home", "end"  # the same on a keyboard
     out["input_pause_toggle"] = "p"  # P pauses (no panel key uses it)
     return out
 

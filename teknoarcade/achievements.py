@@ -153,6 +153,22 @@ def _won(date: str) -> str:
         f"Won {then.strftime('%B')} {then.day}, {then.year}"
 
 
+def total(player: str) -> dict:
+    """How many a player has won in all, for their profile: {} when there is no account or no answer."""
+    mine = account(player)
+    if not (mine.get("user") and mine.get("key")):
+        return {}
+    try:
+        # shortcut: the first 500 games; ask for the next ones when somebody has played more
+        user = re.sub(r"\W", "_", mine["user"])
+        got = _kept(f"won-{user}-all.json", SOON,
+                    lambda: _ask("GetUserCompletionProgress", mine["key"], u=mine["user"], c=500))
+        field = "NumAwardedHardcore" if mine.get("hardcore") else "NumAwarded"
+        return {"won": sum(int(g.get(field) or 0) for g in got.get("Results") or [])}
+    except (Problem, AttributeError, TypeError, ValueError):
+        return {}
+
+
 def game(menu: Path, rom: str) -> dict:
     """A game's achievements for its page: {"state": "ok", ...}, or why there are none to show."""
     from . import game_settings, players, titles
