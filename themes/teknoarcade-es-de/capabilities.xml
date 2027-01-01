@@ -1,0 +1,45 @@
+<!-- TeknoArcade's own theme: the game grid with the game's details beside it. -->
+<themeCapabilities>
+    <themeName>TeknoArcade</themeName>
+    <!-- The Library's layouts. A color scheme is the covers' corners here and a font size is their size: Settings > Menu & Theme > Layout. -->
+    <variant name="showcase">
+        <label>Showcase</label>
+        <selectable>true</selectable>
+    </variant>
+    <variant name="wall">
+        <label>Big Wall</label>
+        <selectable>true</selectable>
+    </variant>
+    <variant name="list">
+        <label>Arcade List</label>
+        <selectable>true</selectable>
+    </variant>
+    <variant name="carousel">
+        <label>Carousel</label>
+        <selectable>true</selectable>
+    </variant>
+    <colorScheme name="round">
+        <label>Round Corners</label>
+    </colorScheme>
+    <colorScheme name="square">
+        <label>Square Corners</label>
+    </colorScheme>
+    <fontSize>medium</fontSize>
+    <fontSize>small</fontSize>
+    <fontSize>large</fontSize>
+    <transitions name="instant">
+        <label>Instant</label>
+        <selectable>true</selectable>
+        <systemToSystem>instant</systemToSystem>
+        <systemToGamelist>instant</systemToGamelist>
+        <gamelistToGamelist>instant</gamelistToGamelist>
+        <gamelistToSystem>instant</gamelistToSystem>
+        <startupToSystem>instant</startupToSystem>
+        <startupToGamelist>instant</startupToGamelist>
+    </transitions>
+    <suppressTransitionProfiles>
+        <entry>builtin-instant</entry>
+        <entry>builtin-slide</entry>
+        <entry>builtin-fade</entry>
+    </suppressTransitionProfiles>
+</themeCapabilities>

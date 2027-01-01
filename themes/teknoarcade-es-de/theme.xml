@@ -1,0 +1,347 @@
+<!-- TeknoArcade's own theme. The bar and the systems above the grid, and the background, in its theme's colors, are drawn by the menu (GuiGamePages). -->
+<theme>
+  <colorScheme name="round">
+    <variables>
+      <corner>0.0082</corner>
+      <selectorCorner>0.0118</selectorCorner>
+    </variables>
+  </colorScheme>
+  <colorScheme name="square">
+    <variables>
+      <corner>0</corner>
+      <selectorCorner>0</selectorCorner>
+    </variables>
+  </colorScheme>
+  <fontSize name="small">
+    <variables>
+      <gridSize>0.06800 0.16630</gridSize>
+      <wallSize>0.05350 0.13080</wallSize>
+      <carouselSize>0.12000 0.29300</carouselSize>
+      <listSize>0.0255</listSize>
+    </variables>
+  </fontSize>
+  <fontSize name="medium">
+    <variables>
+      <gridSize>0.09406 0.23000</gridSize>
+      <wallSize>0.06920 0.16920</wallSize>
+      <carouselSize>0.15000 0.36700</carouselSize>
+      <listSize>0.0305</listSize>
+    </variables>
+  </fontSize>
+  <fontSize name="large">
+    <variables>
+      <gridSize>0.14100 0.34480</gridSize>
+      <wallSize>0.09540 0.23330</wallSize>
+      <carouselSize>0.16500 0.40350</carouselSize>
+      <listSize>0.0365</listSize>
+    </variables>
+  </fontSize>
+  <variant name="showcase">
+    <view name="gamelist">
+      <grid name="games">
+        <pos>0.03188 0.20167</pos>
+        <size>0.61875 0.70778</size>
+        <itemSize>${gridSize}</itemSize>
+        <itemSpacing>0.00906 0.00889</itemSpacing>
+        <itemScale>1.05</itemScale>
+        <scaleInwards>false</scaleInwards>
+        <fractionalRows>true</fractionalRows>
+        <imageType>cover</imageType>
+        <imageFit>contain</imageFit>
+        <imageRelativeScale>0.93</imageRelativeScale>
+        <imageCornerRadius>${corner}</imageCornerRadius>
+        <textRelativeScale>0.84</textRelativeScale>
+        <fontPath>./fonts/Inter-ExtraBold.otf</fontPath>
+        <fontSize>0.0195</fontSize>
+        <lineSpacing>1.15</lineSpacing>
+        <textColor>FFFFFFFF</textColor>
+        <selectorColor>FFFFFFFF</selectorColor>
+        <selectorCornerRadius>${selectorCorner}</selectorCornerRadius>
+        <selectorRelativeScale>1</selectorRelativeScale>
+        <selectorLayer>bottom</selectorLayer>
+        <systemNameSuffix>false</systemNameSuffix>
+        <letterCase>none</letterCase>
+        <unfocusedItemOpacity>1</unfocusedItemOpacity>
+        <itemTransitions>instant</itemTransitions>
+        <zIndex>20</zIndex>
+      </grid>
+    </view>
+  </variant>
+  <variant name="wall">
+    <view name="gamelist">
+      <grid name="games">
+        <pos>0.03188 0.20167</pos>
+        <size>0.93624 0.66500</size>
+        <itemSize>${wallSize}</itemSize>
+        <itemSpacing>0.00906 0.00889</itemSpacing>
+        <itemScale>1.05</itemScale>
+        <scaleInwards>false</scaleInwards>
+        <fractionalRows>true</fractionalRows>
+        <imageType>cover</imageType>
+        <imageFit>contain</imageFit>
+        <imageRelativeScale>0.93</imageRelativeScale>
+        <imageCornerRadius>${corner}</imageCornerRadius>
+        <textRelativeScale>0.84</textRelativeScale>
+        <fontPath>./fonts/Inter-ExtraBold.otf</fontPath>
+        <fontSize>0.0165</fontSize>
+        <lineSpacing>1.15</lineSpacing>
+        <textColor>FFFFFFFF</textColor>
+        <selectorColor>FFFFFFFF</selectorColor>
+        <selectorCornerRadius>${selectorCorner}</selectorCornerRadius>
+        <selectorRelativeScale>1</selectorRelativeScale>
+        <selectorLayer>bottom</selectorLayer>
+        <systemNameSuffix>false</systemNameSuffix>
+        <letterCase>none</letterCase>
+        <unfocusedItemOpacity>1</unfocusedItemOpacity>
+        <itemTransitions>instant</itemTransitions>
+        <zIndex>20</zIndex>
+      </grid>
+      <text name="title">
+        <pos>0.03188 0.87600</pos>
+        <size>0.93624 0.04200</size>
+        <metadata>name</metadata>
+        <fontPath>./fonts/Inter-Bold.otf</fontPath>
+        <fontSize>0.0290</fontSize>
+        <color>FFFFFFFF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <systemNameSuffix>false</systemNameSuffix>
+        <zIndex>31</zIndex>
+      </text>
+    </view>
+  </variant>
+  <variant name="list">
+    <view name="gamelist">
+      <textlist name="games">
+        <pos>0.03188 0.20167</pos>
+        <size>0.61875 0.70778</size>
+        <selectorColor>00000000</selectorColor>
+        <selectedBackgroundColor>FFFFFFFF</selectedBackgroundColor>
+        <selectedBackgroundMargins>0.012 0.012</selectedBackgroundMargins>
+        <selectedBackgroundCornerRadius>${corner}</selectedBackgroundCornerRadius>
+        <primaryColor>FFFFFFFF</primaryColor>
+        <selectedColor>17151FFF</selectedColor>
+        <fontPath>./fonts/Inter-Bold.otf</fontPath>
+        <fontSize>${listSize}</fontSize>
+        <lineSpacing>1.9</lineSpacing>
+        <horizontalAlignment>left</horizontalAlignment>
+        <horizontalMargin>0.018</horizontalMargin>
+        <letterCase>none</letterCase>
+        <indicators>none</indicators>
+        <systemNameSuffix>false</systemNameSuffix>
+        <zIndex>20</zIndex>
+      </textlist>
+    </view>
+  </variant>
+  <variant name="showcase, list">
+    <view name="gamelist">
+      <image name="logo">
+        <pos>0.81563 0.22222</pos>
+        <maxSize>0.22656 0.13333</maxSize>
+        <origin>0.5 0.5</origin>
+        <imageType>marquee</imageType>
+        <zIndex>30</zIndex>
+      </image>
+      <text name="title">
+        <pos>0.68594 0.15000</pos>
+        <size>0.25938 0.14444</size>
+        <metadata>name</metadata>
+        <fontPath>./fonts/Inter-ExtraBold.otf</fontPath>
+        <fontSize>0.039</fontSize>
+        <lineSpacing>1.15</lineSpacing>
+        <color>FFFFFFFF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <verticalAlignment>center</verticalAlignment>
+        <systemNameSuffix>false</systemNameSuffix>
+        <zIndex>31</zIndex>
+      </text>
+      <text name="facts">
+        <pos>0.68594 0.31250</pos>
+        <size>0.25938 0.03333</size>
+        <metadata>sourceSystemFullname</metadata>
+        <fontPath>./fonts/Inter-Regular.otf</fontPath>
+        <fontSize>0.0225</fontSize>
+        <color>B9B4D0FF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <zIndex>31</zIndex>
+      </text>
+      <text name="description">
+        <pos>0.68594 0.36111</pos>
+        <size>0.25938 0.13056</size>
+        <metadata>description</metadata>
+        <container>true</container>
+        <containerStartDelay>4</containerStartDelay>
+        <fontPath>./fonts/Inter-Regular.otf</fontPath>
+        <fontSize>0.0222</fontSize>
+        <lineSpacing>1.45</lineSpacing>
+        <color>E8E6F2FF</color>
+        <zIndex>31</zIndex>
+      </text>
+      <image name="noshot">
+        <pos>0.68594 0.51111</pos>
+        <size>0.25938 0.27639</size>
+        <path>./noshot.svg</path>
+        <zIndex>29</zIndex>
+      </image>
+      <text name="noshot-text">
+        <pos>0.69531 0.63472</pos>
+        <size>0.24063 0.02778</size>
+        <text>No Screenshot Yet</text>
+        <fontPath>./fonts/Inter-Regular.otf</fontPath>
+        <fontSize>0.02</fontSize>
+        <color>B9B4D0FF</color>
+        <zIndex>30</zIndex>
+        <horizontalAlignment>center</horizontalAlignment>
+      </text>
+      <image name="shot">
+        <pos>0.81563 0.64931</pos>
+        <origin>0.5 0.5</origin>
+        <maxSize>0.25938 0.27639</maxSize>
+        <imageType>screenshot, titlescreen</imageType>
+        <cornerRadius>0.007</cornerRadius>
+        <zIndex>32</zIndex>
+      </image>
+      <text name="label-lastplayed">
+        <pos>0.68594 0.80833</pos>
+        <size>0.08646 0.02639</size>
+        <text>Last Played</text>
+        <fontPath>./fonts/Inter-Regular.otf</fontPath>
+        <fontSize>0.0185</fontSize>
+        <color>B9B4D0FF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <zIndex>31</zIndex>
+      </text>
+      <datetime name="value-lastplayed">
+        <pos>0.68594 0.83611</pos>
+        <size>0.08646 0.03611</size>
+        <metadata>lastplayed</metadata>
+        <letterCase>capitalize</letterCase>
+        <fontPath>./fonts/Inter-Bold.otf</fontPath>
+        <fontSize>0.0235</fontSize>
+        <color>FFFFFFFF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <zIndex>31</zIndex>
+        <displayRelative>true</displayRelative>
+      </datetime>
+      <text name="label-playcount">
+        <pos>0.77240 0.80833</pos>
+        <size>0.08646 0.02639</size>
+        <text>Times Played</text>
+        <fontPath>./fonts/Inter-Regular.otf</fontPath>
+        <fontSize>0.0185</fontSize>
+        <color>B9B4D0FF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <zIndex>31</zIndex>
+      </text>
+      <text name="value-playcount">
+        <pos>0.77240 0.83611</pos>
+        <size>0.08646 0.03611</size>
+        <metadata>playcount</metadata>
+        <fontPath>./fonts/Inter-Bold.otf</fontPath>
+        <fontSize>0.0235</fontSize>
+        <color>FFFFFFFF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <zIndex>31</zIndex>
+      </text>
+      <text name="label-playtime">
+        <pos>0.85885 0.80833</pos>
+        <size>0.08646 0.02639</size>
+        <text>Play Time</text>
+        <fontPath>./fonts/Inter-Regular.otf</fontPath>
+        <fontSize>0.0185</fontSize>
+        <color>B9B4D0FF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <zIndex>31</zIndex>
+      </text>
+      <text name="value-playtime">
+        <pos>0.85885 0.83611</pos>
+        <size>0.08646 0.03611</size>
+        <metadata>playtime</metadata>
+        <letterCase>capitalize</letterCase>
+        <fontPath>./fonts/Inter-Bold.otf</fontPath>
+        <fontSize>0.0235</fontSize>
+        <color>FFFFFFFF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <zIndex>31</zIndex>
+      </text>
+    </view>
+  </variant>
+  <variant name="carousel">
+    <view name="gamelist">
+      <carousel name="games">
+        <type>horizontal</type>
+        <pos>0 0.18500</pos>
+        <size>1 0.52000</size>
+        <color>00000000</color>
+        <maxItemCount>5</maxItemCount>
+        <itemSize>${carouselSize}</itemSize>
+        <itemScale>1.25</itemScale>
+        <itemStacking>centered</itemStacking>
+        <imageType>cover</imageType>
+        <imageFit>contain</imageFit>
+        <imageCornerRadius>${corner}</imageCornerRadius>
+        <unfocusedItemOpacity>0.55</unfocusedItemOpacity>
+        <fontPath>./fonts/Inter-ExtraBold.otf</fontPath>
+        <fontSize>0.0270</fontSize>
+        <lineSpacing>1.15</lineSpacing>
+        <textColor>FFFFFFFF</textColor>
+        <textBackgroundColor>3A3553FF</textBackgroundColor>
+        <letterCase>none</letterCase>
+        <systemNameSuffix>false</systemNameSuffix>
+        <zIndex>20</zIndex>
+      </carousel>
+      <text name="title">
+        <pos>0.10000 0.71000</pos>
+        <size>0.80000 0.06500</size>
+        <metadata>name</metadata>
+        <fontPath>./fonts/Inter-ExtraBold.otf</fontPath>
+        <fontSize>0.0450</fontSize>
+        <color>FFFFFFFF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <systemNameSuffix>false</systemNameSuffix>
+        <zIndex>31</zIndex>
+      </text>
+      <text name="description">
+        <pos>0.22000 0.82500</pos>
+        <size>0.56000 0.09600</size>
+        <metadata>description</metadata>
+        <container>true</container>
+        <containerStartDelay>4</containerStartDelay>
+        <fontPath>./fonts/Inter-Regular.otf</fontPath>
+        <fontSize>0.0222</fontSize>
+        <lineSpacing>1.45</lineSpacing>
+        <color>E8E6F2FF</color>
+        <horizontalAlignment>center</horizontalAlignment>
+        <zIndex>31</zIndex>
+      </text>
+    </view>
+  </variant>
+  <view name="gamelist">
+    <helpsystem name="help">
+      <pos>0.5 0.958</pos>
+      <origin>0.5 0.5</origin>
+      <textColor>E8E6F2FF</textColor>
+      <iconColor>F0857AFF</iconColor>
+      <fontPath>./fonts/Inter-Regular.otf</fontPath>
+      <fontSize>0.0245</fontSize>
+      <entrySpacing>0.016</entrySpacing>
+      <iconTextSpacing>0.005</iconTextSpacing>
+      <letterCase>capitalize</letterCase>
+      <backgroundColor>00000000</backgroundColor>
+    </helpsystem>
+    <systemstatus name="status">
+      <pos>1.5 1.5</pos>
+      <height>0.02</height>
+    </systemstatus>
+    <clock name="clock">
+      <pos>1.5 1.5</pos>
+      <size>0.01 0.02</size>
+    </clock>
+  </view>
+  <view name="system">
+    <textlist name="systems">
+      <pos>0.05 0.1</pos>
+      <size>0.5 0.8</size>
+      <fontPath>./fonts/Inter-Regular.otf</fontPath>
+    </textlist>
+  </view>
+</theme>
